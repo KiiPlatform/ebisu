@@ -192,6 +192,47 @@
     </member>
   </compound>
   <compound kind="file">
+    <name>ebisu_http_date.h</name>
+    <path>include/</path>
+    <filename>ebisu__http__date_8h.html</filename>
+    <class kind="struct">ebisu_http_date_t</class>
+    <member kind="typedef">
+      <type>struct ebisu_http_date_t</type>
+      <name>ebisu_http_date_t</name>
+      <anchorfile>ebisu__http__date_8h.html</anchorfile>
+      <anchor>a0d2fee3420af3d24e1ba3997f1420bc3</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_http_date_init</name>
+      <anchorfile>ebisu__http__date_8h.html</anchorfile>
+      <anchor>acaf2629d3bca43b1d36dc7fb7709a703</anchor>
+      <arglist>(ebisu_http_date_t *date)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_http_date_reset</name>
+      <anchorfile>ebisu__http__date_8h.html</anchorfile>
+      <anchor>a375779e6b5d1541277b92e9a94af9451</anchor>
+      <arglist>(ebisu_http_date_t *date)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_http_date_header</name>
+      <anchorfile>ebisu__http__date_8h.html</anchorfile>
+      <anchor>aa63b28fe7ddcc163bb3ec703beee2d76</anchor>
+      <arglist>(ebisu_http_date_t *date, const char *line, size_t line_len)</arglist>
+    </member>
+    <member kind="function">
+      <type>int64_t</type>
+      <name>ebisu_http_date_get</name>
+      <anchorfile>ebisu__http__date_8h.html</anchorfile>
+      <anchor>a368db7524a607af9dfbe6b46e6a62a6b</anchor>
+      <arglist>(const ebisu_http_date_t *date)</arglist>
+    </member>
+  </compound>
+  <compound kind="file">
     <name>ebisu_log.h</name>
     <path>include/</path>
     <filename>ebisu__log_8h.html</filename>
@@ -1183,6 +1224,10 @@
       <anchor>a32d67866df906e80d765f117dd1fde58</anchor>
       <arglist></arglist>
     </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_http_date_t</name>
+    <filename>structebisu__http__date__t.html</filename>
   </compound>
   <compound kind="struct">
     <name>ebisu_lock_ops_t</name>

@@ -87,6 +87,7 @@ $(function() {
 <div class="contents">
 <div class="textblock"><code>#include &lt;stdbool.h&gt;</code><br />
 <code>#include &lt;stdint.h&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__http__date_8h.html">ebisu_http_date.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__system_8h.html">ebisu_system.h</a>&gt;</code><br />
@@ -561,7 +562,7 @@ KHC_CB_CONTINUE, void*)</a> cancelled the request. </p>
 
 <p>Get the server's time, from the response's Date header. </p>
 <p>Servers state their time, to the second, in their responses. A device without a real-time clock can take its time from there, to put timestamps in what it reports for instance, or to check the validity of certificates once it has talked to the server. The time is as trustworthy as the connection it came through, so the socket callbacks must verify the server's certificate.</p>
-<p>The three forms of RFC 9110, section 5.6.7, are taken: the one servers must send, "Sun, 06 Nov 1994 08:49:37 GMT", and the obsolete RFC 850 and asctime() ones, "Sunday, 06-Nov-94 08:49:37 GMT" and "Sun Nov  6 08:49:37 1994". UTC is taken for GMT. RFC 850's two-digit year is read as RFC 9110 asks, against the year the library's source dates from. Anything else counts as no Date header, and so does a response with several that disagree or one in another form, a date earlier than the source of the library, which no server running properly can send, or one more than EBISU_DATE_CEILING_YEARS after it, 15 unless the build sets another, 0 for no limit: a server's clock that far ahead is wrong too.</p>
+<p>The forms taken, and the dates refused, are those <a class="elRef" href="../../core/html/ebisu__http__date_8h.html">ebisu_http_date.h</a> describes: RFC 9110's three forms, and nothing before the library's source or more than EBISU_DATE_CEILING_YEARS after it.</p>
 <p>The date is cleared when <a class="el" href="#ac2eccf72ab3ae08ee7aa026d47d0a34e" title="Perform the HTTP session.">khc_perform(khc_t*)</a> starts, at each response's status line, so that an interim 1xx response's never stands for the final one's, and by <a class="el" href="#ace4678e5617fad499c0f401bb9829ea0" title="Set initial value to members of khc other than callbacks.">khc_reset_except_cb(khc_t*)</a> and <a class="el" href="#ad48d9501d10ae35d377c9e29eb30cb8c" title="Prepare to perform the same request again.">khc_reset_except_request(khc_t*)</a>. It is when the server sent the response: read it right after <a class="el" href="#ac2eccf72ab3ae08ee7aa026d47d0a34e" title="Perform the HTTP session.">khc_perform(khc_t*)</a>, and count from there with the device's own clock.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
