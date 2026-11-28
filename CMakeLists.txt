@@ -53,6 +53,14 @@ option(EBISU_SESSION "Compile in sessions, which renew a thing's tokens" ON)
 # does, for the port and for everything using it. The OpenSSL and Schannel
 # ports resume sessions whatever this says.
 option(EBISU_TLS_RESUME "Let the mbedTLS and PolarSSL ports resume TLS sessions" OFF)
+# khc and kmqtt, ebisu's HTTP and MQTT clients. kii and tio send their requests
+# and connect to the broker through an ebisu_http_t and an ebisu_mqtt_t the
+# application gives them, and link neither, so OFF leaves one out, its library,
+# headers and package included, for an application that gives another client
+# instead, such as one of its platform's. What sets them up needs them: the
+# samples, and the tests of kii and tio, which run them over khc and kmqtt.
+option(EBISU_KHC "Build khc, ebisu's HTTP client" ON)
+option(EBISU_KMQTT "Build kmqtt, ebisu's MQTT client" ON)
 if(NOT EBISU_SESSION)
     add_compile_definitions(EBISU_NO_SESSION)
 endif()
@@ -226,8 +234,12 @@ endfunction()
 add_subdirectory(core)
 add_subdirectory(platform)
 add_subdirectory(jkii)
-add_subdirectory(khc)
-add_subdirectory(kmqtt)
+if(EBISU_KHC)
+    add_subdirectory(khc)
+endif()
+if(EBISU_KMQTT)
+    add_subdirectory(kmqtt)
+endif()
 add_subdirectory(kii)
 add_subdirectory(tio)
 
@@ -261,6 +273,10 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 option(EBISU_BUILD_SAMPLES "Build the sample application for the target platform" OFF)
+if(EBISU_BUILD_SAMPLES AND NOT (EBISU_KHC AND EBISU_KMQTT))
+    message(FATAL_ERROR "The samples set up khc and kmqtt: EBISU_BUILD_SAMPLES needs "
+        "EBISU_KHC and EBISU_KMQTT")
+endif()
 if(EBISU_BUILD_SAMPLES)
     # The linux sample needs OpenSSL and POSIX threads, and builds on macOS
     # too; the win32 sample needs only what Windows provides.

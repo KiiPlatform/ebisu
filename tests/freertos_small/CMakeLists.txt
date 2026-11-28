@@ -49,6 +49,9 @@ set_property(SOURCE ${ebisu_root}/tests/catch_main.cpp APPEND PROPERTY
 set(EBISU_JKII_OBJS ebisu_jkii_objs ebisu_core_objs)
 set(EBISU_KHC_OBJS ebisu_khc_objs ebisu_core_objs)
 set(EBISU_KMQTT_OBJS ebisu_kmqtt_objs ebisu_core_objs)
+# As tests/CMakeLists.txt has it: kii's and tio's suites run over khc and kmqtt,
+# which this build has.
+set(EBISU_TEST_CLIENTS TRUE)
 set(EBISU_KII_OBJS ebisu_kii_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS})
 list(REMOVE_DUPLICATES EBISU_KII_OBJS)
 set(EBISU_TIO_OBJS ebisu_tio_objs ${EBISU_KII_OBJS})

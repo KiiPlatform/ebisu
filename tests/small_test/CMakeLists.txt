@@ -1,41 +1,6 @@
 # Self-contained tests: no network, no credentials. These are the ones that
 # should stay fast and fully deterministic.
 
-ebisu_add_test_suite(small_test_khc
-    LABEL small
-    WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/khc
-    SOURCES
-        khc/chunk_size_line_test.cpp
-        khc/deadline_test.cpp
-        khc/early_response_test.cpp
-        khc/sock_error_test.cpp
-        khc/header_parser_test.cpp
-        khc/http_date_test.cpp
-        khc/http_interface_test.cpp
-        khc/http_test.cpp
-        khc/logger_test.cpp
-        khc/request_body_test.cpp
-        khc/reset_test.cpp
-        khc/response_chunk_test.cpp
-        khc/response_end_test.cpp
-        khc/response_parse_test.cpp
-        khc/response_test.cpp
-        khc/state_trans_test.cpp
-        khc/testtest.cpp
-    LINK ${EBISU_KHC_OBJS}
-    # khc's tests reach into its private headers, and core's for the date.
-    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/khc ${PROJECT_SOURCE_DIR}/khc/src
-        ${PROJECT_SOURCE_DIR}/core/src)
-
-ebisu_add_test_suite(small_test_kmqtt
-    LABEL small
-    WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kmqtt
-    SOURCES
-        kmqtt/kmqtt_test.cpp
-    LINK ${EBISU_KMQTT_OBJS}
-    # kmqtt's tests reach into its private header.
-    INCLUDES ${PROJECT_SOURCE_DIR}/kmqtt/src)
-
 # ebisu_objs_defining(<target> <objs> <definition>)
 #
 # Builds <target>'s sources again as <objs>, an object library, with its
@@ -61,62 +26,104 @@ function(ebisu_objs_defining target objs definition)
     ebisu_configure_target(${objs})
 endfunction()
 
-set(kii_test_sources
-    kii/clock_test.cpp
-    kii/date_test.cpp
-    kii/http_client_test.cpp
-    kii/mqtt_test.cpp
-    kii/push_test.cpp
-    kii/request_test.cpp
-    kii/secrets_test.cpp
-    kii/server_code_test.cpp
-    kii/simple_test.cpp
-    kii/thing_test.cpp)
-# Sessions are tested where the libraries have them, -DEBISU_SESSION=OFF
-# leaving them out.
-set(kii_session_test "")
-if(EBISU_SESSION)
-    set(kii_session_test kii/session_test.cpp)
+if(TARGET ebisu_khc_objs)
+    ebisu_add_test_suite(small_test_khc
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/khc
+        SOURCES
+            khc/chunk_size_line_test.cpp
+            khc/deadline_test.cpp
+            khc/early_response_test.cpp
+            khc/sock_error_test.cpp
+            khc/header_parser_test.cpp
+            khc/http_date_test.cpp
+            khc/http_interface_test.cpp
+            khc/http_test.cpp
+            khc/logger_test.cpp
+            khc/request_body_test.cpp
+            khc/reset_test.cpp
+            khc/response_chunk_test.cpp
+            khc/response_end_test.cpp
+            khc/response_parse_test.cpp
+            khc/response_test.cpp
+            khc/state_trans_test.cpp
+            khc/testtest.cpp
+        LINK ${EBISU_KHC_OBJS}
+        # khc's tests reach into its private headers, and core's for the date.
+        INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/khc ${PROJECT_SOURCE_DIR}/khc/src
+            ${PROJECT_SOURCE_DIR}/core/src)
 endif()
 
-ebisu_add_test_suite(small_test_kii
-    LABEL small
-    WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kii
-    SOURCES ${kii_test_sources} ${kii_session_test}
-    # session_test runs tasks on std::thread, which before glibc 2.34 needs
-    # libpthread.
-    LINK ${EBISU_KII_OBJS} Threads::Threads
-    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/kii ${PROJECT_SOURCE_DIR}/kii)
+if(TARGET ebisu_kmqtt_objs)
+    ebisu_add_test_suite(small_test_kmqtt
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kmqtt
+        SOURCES
+            kmqtt/kmqtt_test.cpp
+        LINK ${EBISU_KMQTT_OBJS}
+        # kmqtt's tests reach into its private header.
+        INCLUDES ${PROJECT_SOURCE_DIR}/kmqtt/src)
+endif()
 
-# kii again, its renewals allocating their room with an allocator of the tests'
-# own, which can fail.
-if(EBISU_SESSION)
-    ebisu_objs_defining(ebisu_kii_objs ebisu_kii_renew_alloc_objs
-        _KII_RENEW_MALLOC=khct_renew_malloc)
-    target_link_libraries(ebisu_kii_renew_alloc_objs
-        PRIVATE ebisu_khc_objs ebisu_core_objs ebisu_jkii_objs)
+# kii's, and tio's below, run them over khc and kmqtt.
+if(EBISU_TEST_CLIENTS)
+    set(kii_test_sources
+        kii/clock_test.cpp
+        kii/date_test.cpp
+        kii/http_client_test.cpp
+        kii/mqtt_test.cpp
+        kii/push_test.cpp
+        kii/request_test.cpp
+        kii/secrets_test.cpp
+        kii/server_code_test.cpp
+        kii/simple_test.cpp
+        kii/thing_test.cpp)
+    # Sessions are tested where the libraries have them, -DEBISU_SESSION=OFF
+    # leaving them out.
+    set(kii_session_test "")
+    if(EBISU_SESSION)
+        set(kii_session_test kii/session_test.cpp)
+    endif()
 
-    ebisu_add_test_suite(small_test_kii_renew_alloc
+    ebisu_add_test_suite(small_test_kii
         LABEL small
         WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kii
-        SOURCES kii/renew_alloc_test.cpp
-        LINK ebisu_kii_renew_alloc_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS}
+        SOURCES ${kii_test_sources} ${kii_session_test}
+        # session_test runs tasks on std::thread, which before glibc 2.34 needs
+        # libpthread.
+        LINK ${EBISU_KII_OBJS} Threads::Threads
         INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/kii ${PROJECT_SOURCE_DIR}/kii)
+
+    # kii again, its renewals allocating their room with an allocator of the tests'
+    # own, which can fail.
+    if(EBISU_SESSION)
+        ebisu_objs_defining(ebisu_kii_objs ebisu_kii_renew_alloc_objs
+            _KII_RENEW_MALLOC=khct_renew_malloc)
+        target_link_libraries(ebisu_kii_renew_alloc_objs
+            PRIVATE ebisu_core_objs ebisu_jkii_objs)
+
+        ebisu_add_test_suite(small_test_kii_renew_alloc
+            LABEL small
+            WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kii
+            SOURCES kii/renew_alloc_test.cpp
+            LINK ebisu_kii_renew_alloc_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS}
+            INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/kii ${PROJECT_SOURCE_DIR}/kii)
+    endif()
+
+    # kii again, without sessions, as -DEBISU_SESSION=OFF builds it: its tests but
+    # the sessions', and that no session can be attached.
+    ebisu_objs_defining(ebisu_kii_objs ebisu_kii_no_session_objs EBISU_NO_SESSION)
+    target_link_libraries(ebisu_kii_no_session_objs
+        PRIVATE ebisu_core_objs ebisu_jkii_objs)
+
+    ebisu_add_test_suite(small_test_kii_no_session
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kii
+        SOURCES ${kii_test_sources} kii/no_session_test.cpp
+        LINK ebisu_kii_no_session_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS} Threads::Threads
+        INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/kii ${PROJECT_SOURCE_DIR}/kii
+        DEFINES EBISU_NO_SESSION)
 endif()
-
-# kii again, without sessions, as -DEBISU_SESSION=OFF builds it: its tests but
-# the sessions', and that no session can be attached.
-ebisu_objs_defining(ebisu_kii_objs ebisu_kii_no_session_objs EBISU_NO_SESSION)
-target_link_libraries(ebisu_kii_no_session_objs
-    PRIVATE ebisu_khc_objs ebisu_core_objs ebisu_jkii_objs)
-
-ebisu_add_test_suite(small_test_kii_no_session
-    LABEL small
-    WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kii
-    SOURCES ${kii_test_sources} kii/no_session_test.cpp
-    LINK ebisu_kii_no_session_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS} Threads::Threads
-    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/kii ${PROJECT_SOURCE_DIR}/kii
-    DEFINES EBISU_NO_SESSION)
 
 set(jkii_test_sources
     jkii/src/jkii_double_test.cpp
@@ -293,20 +300,22 @@ if(TARGET ebisu_posix AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(small_test_tio_linux_libs ebisu_posix)
 endif()
 
-set(tio_session_test "")
-if(EBISU_SESSION)
-    set(tio_session_test tio/session_test.cpp)
-endif()
+if(EBISU_TEST_CLIENTS)
+    set(tio_session_test "")
+    if(EBISU_SESSION)
+        set(tio_session_test tio/session_test.cpp)
+    endif()
 
-ebisu_add_test_suite(small_test_tio
-    LABEL small
-    WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tio
-    SOURCES
-        tio/command_parser_test.cpp
-        ${tio_session_test}
-        tio/simple_test.cpp
-        ${small_test_tio_linux_sources}
-    LINK ${EBISU_TIO_OBJS} ${small_test_tio_linux_libs}
-    INCLUDES
-        ${CMAKE_CURRENT_SOURCE_DIR}/tio
-        ${PROJECT_SOURCE_DIR}/tio)
+    ebisu_add_test_suite(small_test_tio
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tio
+        SOURCES
+            tio/command_parser_test.cpp
+            ${tio_session_test}
+            tio/simple_test.cpp
+            ${small_test_tio_linux_sources}
+        LINK ${EBISU_TIO_OBJS} ${small_test_tio_linux_libs}
+        INCLUDES
+            ${CMAKE_CURRENT_SOURCE_DIR}/tio
+            ${PROJECT_SOURCE_DIR}/tio)
+endif()
