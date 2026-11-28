@@ -1,7 +1,10 @@
 var searchData=
 [
-  ['clock_0',['clock',['../structebisu__system__ops__t.html#ad813b06ac9cd4cb07ea051160cd83ae6',1,'ebisu_system_ops_t']]],
-  ['close_1',['close',['../structebisu__socket__ops__t.html#afab911ce1025829b38f7df1096e67e7b',1,'ebisu_socket_ops_t']]],
-  ['connect_2',['connect',['../structebisu__socket__ops__t.html#ad7c954a124d7f7029c24052e1fbdc2c2',1,'ebisu_socket_ops_t']]],
-  ['core_3',['core',['../index.html',1,'']]]
+  ['clean_5fsession_0',['clean_session',['../structebisu__mqtt__connect__t.html#a69f30f9b1c1caa5bec1bffedd63424b6',1,'ebisu_mqtt_connect_t']]],
+  ['client_5fid_1',['client_id',['../structebisu__mqtt__connect__t.html#a797af2597a051cb2ea75436f6ad0fe70',1,'ebisu_mqtt_connect_t']]],
+  ['clock_2',['clock',['../structebisu__system__ops__t.html#ad813b06ac9cd4cb07ea051160cd83ae6',1,'ebisu_system_ops_t']]],
+  ['close_3',['close',['../structebisu__socket__ops__t.html#afab911ce1025829b38f7df1096e67e7b',1,'ebisu_socket_ops_t']]],
+  ['connack_4',['connack',['../structebisu__mqtt__status__t.html#a80dea8601f3a038cc19615daf9b093ff',1,'ebisu_mqtt_status_t']]],
+  ['connect_5',['connect',['../structebisu__mqtt__ops__t.html#aad6e82e2fa3e19fc9a20a41a22db1793',1,'ebisu_mqtt_ops_t::connect'],['../structebisu__socket__ops__t.html#ad7c954a124d7f7029c24052e1fbdc2c2',1,'ebisu_socket_ops_t::connect']]],
+  ['core_6',['core',['../index.html',1,'']]]
 ];

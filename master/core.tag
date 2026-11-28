@@ -538,6 +538,188 @@
     </member>
   </compound>
   <compound kind="file">
+    <name>ebisu_mqtt.h</name>
+    <path>include/</path>
+    <filename>ebisu__mqtt_8h.html</filename>
+    <includes id="ebisu__object_8h" name="ebisu_object.h" local="yes" import="no" module="no" objc="no">ebisu_object.h</includes>
+    <includes id="ebisu__socket_8h" name="ebisu_socket.h" local="yes" import="no" module="no" objc="no">ebisu_socket.h</includes>
+    <class kind="struct">ebisu_mqtt_message_t</class>
+    <class kind="struct">ebisu_mqtt_connect_t</class>
+    <class kind="struct">ebisu_mqtt_subscription_t</class>
+    <class kind="struct">ebisu_mqtt_handler_t</class>
+    <class kind="struct">ebisu_mqtt_status_t</class>
+    <class kind="struct">ebisu_mqtt_ops_t</class>
+    <class kind="struct">ebisu_mqtt_t</class>
+    <member kind="typedef">
+      <type>enum ebisu_mqtt_code_t</type>
+      <name>ebisu_mqtt_code_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad6a69621dbebdadc7cb46fd7c0b6f496</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>enum ebisu_mqtt_version_t</type>
+      <name>ebisu_mqtt_version_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>a8390fd5eba14036f23de95876e663fc4</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mqtt_message_t</type>
+      <name>ebisu_mqtt_message_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>a1d39cc9643a861d14d1441f5eaeac3e9</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mqtt_connect_t</type>
+      <name>ebisu_mqtt_connect_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad02419af3fb54552a47fdfb98d67ef36</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mqtt_subscription_t</type>
+      <name>ebisu_mqtt_subscription_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ab039b9e5fa6f7b8c5a77bff26bc20a01</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mqtt_handler_t</type>
+      <name>ebisu_mqtt_handler_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ab65be7452d472d74d057de446f2dd9d0</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mqtt_status_t</type>
+      <name>ebisu_mqtt_status_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>a5db22c9ab5d5c5cca7499e43578a04a6</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mqtt_t</type>
+      <name>ebisu_mqtt_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>a61b12ccd2d517a5e0ce037e7ce01f99d</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mqtt_ops_t</type>
+      <name>ebisu_mqtt_ops_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ab91dbc2f0bb8ad1869aa694ff39c4582</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumeration">
+      <type></type>
+      <name>ebisu_mqtt_code_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646b</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_OK</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646bab1b775a17d145456f570a497991f403a</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_FAIL</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba939c85f0737fc639c77c9d34eb9c89c0</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_TOO_LARGE_DATA</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba10c535c4b97df47477d81fcceccd3a01</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_CONNECT</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba07ec02ca2a2a0547c015443f43c8b6a7</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_REFUSED</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba28bed1996b869112f2eda7d8e58a4724</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_SEND</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba6472db1608f9ed6d182120e01c7c3db9</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_RECV</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646bab292a52161a868eb60ca719b88a97d83</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_CLOSED</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba0886bf72105127d69cb97f973a6faa3e</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_PING_TIMEOUT</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646baccc9d95d2fde05dd2e37df0643763b75</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_PROTOCOL</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba61b018dda272823114c8373391580c45</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_MALFORMED</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba5aebece9534066a7d966fc90d9a61c22</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_ERR_ALLOCATION</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ad8e563733dd111a9b90683270a90646ba9e5f2934ab9f6805ea22526ed82755df</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumeration">
+      <type></type>
+      <name>ebisu_mqtt_version_t</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ade9960678283efae9e19c76c5d94e584</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_VERSION_3_1</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ade9960678283efae9e19c76c5d94e584aceed0f30a8944399e7814ce5298c0328</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_MQTT_VERSION_3_1_1</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ade9960678283efae9e19c76c5d94e584aaeb14236b05f8304d1270a3362dd1d7e</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_mqtt_is_topic_name</name>
+      <anchorfile>ebisu__mqtt_8h.html</anchorfile>
+      <anchor>ac9adc0b0a839f84736bf8ab82e79f7bd</anchor>
+      <arglist>(const char *topic, size_t length)</arglist>
+    </member>
+  </compound>
+  <compound kind="file">
     <name>ebisu_object.h</name>
     <path>include/</path>
     <filename>ebisu__object_8h.html</filename>
@@ -1616,6 +1798,286 @@
       <name>ops</name>
       <anchorfile>structebisu__logger__t.html</anchorfile>
       <anchor>a664af796bdac52391732995055c0d340</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mqtt_connect_t</name>
+    <filename>structebisu__mqtt__connect__t.html</filename>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>host</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>adbcf00e9cd68f374eddaad01ae76cbe9</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint16_t</type>
+      <name>port</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>a9e043bac0c0d75e67f8b638d693c834c</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>tls</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>aa18c91b0b7904844f3f5764443cc9987</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_mqtt_version_t</type>
+      <name>version</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>ac8ca3937f291d12a17462a5b92f3e3ea</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>client_id</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>a797af2597a051cb2ea75436f6ad0fe70</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>username</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>a23938d7f62b5f9abaa83c1b4d61eb579</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>password</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>a29921a932ecadeea961b94e1c8b3bb16</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint16_t</type>
+      <name>keep_alive_sec</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>a10685aa0785aaf8d15fc930666353124</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>clean_session</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>a69f30f9b1c1caa5bec1bffedd63424b6</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const ebisu_mqtt_message_t *</type>
+      <name>will</name>
+      <anchorfile>structebisu__mqtt__connect__t.html</anchorfile>
+      <anchor>a229274d0426b183b035d94d5d9536d3e</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mqtt_handler_t</name>
+    <filename>structebisu__mqtt__handler__t.html</filename>
+    <member kind="variable">
+      <type>void(*</type>
+      <name>on_message</name>
+      <anchorfile>structebisu__mqtt__handler__t.html</anchorfile>
+      <anchor>a593ee757c36c2bcafa14bba962387eea</anchor>
+      <arglist>)(const ebisu_mqtt_message_t *message, void *userdata)</arglist>
+    </member>
+    <member kind="variable">
+      <type>void(*</type>
+      <name>on_puback</name>
+      <anchorfile>structebisu__mqtt__handler__t.html</anchorfile>
+      <anchor>af06a2e0b16340b0f559006f6ec949a02</anchor>
+      <arglist>)(uint16_t packet_id, void *userdata)</arglist>
+    </member>
+    <member kind="variable">
+      <type>void(*</type>
+      <name>on_dropped</name>
+      <anchorfile>structebisu__mqtt__handler__t.html</anchorfile>
+      <anchor>a5db0817554c22559daf419edbd515f61</anchor>
+      <arglist>)(size_t length, void *userdata)</arglist>
+    </member>
+    <member kind="variable">
+      <type>void *</type>
+      <name>userdata</name>
+      <anchorfile>structebisu__mqtt__handler__t.html</anchorfile>
+      <anchor>af7755c45cfcb6edf96381d29a9eaad9e</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mqtt_message_t</name>
+    <filename>structebisu__mqtt__message__t.html</filename>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>topic</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>a4248f00bd4afd48376b25549321ca830</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>size_t</type>
+      <name>topic_length</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>a038d353d37f086b90b910a74a31191bc</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>payload</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>aed455c53e37c2d0b69c03a723ee0d3f9</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>size_t</type>
+      <name>payload_length</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>a0f99f7fde3d29c50cfdaa1a1bc6bf1a1</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint8_t</type>
+      <name>qos</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>a1f8fb4c2b24839972d0756ba88518cef</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>retain</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>aa2e61e010ea5f1f669ec8c87a3d36fc0</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>dup</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>a188be50fb55adf67279f5f17a1115ff5</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint16_t</type>
+      <name>packet_id</name>
+      <anchorfile>structebisu__mqtt__message__t.html</anchorfile>
+      <anchor>aac86c4557814b4fe09e3264b745f8563</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mqtt_ops_t</name>
+    <filename>structebisu__mqtt__ops__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_mqtt_code_t(*</type>
+      <name>connect</name>
+      <anchorfile>structebisu__mqtt__ops__t.html</anchorfile>
+      <anchor>aad6e82e2fa3e19fc9a20a41a22db1793</anchor>
+      <arglist>)(ebisu_mqtt_t *self, const ebisu_mqtt_connect_t *connect, ebisu_mqtt_status_t *out_status)</arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_mqtt_code_t(*</type>
+      <name>subscribe</name>
+      <anchorfile>structebisu__mqtt__ops__t.html</anchorfile>
+      <anchor>a968dc7614999bf8ccc5b9a4927c22108</anchor>
+      <arglist>)(ebisu_mqtt_t *self, const ebisu_mqtt_subscription_t *subscriptions, size_t count, const ebisu_mqtt_handler_t *handler, uint8_t *out_granted, ebisu_mqtt_status_t *out_status)</arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_mqtt_code_t(*</type>
+      <name>publish</name>
+      <anchorfile>structebisu__mqtt__ops__t.html</anchorfile>
+      <anchor>a1c0e3cfb58c6de3eacf237b7876488b3</anchor>
+      <arglist>)(ebisu_mqtt_t *self, const ebisu_mqtt_message_t *message, uint16_t *out_packet_id, ebisu_mqtt_status_t *out_status)</arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_mqtt_code_t(*</type>
+      <name>wait</name>
+      <anchorfile>structebisu__mqtt__ops__t.html</anchorfile>
+      <anchor>ab43caf74f270c431733e1d09bfff2fe4</anchor>
+      <arglist>)(ebisu_mqtt_t *self, uint32_t timeout_ms, const ebisu_mqtt_handler_t *handler, ebisu_mqtt_status_t *out_status)</arglist>
+    </member>
+    <member kind="variable">
+      <type>void(*</type>
+      <name>disconnect</name>
+      <anchorfile>structebisu__mqtt__ops__t.html</anchorfile>
+      <anchor>adff2df6735ef9b41f51f5b40268654d5</anchor>
+      <arglist>)(ebisu_mqtt_t *self)</arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mqtt_status_t</name>
+    <filename>structebisu__mqtt__status__t.html</filename>
+    <member kind="variable">
+      <type>int</type>
+      <name>connack</name>
+      <anchorfile>structebisu__mqtt__status__t.html</anchorfile>
+      <anchor>a80dea8601f3a038cc19615daf9b093ff</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>session_present</name>
+      <anchorfile>structebisu__mqtt__status__t.html</anchorfile>
+      <anchor>a24226eb3e8c3fe4b1fd6328c0132c9af</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint32_t</type>
+      <name>detail</name>
+      <anchorfile>structebisu__mqtt__status__t.html</anchorfile>
+      <anchor>af75cc87bd97787602b5861e9bd3755fc</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_sock_error_t</type>
+      <name>sock_error</name>
+      <anchorfile>structebisu__mqtt__status__t.html</anchorfile>
+      <anchor>a55988677dd17b4e8d9a0406ec9620219</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>long</type>
+      <name>sock_error_detail</name>
+      <anchorfile>structebisu__mqtt__status__t.html</anchorfile>
+      <anchor>a9f58d0f8c8263b60186796e84acdff7a</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint32_t</type>
+      <name>waited_ms</name>
+      <anchorfile>structebisu__mqtt__status__t.html</anchorfile>
+      <anchor>ab4d86737ac2b85f056c606e836169927</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mqtt_subscription_t</name>
+    <filename>structebisu__mqtt__subscription__t.html</filename>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>topic</name>
+      <anchorfile>structebisu__mqtt__subscription__t.html</anchorfile>
+      <anchor>a0e2abbb05be46a0f11b555b7070e9a0a</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint8_t</type>
+      <name>qos</name>
+      <anchorfile>structebisu__mqtt__subscription__t.html</anchorfile>
+      <anchor>adf54a1f72b4e1005cfe8eef6ee17176c</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mqtt_t</name>
+    <filename>structebisu__mqtt__t.html</filename>
+    <member kind="variable">
+      <type>const ebisu_mqtt_ops_t *</type>
+      <name>ops</name>
+      <anchorfile>structebisu__mqtt__t.html</anchorfile>
+      <anchor>a90266c3f226fead41eb123d318506da0</anchor>
       <arglist></arglist>
     </member>
   </compound>

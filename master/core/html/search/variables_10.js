@@ -1,4 +1,6 @@
 var searchData=
 [
-  ['year_0',['year',['../structebisu__civil__time__t.html#abb4eca81fdae088b09e6ca3cdd2bef5e',1,'ebisu_civil_time_t']]]
+  ['unlock_0',['unlock',['../structebisu__lock__ops__t.html#a25112960416a6dabd5b93862db66528a',1,'ebisu_lock_ops_t']]],
+  ['userdata_1',['userdata',['../structebisu__http__handler__t.html#ab676b70d12e1aeffde9b08d0d54855aa',1,'ebisu_http_handler_t::userdata'],['../structebisu__mqtt__handler__t.html#af7755c45cfcb6edf96381d29a9eaad9e',1,'ebisu_mqtt_handler_t::userdata']]],
+  ['username_2',['username',['../structebisu__mqtt__connect__t.html#a23938d7f62b5f9abaa83c1b4d61eb579',1,'ebisu_mqtt_connect_t']]]
 ];

@@ -13,5 +13,6 @@ var searchData=
   ['kii_5fsession_5ft_10',['kii_session_t',['../../../kii/html/structkii__session__t.html',1,'']]],
   ['kii_5ft_11',['kii_t',['../../../kii/html/structkii__t.html',1,'']]],
   ['kii_5fti_5ffirmware_5fversion_5ft_12',['kii_ti_firmware_version_t',['../../../kii/html/structkii__ti__firmware__version__t.html',1,'']]],
-  ['kii_5ftopic_5ft_13',['kii_topic_t',['../../../kii/html/structkii__topic__t.html',1,'']]]
+  ['kii_5ftopic_5ft_13',['kii_topic_t',['../../../kii/html/structkii__topic__t.html',1,'']]],
+  ['kmqtt_5ft_14',['kmqtt_t',['../../../kmqtt/html/structkmqtt__t.html',1,'']]]
 ];

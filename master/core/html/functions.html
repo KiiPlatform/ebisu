@@ -88,16 +88,22 @@ $(function() {
 
 
 <h3 class="doxsection"><a id="index_c" name="index_c"></a>- c -</h3><ul>
+<li>clean_session&#160;:&#160;<a class="el" href="structebisu__mqtt__connect__t.html#a69f30f9b1c1caa5bec1bffedd63424b6">ebisu_mqtt_connect_t</a></li>
+<li>client_id&#160;:&#160;<a class="el" href="structebisu__mqtt__connect__t.html#a797af2597a051cb2ea75436f6ad0fe70">ebisu_mqtt_connect_t</a></li>
 <li>clock&#160;:&#160;<a class="el" href="structebisu__system__ops__t.html#ad813b06ac9cd4cb07ea051160cd83ae6">ebisu_system_ops_t</a></li>
 <li>close&#160;:&#160;<a class="el" href="structebisu__socket__ops__t.html#afab911ce1025829b38f7df1096e67e7b">ebisu_socket_ops_t</a></li>
-<li>connect&#160;:&#160;<a class="el" href="structebisu__socket__ops__t.html#ad7c954a124d7f7029c24052e1fbdc2c2">ebisu_socket_ops_t</a></li>
+<li>connack&#160;:&#160;<a class="el" href="structebisu__mqtt__status__t.html#a80dea8601f3a038cc19615daf9b093ff">ebisu_mqtt_status_t</a></li>
+<li>connect&#160;:&#160;<a class="el" href="structebisu__mqtt__ops__t.html#aad6e82e2fa3e19fc9a20a41a22db1793">ebisu_mqtt_ops_t</a>, <a class="el" href="structebisu__socket__ops__t.html#ad7c954a124d7f7029c24052e1fbdc2c2">ebisu_socket_ops_t</a></li>
 </ul>
 
 
 <h3 class="doxsection"><a id="index_d" name="index_d"></a>- d -</h3><ul>
 <li>day&#160;:&#160;<a class="el" href="structebisu__civil__time__t.html#aeadd124b187fff8daa2c04b0831af49f">ebisu_civil_time_t</a></li>
 <li>delay_ms&#160;:&#160;<a class="el" href="structebisu__system__ops__t.html#a28038f19ac8ae6170f028a366571e505">ebisu_system_ops_t</a></li>
+<li>detail&#160;:&#160;<a class="el" href="structebisu__mqtt__status__t.html#af75cc87bd97787602b5861e9bd3755fc">ebisu_mqtt_status_t</a></li>
+<li>disconnect&#160;:&#160;<a class="el" href="structebisu__mqtt__ops__t.html#adff2df6735ef9b41f51f5b40268654d5">ebisu_mqtt_ops_t</a></li>
 <li>doubt&#160;:&#160;<a class="el" href="structebisu__clock__ops__t.html#a9a72cfea02e2a7a5a2753c902fedfd35">ebisu_clock_ops_t</a></li>
+<li>dup&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#a188be50fb55adf67279f5f17a1115ff5">ebisu_mqtt_message_t</a></li>
 </ul>
 
 
@@ -110,8 +116,13 @@ $(function() {
 <li>header_skipped&#160;:&#160;<a class="el" href="structebisu__http__response__t.html#a37e795119916cbff899bac676e08a3c7">ebisu_http_response_t</a></li>
 <li>headers&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#aa8e0769cfd48d07d522ff196ccde9dfc">ebisu_http_request_t</a></li>
 <li>headers_length&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#a0973b40ddf903243513e5a3df2933a2d">ebisu_http_request_t</a></li>
-<li>host&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#a2d3e912027af13b9aaa74a8c6b47ebe8">ebisu_http_request_t</a></li>
+<li>host&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#a2d3e912027af13b9aaa74a8c6b47ebe8">ebisu_http_request_t</a>, <a class="el" href="structebisu__mqtt__connect__t.html#adbcf00e9cd68f374eddaad01ae76cbe9">ebisu_mqtt_connect_t</a></li>
 <li>hour&#160;:&#160;<a class="el" href="structebisu__civil__time__t.html#acc1eb569fcb52c1d6b94d882db794383">ebisu_civil_time_t</a></li>
+</ul>
+
+
+<h3 class="doxsection"><a id="index_k" name="index_k"></a>- k -</h3><ul>
+<li>keep_alive_sec&#160;:&#160;<a class="el" href="structebisu__mqtt__connect__t.html#a10685aa0785aaf8d15fc930666353124">ebisu_mqtt_connect_t</a></li>
 </ul>
 
 
@@ -141,18 +152,31 @@ $(function() {
 
 <h3 class="doxsection"><a id="index_o" name="index_o"></a>- o -</h3><ul>
 <li>on_body&#160;:&#160;<a class="el" href="structebisu__http__handler__t.html#a2ec16923e775cb384cf356d3be25a71d">ebisu_http_handler_t</a></li>
+<li>on_dropped&#160;:&#160;<a class="el" href="structebisu__mqtt__handler__t.html#a5db0817554c22559daf419edbd515f61">ebisu_mqtt_handler_t</a></li>
 <li>on_header&#160;:&#160;<a class="el" href="structebisu__http__handler__t.html#a5ccb7c7a89b91d638b30eb4fab78dd59">ebisu_http_handler_t</a></li>
+<li>on_message&#160;:&#160;<a class="el" href="structebisu__mqtt__handler__t.html#a593ee757c36c2bcafa14bba962387eea">ebisu_mqtt_handler_t</a></li>
+<li>on_puback&#160;:&#160;<a class="el" href="structebisu__mqtt__handler__t.html#af06a2e0b16340b0f559006f6ec949a02">ebisu_mqtt_handler_t</a></li>
 <li>on_response&#160;:&#160;<a class="el" href="structebisu__http__handler__t.html#a5daceeae048f88fb2d82615fb69b5c48">ebisu_http_handler_t</a></li>
-<li>ops&#160;:&#160;<a class="el" href="structebisu__clock__t.html#a4090303610a4ca5836da3b0538f85e02">ebisu_clock_t</a>, <a class="el" href="structebisu__dns__t.html#a32d67866df906e80d765f117dd1fde58">ebisu_dns_t</a>, <a class="el" href="structebisu__http__t.html#a84b65ef3d5f9feba0698049f697e2094">ebisu_http_t</a>, <a class="el" href="structebisu__lock__t.html#a71d30ddec61e4e6d4790bab56b4c0fa5">ebisu_lock_t</a>, <a class="el" href="structebisu__logger__t.html#a664af796bdac52391732995055c0d340">ebisu_logger_t</a>, <a class="el" href="structebisu__socket__t.html#aff2c41c492bffd29686c2970f4a4a375">ebisu_socket_t</a>, <a class="el" href="structebisu__system__t.html#a9710fe0c41ebd32f126d0d00b73fbb81">ebisu_system_t</a></li>
+<li>ops&#160;:&#160;<a class="el" href="structebisu__clock__t.html#a4090303610a4ca5836da3b0538f85e02">ebisu_clock_t</a>, <a class="el" href="structebisu__dns__t.html#a32d67866df906e80d765f117dd1fde58">ebisu_dns_t</a>, <a class="el" href="structebisu__http__t.html#a84b65ef3d5f9feba0698049f697e2094">ebisu_http_t</a>, <a class="el" href="structebisu__lock__t.html#a71d30ddec61e4e6d4790bab56b4c0fa5">ebisu_lock_t</a>, <a class="el" href="structebisu__logger__t.html#a664af796bdac52391732995055c0d340">ebisu_logger_t</a>, <a class="el" href="structebisu__mqtt__t.html#a90266c3f226fead41eb123d318506da0">ebisu_mqtt_t</a>, <a class="el" href="structebisu__socket__t.html#aff2c41c492bffd29686c2970f4a4a375">ebisu_socket_t</a>, <a class="el" href="structebisu__system__t.html#a9710fe0c41ebd32f126d0d00b73fbb81">ebisu_system_t</a></li>
 <li>overflow&#160;:&#160;<a class="el" href="structebisu__strbuf__t.html#a47b6dc470f254a39b91a70175c9b3c91">ebisu_strbuf_t</a></li>
 </ul>
 
 
 <h3 class="doxsection"><a id="index_p" name="index_p"></a>- p -</h3><ul>
+<li>packet_id&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#aac86c4557814b4fe09e3264b745f8563">ebisu_mqtt_message_t</a></li>
+<li>password&#160;:&#160;<a class="el" href="structebisu__mqtt__connect__t.html#a29921a932ecadeea961b94e1c8b3bb16">ebisu_mqtt_connect_t</a></li>
 <li>path&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#a7613945cbed703813d60aa527e3e2975">ebisu_http_request_t</a></li>
+<li>payload&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#aed455c53e37c2d0b69c03a723ee0d3f9">ebisu_mqtt_message_t</a></li>
+<li>payload_length&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#a0f99f7fde3d29c50cfdaa1a1bc6bf1a1">ebisu_mqtt_message_t</a></li>
 <li>perform&#160;:&#160;<a class="el" href="structebisu__http__ops__t.html#a6c1003f8b9fa04a8faecfab8809494f7">ebisu_http_ops_t</a></li>
-<li>port&#160;:&#160;<a class="el" href="structebisu__dns__addr__t.html#af9654eee7d078510bf8a7dfb5dc3cd77">ebisu_dns_addr_t</a>, <a class="el" href="structebisu__http__request__t.html#a779e24b79640a8b43d54526b478b9592">ebisu_http_request_t</a></li>
+<li>port&#160;:&#160;<a class="el" href="structebisu__dns__addr__t.html#af9654eee7d078510bf8a7dfb5dc3cd77">ebisu_dns_addr_t</a>, <a class="el" href="structebisu__http__request__t.html#a779e24b79640a8b43d54526b478b9592">ebisu_http_request_t</a>, <a class="el" href="structebisu__mqtt__connect__t.html#a9e043bac0c0d75e67f8b638d693c834c">ebisu_mqtt_connect_t</a></li>
 <li>ptr&#160;:&#160;<a class="el" href="structebisu__span__t.html#a6207e249a9dd0f045c9e77fd06a3876f">ebisu_span_t</a></li>
+<li>publish&#160;:&#160;<a class="el" href="structebisu__mqtt__ops__t.html#a1c0e3cfb58c6de3eacf237b7876488b3">ebisu_mqtt_ops_t</a></li>
+</ul>
+
+
+<h3 class="doxsection"><a id="index_q" name="index_q"></a>- q -</h3><ul>
+<li>qos&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#a1f8fb4c2b24839972d0756ba88518cef">ebisu_mqtt_message_t</a>, <a class="el" href="structebisu__mqtt__subscription__t.html#adf54a1f72b4e1005cfe8eef6ee17176c">ebisu_mqtt_subscription_t</a></li>
 </ul>
 
 
@@ -161,6 +185,7 @@ $(function() {
 <li>recv&#160;:&#160;<a class="el" href="structebisu__socket__ops__t.html#a28417969117e077e747944faac38efa8">ebisu_socket_ops_t</a></li>
 <li>recv_timed_out&#160;:&#160;<a class="el" href="structebisu__socket__ops__t.html#af8c5f0ab8132bb300aa61db25a4a8073">ebisu_socket_ops_t</a></li>
 <li>recv_wait&#160;:&#160;<a class="el" href="structebisu__socket__ops__t.html#a4b245d596fc7e2c6937a70794b6cd031">ebisu_socket_ops_t</a></li>
+<li>retain&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#aa2e61e010ea5f1f669ec8c87a3d36fc0">ebisu_mqtt_message_t</a></li>
 </ul>
 
 
@@ -171,29 +196,42 @@ $(function() {
 <li>second&#160;:&#160;<a class="el" href="structebisu__civil__time__t.html#a93d3b2af6194e4a47b6ff8800d0e1f89">ebisu_civil_time_t</a></li>
 <li>send&#160;:&#160;<a class="el" href="structebisu__socket__ops__t.html#adb543d912cc7f9758ed4713cfeed4666">ebisu_socket_ops_t</a></li>
 <li>servers&#160;:&#160;<a class="el" href="structebisu__dns__ops__t.html#a434b4ee4ff7734efe57464b7dd42a6cc">ebisu_dns_ops_t</a></li>
+<li>session_present&#160;:&#160;<a class="el" href="structebisu__mqtt__status__t.html#a24226eb3e8c3fe4b1fd6328c0132c9af">ebisu_mqtt_status_t</a></li>
 <li>size&#160;:&#160;<a class="el" href="structebisu__strbuf__t.html#a0f33a1d98be1357c1aa03020b0d2fdad">ebisu_strbuf_t</a></li>
-<li>sock_error&#160;:&#160;<a class="el" href="structebisu__http__response__t.html#a8aa87c2f11cd8d1e00e66383fb38b095">ebisu_http_response_t</a></li>
-<li>sock_error_detail&#160;:&#160;<a class="el" href="structebisu__http__response__t.html#a592fe46dcb8df8c65cad2476c4cbf7a3">ebisu_http_response_t</a></li>
+<li>sock_error&#160;:&#160;<a class="el" href="structebisu__http__response__t.html#a8aa87c2f11cd8d1e00e66383fb38b095">ebisu_http_response_t</a>, <a class="el" href="structebisu__mqtt__status__t.html#a55988677dd17b4e8d9a0406ec9620219">ebisu_mqtt_status_t</a></li>
+<li>sock_error_detail&#160;:&#160;<a class="el" href="structebisu__http__response__t.html#a592fe46dcb8df8c65cad2476c4cbf7a3">ebisu_http_response_t</a>, <a class="el" href="structebisu__mqtt__status__t.html#a9f58d0f8c8263b60186796e84acdff7a">ebisu_mqtt_status_t</a></li>
 <li>stated&#160;:&#160;<a class="el" href="structebisu__clock__ops__t.html#a7289e21f23a698efc050eedccc0d107c">ebisu_clock_ops_t</a></li>
 <li>status&#160;:&#160;<a class="el" href="structebisu__http__response__t.html#a91a0de3c198cd66891556270c370cf32">ebisu_http_response_t</a></li>
+<li>subscribe&#160;:&#160;<a class="el" href="structebisu__mqtt__ops__t.html#a968dc7614999bf8ccc5b9a4927c22108">ebisu_mqtt_ops_t</a></li>
 </ul>
 
 
 <h3 class="doxsection"><a id="index_t" name="index_t"></a>- t -</h3><ul>
 <li>task_create&#160;:&#160;<a class="el" href="structebisu__system__ops__t.html#acb93b9e260c324f9f727d1eacefc5c94">ebisu_system_ops_t</a></li>
 <li>timeout_ms&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#a8901c5cb0be960e6e5deaa9c7282ae0c">ebisu_http_request_t</a></li>
-<li>tls&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#ab040c6d2e516a5bdfbcab3e974ce307b">ebisu_http_request_t</a></li>
+<li>tls&#160;:&#160;<a class="el" href="structebisu__http__request__t.html#ab040c6d2e516a5bdfbcab3e974ce307b">ebisu_http_request_t</a>, <a class="el" href="structebisu__mqtt__connect__t.html#aa18c91b0b7904844f3f5764443cc9987">ebisu_mqtt_connect_t</a></li>
+<li>topic&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#a4248f00bd4afd48376b25549321ca830">ebisu_mqtt_message_t</a>, <a class="el" href="structebisu__mqtt__subscription__t.html#a0e2abbb05be46a0f11b555b7070e9a0a">ebisu_mqtt_subscription_t</a></li>
+<li>topic_length&#160;:&#160;<a class="el" href="structebisu__mqtt__message__t.html#a038d353d37f086b90b910a74a31191bc">ebisu_mqtt_message_t</a></li>
 </ul>
 
 
 <h3 class="doxsection"><a id="index_u" name="index_u"></a>- u -</h3><ul>
 <li>unlock&#160;:&#160;<a class="el" href="structebisu__lock__ops__t.html#a25112960416a6dabd5b93862db66528a">ebisu_lock_ops_t</a></li>
-<li>userdata&#160;:&#160;<a class="el" href="structebisu__http__handler__t.html#ab676b70d12e1aeffde9b08d0d54855aa">ebisu_http_handler_t</a></li>
+<li>userdata&#160;:&#160;<a class="el" href="structebisu__http__handler__t.html#ab676b70d12e1aeffde9b08d0d54855aa">ebisu_http_handler_t</a>, <a class="el" href="structebisu__mqtt__handler__t.html#af7755c45cfcb6edf96381d29a9eaad9e">ebisu_mqtt_handler_t</a></li>
+<li>username&#160;:&#160;<a class="el" href="structebisu__mqtt__connect__t.html#a23938d7f62b5f9abaa83c1b4d61eb579">ebisu_mqtt_connect_t</a></li>
+</ul>
+
+
+<h3 class="doxsection"><a id="index_v" name="index_v"></a>- v -</h3><ul>
+<li>version&#160;:&#160;<a class="el" href="structebisu__mqtt__connect__t.html#ac8ca3937f291d12a17462a5b92f3e3ea">ebisu_mqtt_connect_t</a></li>
 </ul>
 
 
 <h3 class="doxsection"><a id="index_w" name="index_w"></a>- w -</h3><ul>
+<li>wait&#160;:&#160;<a class="el" href="structebisu__mqtt__ops__t.html#ab43caf74f270c431733e1d09bfff2fe4">ebisu_mqtt_ops_t</a></li>
+<li>waited_ms&#160;:&#160;<a class="el" href="structebisu__mqtt__status__t.html#ab4d86737ac2b85f056c606e836169927">ebisu_mqtt_status_t</a></li>
 <li>weekday&#160;:&#160;<a class="el" href="structebisu__civil__time__t.html#af9b043a87c344be4a1cb12aabb3a8f79">ebisu_civil_time_t</a></li>
+<li>will&#160;:&#160;<a class="el" href="structebisu__mqtt__connect__t.html#a229274d0426b183b035d94d5d9536d3e">ebisu_mqtt_connect_t</a></li>
 </ul>
 
 

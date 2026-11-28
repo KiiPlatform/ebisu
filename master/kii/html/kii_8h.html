@@ -91,6 +91,7 @@ $(function() {
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__http__date_8h.html">ebisu_http_date.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__mqtt_8h.html">ebisu_mqtt.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__system_8h.html">ebisu_system.h</a>&gt;</code><br />
 <code>#include &quot;<a class="el" href="kii__task__callback_8h_source.html">kii_task_callback.h</a>&quot;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__clock_8h.html">ebisu_clock.h</a>&gt;</code><br />
@@ -334,6 +335,7 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a6ffa8dd3275c339455e224f432b4982fa9cdad92c2105b2fc05f9264be83d59a9">KII_MQTT_ERR_INSUFFICIENT_BUFF</a>
 , <br />
 &#160;&#160;<a class="el" href="#a6ffa8dd3275c339455e224f432b4982fad0063cb9e8b7ec3ae2ed2241ad50115b">KII_MQTT_ERR_CREDENTIALS</a>
+, <a class="el" href="#a6ffa8dd3275c339455e224f432b4982fa5313412188a98d69ca0e4a6c67494ec1">KII_MQTT_ERR_CLIENT</a>
 <br />
  }</td></tr>
 <tr class="memdesc:a6ffa8dd3275c339455e224f432b4982f"><td class="mdescLeft">&#160;</td><td class="mdescRight">MQTT error codes.  <a href="#a6ffa8dd3275c339455e224f432b4982f">More...</a><br /></td></tr>
@@ -472,18 +474,14 @@ Functions</h2></td></tr>
 <tr class="memdesc:ae7e91d48a26389dc911d799e41fa149d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set buffer used to construct/ parse HTTP request/ response.  <br /></td></tr>
 <tr class="memitem:a5e9b79f37ce556607a4ba482954e2a9a" id="r_a5e9b79f37ce556607a4ba482954e2a9a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a">kii_set_http</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a> *http)</td></tr>
 <tr class="memdesc:a5e9b79f37ce556607a4ba482954e2a9a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the HTTP client requests are sent through.  <br /></td></tr>
-<tr class="memitem:adb5bef6d077b15fca3195ef7d39681cd" id="r_adb5bef6d077b15fca3195ef7d39681cd"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd">kii_set_mqtt_buff</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, char *buff, size_t buff_size)</td></tr>
-<tr class="memdesc:adb5bef6d077b15fca3195ef7d39681cd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set buffer used to parse MQTT message.  <br /></td></tr>
 <tr class="memitem:a0cbee0f3d267e2ee4e6d1dfca8d44021" id="r_a0cbee0f3d267e2ee4e6d1dfca8d44021"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0cbee0f3d267e2ee4e6d1dfca8d44021">kii_set_mqtt_qos</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="el" href="#a971acd03c2d0df621d7f60b0b4644dbb">kii_mqtt_qos_t</a> qos)</td></tr>
 <tr class="memdesc:a0cbee0f3d267e2ee4e6d1dfca8d44021"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the quality of service the push task subscribes with.  <br /></td></tr>
 <tr class="memitem:ac514b2bc4ce6b7d588e3c8c61d98d6f2" id="r_ac514b2bc4ce6b7d588e3c8c61d98d6f2"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a79eab5c5f48e03121033d6291619c7de">kii_code_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac514b2bc4ce6b7d588e3c8c61d98d6f2">kii_set_mqtt_will</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, const <a class="el" href="structkii__mqtt__will__t.html">kii_mqtt_will_t</a> *will)</td></tr>
 <tr class="memdesc:ac514b2bc4ce6b7d588e3c8c61d98d6f2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the last will CONNECT carries.  <br /></td></tr>
 <tr class="memitem:aaa66f396db8d5e91babf417ecfa0f1b5" id="r_aaa66f396db8d5e91babf417ecfa0f1b5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aaa66f396db8d5e91babf417ecfa0f1b5">kii_set_mqtt_clean_session</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, bool clean_session)</td></tr>
 <tr class="memdesc:aaa66f396db8d5e91babf417ecfa0f1b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set whether the push task asks for a clean session.  <br /></td></tr>
-<tr class="memitem:a20a5ac73022650c043cbf81dcc362e68" id="r_a20a5ac73022650c043cbf81dcc362e68"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a20a5ac73022650c043cbf81dcc362e68">kii_set_mqtt_socket</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *socket)</td></tr>
-<tr class="memdesc:a20a5ac73022650c043cbf81dcc362e68"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the socket the MQTT task connects to the broker on.  <br /></td></tr>
-<tr class="memitem:a812b57be04fe37fc4a7ec66679f88db4" id="r_a812b57be04fe37fc4a7ec66679f88db4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a812b57be04fe37fc4a7ec66679f88db4">kii_set_mqtt_to_sock_recv</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, uint32_t to_sock_recv_sec)</td></tr>
-<tr class="memdesc:a812b57be04fe37fc4a7ec66679f88db4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set timeout of receiving data from socket user for MQTT(S).  <br /></td></tr>
+<tr class="memitem:a26f7d64cd64e0ecf117a40d7984864e5" id="r_a26f7d64cd64e0ecf117a40d7984864e5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a26f7d64cd64e0ecf117a40d7984864e5">kii_set_mqtt</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="elRef" href="../../core/html/structebisu__mqtt__t.html">ebisu_mqtt_t</a> *mqtt)</td></tr>
+<tr class="memdesc:a26f7d64cd64e0ecf117a40d7984864e5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the MQTT client the push task drives.  <br /></td></tr>
 <tr class="memitem:a01e28622c4c67c8b27e81522acea3070" id="r_a01e28622c4c67c8b27e81522acea3070"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a79eab5c5f48e03121033d6291619c7de">kii_code_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a01e28622c4c67c8b27e81522acea3070">kii_set_mqtt_retry_wait_max</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, uint32_t max_sec)</td></tr>
 <tr class="memdesc:a01e28622c4c67c8b27e81522acea3070"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the longest wait between the push task's attempts to reach the cloud.  <br /></td></tr>
 <tr class="memitem:a19398ca6a022a1025714df3ce49e4389" id="r_a19398ca6a022a1025714df3ce49e4389"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a19398ca6a022a1025714df3ce49e4389">kii_set_system</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="elRef" href="../../core/html/structebisu__system__t.html">ebisu_system_t</a> *system)</td></tr>
@@ -639,14 +637,14 @@ Functions</h2></td></tr>
 <div class="line">      <a class="code hl_define" href="#aeb98949f480088c69d54de582576d7d6">KII_USERNAME_MAX_SIZE</a> + <a class="code hl_define" href="#ad3f4dc3391175bb19d8a21309932701b">KII_PASSWORD_MAX_SIZE</a> + <a class="code hl_define" href="#af24947bd7dc3c4d02fa145b3bd251718">KII_TOPIC_MAX_SIZE</a> + \</div>
 <div class="line">      <a class="code hl_define" href="#ab298051f7ad14c1004b7ab4ca39887b5">KII_HOST_MAX_SIZE</a> + 512) : \</div>
 <div class="line">     (<a class="code hl_define" href="#a954de624a9c08e935ab8ded034ee0b95">KII_AUTHOR_ID_MAX_SIZE</a> + <a class="code hl_define" href="#a430b4f23746528cf8103295f17ca33d6">KII_TOKEN_MAX_SIZE</a> + <a class="code hl_define" href="#ae090f4164ca0286465f7837280c3275f">KII_REFRESH_TOKEN_MAX_SIZE</a> + 256))</div>
-<div class="ttc" id="akii_8h_html_a12590c5a89c0cd57281327c7ac92c38f"><div class="ttname"><a href="#a12590c5a89c0cd57281327c7ac92c38f">KII_INSTALLATION_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_INSTALLATION_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_installation_id_t::id.</div><div class="ttdef"><b>Definition</b> kii.h:90</div></div>
-<div class="ttc" id="akii_8h_html_a430b4f23746528cf8103295f17ca33d6"><div class="ttname"><a href="#a430b4f23746528cf8103295f17ca33d6">KII_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::access_token.</div><div class="ttdef"><b>Definition</b> kii.h:65</div></div>
-<div class="ttc" id="akii_8h_html_a954de624a9c08e935ab8ded034ee0b95"><div class="ttname"><a href="#a954de624a9c08e935ab8ded034ee0b95">KII_AUTHOR_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_AUTHOR_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::author_id.</div><div class="ttdef"><b>Definition</b> kii.h:52</div></div>
-<div class="ttc" id="akii_8h_html_ab298051f7ad14c1004b7ab4ca39887b5"><div class="ttname"><a href="#ab298051f7ad14c1004b7ab4ca39887b5">KII_HOST_MAX_SIZE</a></div><div class="ttdeci">#define KII_HOST_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::host.</div><div class="ttdef"><b>Definition</b> kii.h:85</div></div>
-<div class="ttc" id="akii_8h_html_ad3f4dc3391175bb19d8a21309932701b"><div class="ttname"><a href="#ad3f4dc3391175bb19d8a21309932701b">KII_PASSWORD_MAX_SIZE</a></div><div class="ttdeci">#define KII_PASSWORD_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::password.</div><div class="ttdef"><b>Definition</b> kii.h:77</div></div>
-<div class="ttc" id="akii_8h_html_ae090f4164ca0286465f7837280c3275f"><div class="ttname"><a href="#ae090f4164ca0286465f7837280c3275f">KII_REFRESH_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_REFRESH_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::refresh_token.</div><div class="ttdef"><b>Definition</b> kii.h:69</div></div>
-<div class="ttc" id="akii_8h_html_aeb98949f480088c69d54de582576d7d6"><div class="ttname"><a href="#aeb98949f480088c69d54de582576d7d6">KII_USERNAME_MAX_SIZE</a></div><div class="ttdeci">#define KII_USERNAME_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::username.</div><div class="ttdef"><b>Definition</b> kii.h:73</div></div>
-<div class="ttc" id="akii_8h_html_af24947bd7dc3c4d02fa145b3bd251718"><div class="ttname"><a href="#af24947bd7dc3c4d02fa145b3bd251718">KII_TOPIC_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOPIC_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::topic.</div><div class="ttdef"><b>Definition</b> kii.h:81</div></div>
+<div class="ttc" id="akii_8h_html_a12590c5a89c0cd57281327c7ac92c38f"><div class="ttname"><a href="#a12590c5a89c0cd57281327c7ac92c38f">KII_INSTALLATION_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_INSTALLATION_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_installation_id_t::id.</div><div class="ttdef"><b>Definition</b> kii.h:91</div></div>
+<div class="ttc" id="akii_8h_html_a430b4f23746528cf8103295f17ca33d6"><div class="ttname"><a href="#a430b4f23746528cf8103295f17ca33d6">KII_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::access_token.</div><div class="ttdef"><b>Definition</b> kii.h:66</div></div>
+<div class="ttc" id="akii_8h_html_a954de624a9c08e935ab8ded034ee0b95"><div class="ttname"><a href="#a954de624a9c08e935ab8ded034ee0b95">KII_AUTHOR_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_AUTHOR_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::author_id.</div><div class="ttdef"><b>Definition</b> kii.h:53</div></div>
+<div class="ttc" id="akii_8h_html_ab298051f7ad14c1004b7ab4ca39887b5"><div class="ttname"><a href="#ab298051f7ad14c1004b7ab4ca39887b5">KII_HOST_MAX_SIZE</a></div><div class="ttdeci">#define KII_HOST_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::host.</div><div class="ttdef"><b>Definition</b> kii.h:86</div></div>
+<div class="ttc" id="akii_8h_html_ad3f4dc3391175bb19d8a21309932701b"><div class="ttname"><a href="#ad3f4dc3391175bb19d8a21309932701b">KII_PASSWORD_MAX_SIZE</a></div><div class="ttdeci">#define KII_PASSWORD_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::password.</div><div class="ttdef"><b>Definition</b> kii.h:78</div></div>
+<div class="ttc" id="akii_8h_html_ae090f4164ca0286465f7837280c3275f"><div class="ttname"><a href="#ae090f4164ca0286465f7837280c3275f">KII_REFRESH_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_REFRESH_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::refresh_token.</div><div class="ttdef"><b>Definition</b> kii.h:70</div></div>
+<div class="ttc" id="akii_8h_html_aeb98949f480088c69d54de582576d7d6"><div class="ttname"><a href="#aeb98949f480088c69d54de582576d7d6">KII_USERNAME_MAX_SIZE</a></div><div class="ttdeci">#define KII_USERNAME_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::username.</div><div class="ttdef"><b>Definition</b> kii.h:74</div></div>
+<div class="ttc" id="akii_8h_html_af24947bd7dc3c4d02fa145b3bd251718"><div class="ttname"><a href="#af24947bd7dc3c4d02fa145b3bd251718">KII_TOPIC_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOPIC_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::topic.</div><div class="ttdef"><b>Definition</b> kii.h:82</div></div>
 </div><!-- fragment -->
 <p>Room a session's renewal needs for its request and response, at their longest: by onboarding again, whose response carries the MQTT endpoint, or through the token endpoint, whichever needs more. </p>
 <p>A renewal takes what it needs, this at most, after the body of the request it renews for, in the buffer set by <a class="el" href="#ae7e91d48a26389dc911d799e41fa149d" title="Set buffer used to construct/ parse HTTP request/ response.">kii_set_buff()</a>, or else in the buffer set by <a class="el" href="#a0e9ec1516309811327ccfc18afa680c9" title="Set the buffer renewals take when a request&#39;s body leaves them too little room.">kii_session_set_renew_buff()</a>, or else in one kii allocates. With the sizes above as they are, it is 1152 bytes. </p>
@@ -718,7 +716,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Told what happens in the MQTT task, for diagnostics. </p>
-<p>Called in the task, as it happens, before what follows: the reconnection, the wait or the exit. It must return soon, and not use the <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a>. After KII_MQTT_EVENT_CONNECT_FAILED, _SEND_FAILED or _RECV_FAILED, the MQTT socket's last_error, asked from here, says why.</p>
+<p>Called in the task, as it happens, before what follows: the reconnection, the wait or the exit. It must return soon, and not use the <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a>. After KII_MQTT_EVENT_CONNECT_FAILED, _SEND_FAILED or _RECV_FAILED, the last_error of the MQTT client's socket, asked from here, says why.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">event</td><td>What happened. </td></tr>
@@ -848,7 +846,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>A message the MQTT task received: what its PUBLISH packet carried. </p>
-<p>The pointers are into the buffer set by <a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd" title="Set buffer used to parse MQTT message.">kii_set_mqtt_buff()</a>. </p>
+<p>The pointers are into the MQTT client's room: kmqtt's buffer set by <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff(kmqtt_t*, char*, size_t)</a>. </p>
 
 </div>
 </div>
@@ -961,9 +959,11 @@ Functions</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="a6ffa8dd3275c339455e224f432b4982faa32ccee9cf4b58d75cdeb92b36eee6a8" name="a6ffa8dd3275c339455e224f432b4982faa32ccee9cf4b58d75cdeb92b36eee6a8"></a>KII_MQTT_ERR_GET_ENDPOINT&#160;</td><td class="fielddoc"><p>Un-recoverble error in getting MQTT endpoint. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a6ffa8dd3275c339455e224f432b4982fa9cdad92c2105b2fc05f9264be83d59a9" name="a6ffa8dd3275c339455e224f432b4982fa9cdad92c2105b2fc05f9264be83d59a9"></a>KII_MQTT_ERR_INSUFFICIENT_BUFF&#160;</td><td class="fielddoc"><p>Buffer set by <a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd" title="Set buffer used to parse MQTT message.">kii_set_mqtt_buff()</a> is too small. </p>
+<tr><td class="fieldname"><a id="a6ffa8dd3275c339455e224f432b4982fa9cdad92c2105b2fc05f9264be83d59a9" name="a6ffa8dd3275c339455e224f432b4982fa9cdad92c2105b2fc05f9264be83d59a9"></a>KII_MQTT_ERR_INSUFFICIENT_BUFF&#160;</td><td class="fielddoc"><p>The MQTT client's room is too small for CONNECT or SUBSCRIBE: kmqtt's buffer set by <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff()</a>, or none. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a6ffa8dd3275c339455e224f432b4982fad0063cb9e8b7ec3ae2ed2241ad50115b" name="a6ffa8dd3275c339455e224f432b4982fad0063cb9e8b7ec3ae2ed2241ad50115b"></a>KII_MQTT_ERR_CREDENTIALS&#160;</td><td class="fielddoc"><p>The broker refused the credentials of a task started with <a class="el" href="#a9a45e46fde50b06e7c42d74cabd9a853" title="Start the MQTT task with an endpoint of the application&#39;s.">kii_start_mqtt_task_with_endpoint()</a>, and the callback set by <a class="el" href="#a547c8e56022dc1ba57f3ee70776e65db" title="Set the callback asked for new credentials when the broker refuses those of a task started with kii_s...">kii_set_cb_mqtt_credentials()</a> gave no new ones, or there is none. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a6ffa8dd3275c339455e224f432b4982fa5313412188a98d69ca0e4a6c67494ec1" name="a6ffa8dd3275c339455e224f432b4982fa5313412188a98d69ca0e4a6c67494ec1"></a>KII_MQTT_ERR_CLIENT&#160;</td><td class="fielddoc"><p>The MQTT client set by <a class="el" href="#a26f7d64cd64e0ecf117a40d7984864e5" title="Set the MQTT client the push task drives.">kii_set_mqtt()</a> refused to connect with what the task gave it, as it would however long the task waited: kmqtt without a socket, or with a receive timeout that leaves the keep-alive no room, as <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket(kmqtt_t*, ebisu_socket_t*, uint32_t)</a> says. Added after the others, so that they keep their values. </p>
 </td></tr>
 </table>
 
@@ -994,9 +994,9 @@ Functions</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677cadff3dd1e39ad81e7838315e1553e90ef" name="a719bdf1a2b7209f8f03dd16a10b3677cadff3dd1e39ad81e7838315e1553e90ef"></a>KII_MQTT_EVENT_SUBACK&#160;</td><td class="fielddoc"><p>The broker answered SUBSCRIBE. The detail is SUBACK's return code: the QoS it granted, or 0x80 when it refused. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677ca16fb05f3dca69f3fd9e3cebe5f79798d" name="a719bdf1a2b7209f8f03dd16a10b3677ca16fb05f3dca69f3fd9e3cebe5f79798d"></a>KII_MQTT_EVENT_SEND_FAILED&#160;</td><td class="fielddoc"><p>Sending to the broker failed. The detail is the task's state, a <a class="el" href="#a92d42b4373f7e7c5d889f080304792a3" title="Represents MQTT task state.">kii_mqtt_task_state_t</a>, which says what it was sending. </p>
+<tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677ca16fb05f3dca69f3fd9e3cebe5f79798d" name="a719bdf1a2b7209f8f03dd16a10b3677ca16fb05f3dca69f3fd9e3cebe5f79798d"></a>KII_MQTT_EVENT_SEND_FAILED&#160;</td><td class="fielddoc"><p>Sending to the broker failed. The detail is the task's state, a <a class="el" href="#a92d42b4373f7e7c5d889f080304792a3" title="Represents MQTT task state.">kii_mqtt_task_state_t</a>, which says what the MQTT client was doing: KII_MQTT_ST_SOCK_CONNECT for connect, KII_MQTT_ST_RECV_SUBACK for subscribe, KII_MQTT_ST_RECV_READY for wait, which sends PINGREQ and PUBACK, or KII_MQTT_ST_SEND_PUBLISH. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677ca8e6b57e9fcd56bda99b528353dba54b5" name="a719bdf1a2b7209f8f03dd16a10b3677ca8e6b57e9fcd56bda99b528353dba54b5"></a>KII_MQTT_EVENT_RECV_FAILED&#160;</td><td class="fielddoc"><p>Receiving from the broker failed, or ended partway through a packet, the connection lost, or gave a remaining length MQTT doesn't allow: longer than four bytes, or than it takes. The detail is the task's state. </p>
+<tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677ca8e6b57e9fcd56bda99b528353dba54b5" name="a719bdf1a2b7209f8f03dd16a10b3677ca8e6b57e9fcd56bda99b528353dba54b5"></a>KII_MQTT_EVENT_RECV_FAILED&#160;</td><td class="fielddoc"><p>Receiving from the broker failed, or ended partway through a packet, the connection lost, or gave a remaining length MQTT doesn't allow: longer than four bytes, or than it takes. The detail is the task's state, as for KII_MQTT_EVENT_SEND_FAILED. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677cae87b6bd5ed17b00e613ca9c24c702181" name="a719bdf1a2b7209f8f03dd16a10b3677cae87b6bd5ed17b00e613ca9c24c702181"></a>KII_MQTT_EVENT_CLOSED_BY_BROKER&#160;</td><td class="fielddoc"><p>The broker closed the connection while the task waited for a message. The detail is 0. </p>
 </td></tr>
@@ -1013,7 +1013,7 @@ Functions</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677caa7c34d9b4f2b2663a5f40f7f23926f26" name="a719bdf1a2b7209f8f03dd16a10b3677caa7c34d9b4f2b2663a5f40f7f23926f26"></a>KII_MQTT_EVENT_PING_TIMEOUT&#160;</td><td class="fielddoc"><p>A PINGREQ was still unanswered when the next was due. The detail is the keep-alive, in seconds. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677ca90377d211fd89f1201b720a4a3177077" name="a719bdf1a2b7209f8f03dd16a10b3677ca90377d211fd89f1201b720a4a3177077"></a>KII_MQTT_EVENT_MESSAGE_TOO_LARGE&#160;</td><td class="fielddoc"><p>A message too large for the buffer set by <a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd" title="Set buffer used to parse MQTT message.">kii_set_mqtt_buff()</a> was dropped. The detail is its length, after its fixed header. </p>
+<tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677ca90377d211fd89f1201b720a4a3177077" name="a719bdf1a2b7209f8f03dd16a10b3677ca90377d211fd89f1201b720a4a3177077"></a>KII_MQTT_EVENT_MESSAGE_TOO_LARGE&#160;</td><td class="fielddoc"><p>A message too large for the MQTT client's room, kmqtt's buffer set by <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff(kmqtt_t*, char*, size_t)</a>, was dropped. The detail is its length, after its fixed header. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a719bdf1a2b7209f8f03dd16a10b3677cacc1daccd601a7c8e49bced451e9a3ec0" name="a719bdf1a2b7209f8f03dd16a10b3677cacc1daccd601a7c8e49bced451e9a3ec0"></a>KII_MQTT_EVENT_MESSAGE_MALFORMED&#160;</td><td class="fielddoc"><p>A message whose topic, or packet identifier, didn't fit in it, or that MQTT doesn't allow: an empty topic, one with a wildcard, U+0000 or ill-formed UTF-8, or a packet identifier of 0. Of a message too large for the buffer, only the topic's length is checked. The task drops it and reconnects. The detail is its length. </p>
 </td></tr>
@@ -1056,26 +1056,27 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Represents MQTT task state. </p>
+<p>The task drives the MQTT client set by <a class="el" href="#a26f7d64cd64e0ecf117a40d7984864e5" title="Set the MQTT client the push task drives.">kii_set_mqtt()</a> a whole operation at a time, so it enters a state for each: what 1.x took in several steps, a packet at a time, is one. The states of those steps keep their values, and are never entered. </p>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a732682069159c445921e286c056aa6bb" name="a92d42b4373f7e7c5d889f080304792a3a732682069159c445921e286c056aa6bb"></a>KII_MQTT_ST_INSTALL_PUSH&#160;</td><td class="fielddoc"><p>Installing push. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a10325842254cc0f24ec27ffb9798617d" name="a92d42b4373f7e7c5d889f080304792a3a10325842254cc0f24ec27ffb9798617d"></a>KII_MQTT_ST_GET_ENDPOINT&#160;</td><td class="fielddoc"><p>Getting MQTT endpoint. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a897362005afd9ec3e6ce2fe835270458" name="a92d42b4373f7e7c5d889f080304792a3a897362005afd9ec3e6ce2fe835270458"></a>KII_MQTT_ST_SOCK_CONNECT&#160;</td><td class="fielddoc"><p>Establishing connection. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a897362005afd9ec3e6ce2fe835270458" name="a92d42b4373f7e7c5d889f080304792a3a897362005afd9ec3e6ce2fe835270458"></a>KII_MQTT_ST_SOCK_CONNECT&#160;</td><td class="fielddoc"><p>Connecting to the broker, with the MQTT client's connect: the connection, CONNECT and CONNACK. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3aac800502452b8784f558e7cc2ee6cd54" name="a92d42b4373f7e7c5d889f080304792a3aac800502452b8784f558e7cc2ee6cd54"></a>KII_MQTT_ST_SEND_CONNECT&#160;</td><td class="fielddoc"><p>Sending CONNECT message. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3aac800502452b8784f558e7cc2ee6cd54" name="a92d42b4373f7e7c5d889f080304792a3aac800502452b8784f558e7cc2ee6cd54"></a>KII_MQTT_ST_SEND_CONNECT&#160;</td><td class="fielddoc"><p>Not entered: part of KII_MQTT_ST_SOCK_CONNECT. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a4a0552111077f56357b67824ed8728d8" name="a92d42b4373f7e7c5d889f080304792a3a4a0552111077f56357b67824ed8728d8"></a>KII_MQTT_ST_RECV_CONNACK&#160;</td><td class="fielddoc"><p>Receiving CONNACK message. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a4a0552111077f56357b67824ed8728d8" name="a92d42b4373f7e7c5d889f080304792a3a4a0552111077f56357b67824ed8728d8"></a>KII_MQTT_ST_RECV_CONNACK&#160;</td><td class="fielddoc"><p>Not entered: part of KII_MQTT_ST_SOCK_CONNECT. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3af0fa7e3699a3b84da36f56c3461c9c2c" name="a92d42b4373f7e7c5d889f080304792a3af0fa7e3699a3b84da36f56c3461c9c2c"></a>KII_MQTT_ST_SEND_SUBSCRIBE&#160;</td><td class="fielddoc"><p>Sending SUBSCRIBE message. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3af0fa7e3699a3b84da36f56c3461c9c2c" name="a92d42b4373f7e7c5d889f080304792a3af0fa7e3699a3b84da36f56c3461c9c2c"></a>KII_MQTT_ST_SEND_SUBSCRIBE&#160;</td><td class="fielddoc"><p>Not entered: part of KII_MQTT_ST_RECV_SUBACK. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3ac64f894e9fa5128616926f5138f182e2" name="a92d42b4373f7e7c5d889f080304792a3ac64f894e9fa5128616926f5138f182e2"></a>KII_MQTT_ST_RECV_SUBACK&#160;</td><td class="fielddoc"><p>Receiving SUBACK message. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3ac64f894e9fa5128616926f5138f182e2" name="a92d42b4373f7e7c5d889f080304792a3ac64f894e9fa5128616926f5138f182e2"></a>KII_MQTT_ST_RECV_SUBACK&#160;</td><td class="fielddoc"><p>Subscribing, with the MQTT client's subscribe: SUBSCRIBE and SUBACK. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3ac54a5a76afc0fd08cb39eb09bf600d44" name="a92d42b4373f7e7c5d889f080304792a3ac54a5a76afc0fd08cb39eb09bf600d44"></a>KII_MQTT_ST_RECV_READY&#160;</td><td class="fielddoc"><p>Ready to recieve message published by Cloud. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3ac54a5a76afc0fd08cb39eb09bf600d44" name="a92d42b4373f7e7c5d889f080304792a3ac54a5a76afc0fd08cb39eb09bf600d44"></a>KII_MQTT_ST_RECV_READY&#160;</td><td class="fielddoc"><p>Waiting for what the broker sends, with the MQTT client's wait, which receives messages, and keeps the connection alive. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a133dbec03e4e77ddfd4df2f1abc988b3" name="a92d42b4373f7e7c5d889f080304792a3a133dbec03e4e77ddfd4df2f1abc988b3"></a>KII_MQTT_ST_RECV_MSG&#160;</td><td class="fielddoc"><p>Receiving message published by Cloud. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3a133dbec03e4e77ddfd4df2f1abc988b3" name="a92d42b4373f7e7c5d889f080304792a3a133dbec03e4e77ddfd4df2f1abc988b3"></a>KII_MQTT_ST_RECV_MSG&#160;</td><td class="fielddoc"><p>Not entered: part of KII_MQTT_ST_RECV_READY. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3ae28e87c388e298b2d6f575c0417b8a52" name="a92d42b4373f7e7c5d889f080304792a3ae28e87c388e298b2d6f575c0417b8a52"></a>KII_MQTT_ST_SEND_PINGREQ&#160;</td><td class="fielddoc"><p>Sending PINGREQ message. </p>
+<tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3ae28e87c388e298b2d6f575c0417b8a52" name="a92d42b4373f7e7c5d889f080304792a3ae28e87c388e298b2d6f575c0417b8a52"></a>KII_MQTT_ST_SEND_PINGREQ&#160;</td><td class="fielddoc"><p>Not entered: part of KII_MQTT_ST_RECV_READY. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a92d42b4373f7e7c5d889f080304792a3ac3f230f6a3930978688f379028496fcc" name="a92d42b4373f7e7c5d889f080304792a3ac3f230f6a3930978688f379028496fcc"></a>KII_MQTT_ST_SEND_PUBLISH&#160;</td><td class="fielddoc"><p>Sending the message <a class="el" href="#acb549044e84222521934c23cc95ab84d" title="Publish a message through the MQTT task, and wait until it is done.">kii_mqtt_publish()</a> was given. </p>
 </td></tr>
@@ -2196,7 +2197,7 @@ char*, size_t)</a>. An empty ETag given to <a class="el" href="#ae6940b66d1a2158
 </div><div class="memdoc">
 
 <p>Publish a message through the MQTT task, and wait until it is done. </p>
-<p>The task sends it on its connection, as the socket can't be used by two tasks at once. It does so once it is connected and subscribed, between receives. With a socket that has recv_wait, the task waits for each packet KII_MQTT_RECV_WAIT_TURN_MS at a time, 100 milliseconds unless defined otherwise, and sends the message at the end of the turn. Without one, it sends it once the receive under way returns, which with nothing arriving is when the timeout set by <a class="el" href="#a812b57be04fe37fc4a7ec66679f88db4" title="Set timeout of receiving data from socket user for MQTT(S).">kii_set_mqtt_to_sock_recv()</a> runs out, so a shorter timeout has it sent sooner. While the task can't reach the broker, the message waits.</p>
+<p>The task sends it on its connection, as the socket can't be used by two tasks at once. It does so once it is connected and subscribed, between receives. The task asks the MQTT client to wait KII_MQTT_RECV_WAIT_TURN_MS at a time, 100 milliseconds unless defined otherwise, and sends the message at the end of the turn. kmqtt waits so with a socket that has recv_wait. Without one, it waits until the receive under way returns, which with nothing arriving is when the receive timeout set by <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket()</a> runs out, and the turn more, so a shorter timeout has the message sent sooner. While the task can't reach the broker, the message waits.</p>
 <p>At QoS 0, it is done once sent. At QoS 1, once the broker acknowledges it with PUBACK: if the connection is lost before, the task sends it again on the next, with DUP, so the broker may get it twice. Whether the broker takes it, and who receives it, is the broker's: one may acknowledge a message it drops, or close the connection. The same with MQTT 3.1 and 3.1.1.</p>
 <p>The task has one message at a time. A call made while another's message is not yet done waits for it first, within its own timeout_ms. A message at QoS 1 whose call timed out before its PUBACK came is done with: the next message doesn't wait for that PUBACK, which the task takes, and logs, if it comes later on the same connection.</p>
 <p>Not to be called from the task, such as from its callbacks: it would wait for the task, which waits for the callback to return, until timeout_ms ran out.</p>
@@ -3064,7 +3065,7 @@ char*, size_t)</a>. An empty ETag given to <a class="el" href="#ae6940b66d1a2158
 </div><div class="memdoc">
 
 <p>Callback called right before exit of MQTT task. </p>
-<p>Task exits when the task is discontinued by <a class="el" href="kii__task__callback_8h.html#ad160d0af530d336062646f36cbad22f3" title="Callback determines whether to continue task execution.">KII_CB_TASK_CONTINUE</a> callback or un-recoverble error occurs. If it has a connection to the MQTT broker open, it closes it first with the close of the socket set by <a class="el" href="#a20a5ac73022650c043cbf81dcc362e68" title="Set the socket the MQTT task connects to the broker on.">kii_set_mqtt_socket()</a>, so exit_cb is called with no MQTT connection open. On a connection the broker accepted, it sends DISCONNECT before closing it. In exit_cb, you'll need to free memory used for MQTT buffer set by <a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd" title="Set buffer used to parse MQTT message.">kii_set_mqtt_buff()</a>, the socket set by <a class="el" href="#a20a5ac73022650c043cbf81dcc362e68" title="Set the socket the MQTT task connects to the broker on.">kii_set_mqtt_socket()</a>, and the userdata passed to <a class="el" href="#a308bbd95790fad608a661d8e5823c1d8" title="set callback determines whether to continue or discontinue task.">kii_set_cb_task_continue()</a> and <a class="el" href="#a5d4c80bb655870e967d5a90500bcda08" title="Callback called right before exit of MQTT task.">kii_set_cb_task_exit()</a>, in case not yet freed.</p>
+<p>Task exits when the task is discontinued by <a class="el" href="kii__task__callback_8h.html#ad160d0af530d336062646f36cbad22f3" title="Callback determines whether to continue task execution.">KII_CB_TASK_CONTINUE</a> callback or un-recoverble error occurs. If it has a connection to the MQTT broker open, it ends it first with the MQTT client's disconnect, so exit_cb is called with no MQTT connection open: on a connection the broker accepted, kmqtt sends DISCONNECT before closing it. In exit_cb, you'll need to free the MQTT client set by <a class="el" href="#a26f7d64cd64e0ecf117a40d7984864e5" title="Set the MQTT client the push task drives.">kii_set_mqtt()</a>, with what it holds, such as kmqtt's socket and buffer, and the userdata passed to <a class="el" href="#a308bbd95790fad608a661d8e5823c1d8" title="set callback determines whether to continue or discontinue task.">kii_set_cb_task_continue()</a> and <a class="el" href="#a5d4c80bb655870e967d5a90500bcda08" title="Callback called right before exit of MQTT task.">kii_set_cb_task_exit()</a>, in case not yet freed.</p>
 <p>In addition, you may need to call task/ thread termination API. It depends on the task/ threading framework you used to create task/ thread. After the exit_cb returned, task function immediately returns.</p>
 <p>If this API is not called or set NULL, task function immediately returns when task is discontinued or un-recoverble error occurs.</p>
 <dl class="params"><dt>Parameters</dt><dd>
@@ -3228,7 +3229,8 @@ ebisu_socket_t*)</a>, or another. kii gives it each request whole, so what is th
 
 <p>Set where kii logs what it does. </p>
 <p>What the MQTT task tells the callback set by <a class="el" href="#a853c3e530701ed2821591d8e04572606" title="Set the callback the MQTT task tells why it reconnects, waits or drops a message.">kii_set_cb_mqtt_event()</a>, the event's name and its detail: at EBISU_LOG_INFO, a CONNACK or SUBACK that accepts, and at EBISU_LOG_WARNING every other event. And a request kii couldn't prepare or a response it couldn't keep, such as a header too long for the buffer set by <a class="el" href="#a54a2266199db354e6e3fb4798f09d735" title="Set request header buffer.">kii_set_req_header_buff()</a> or a field of a response too long for its own. <a class="el" href="#a7ba3ce1d86f6048b7b3fefba36056410" title="Initializes kii_t instance.">kii_init()</a> sets none. Set it before starting the task. Built with EBISU_NO_LOG, kii logs nothing.</p>
-<p>What is logged of each request as it goes is the HTTP client's: khc's, set by <a class="elRef" href="../../khc/html/khc_8h.html#a8c5f39e7a4cd90deff0ab097e61abd4b">khc_set_logger(khc_t*, ebisu_logger_t*)</a>, logs at EBISU_LOG_DEBUG the request's and the response's lines and headers, credentials included, and at EBISU_LOG_WARNING a request that failed.</p>
+<p>What is logged of each request as it goes is the HTTP client's: khc's, set by <a class="elRef" href="../../khc/html/khc_8h.html#a8c5f39e7a4cd90deff0ab097e61abd4b">khc_set_logger(khc_t*, ebisu_logger_t*)</a>, logs at EBISU_LOG_DEBUG the request's and the response's lines and headers, credentials included, and at EBISU_LOG_WARNING a request that failed. Likewise each MQTT packet is the MQTT client's: kmqtt's, set by <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a28e4470dae6cdb233418024353fe12f5">kmqtt_set_logger(kmqtt_t*,
+ebisu_logger_t*)</a>, logs at EBISU_LOG_DEBUG each it sends and receives, by its type, with nothing of its payload nor of CONNECT's credentials.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
@@ -3239,39 +3241,32 @@ ebisu_socket_t*)</a>, or another. kii gives it each request whole, so what is th
 
 </div>
 </div>
-<a id="adb5bef6d077b15fca3195ef7d39681cd" name="adb5bef6d077b15fca3195ef7d39681cd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#adb5bef6d077b15fca3195ef7d39681cd">&#9670;&#160;</a></span>kii_set_mqtt_buff()</h2>
+<a id="a26f7d64cd64e0ecf117a40d7984864e5" name="a26f7d64cd64e0ecf117a40d7984864e5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a26f7d64cd64e0ecf117a40d7984864e5">&#9670;&#160;</a></span>kii_set_mqtt()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">void kii_set_mqtt_buff </td>
+          <td class="memname">void kii_set_mqtt </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">char *</td>          <td class="paramname"><span class="paramname"><em>buff</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>buff_size</em></span>&#160;)</td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/structebisu__mqtt__t.html">ebisu_mqtt_t</a> *</td>          <td class="paramname"><span class="paramname"><em>mqtt</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Set buffer used to parse MQTT message. </p>
-<p>This method must be called and set valid buffer before calling method <a class="el" href="#a86504ef8fee1d1ca4ff5add143557912" title="Start MQTT task and watch message arrival. After succeeded, asynchronous task is started and the call...">kii_start_push_task()</a> The buffer is used to parse MQTT message.</p>
-<p>You can change the size of buffer depending on the request/ response size. It must be enough large to store whole message send by MQTT. Typically, 1024 bytes is enough. However it varies depending on your data schema used to define Commands. Avoid defining large Commands.</p>
-<p>The messages <a class="el" href="#acb549044e84222521934c23cc95ab84d" title="Publish a message through the MQTT task, and wait until it is done.">kii_mqtt_publish()</a> is given are sent through it too, a buffer's worth at a time, so it needn't hold them whole.</p>
+<p>Set the MQTT client the push task drives. </p>
+<p>An <a class="elRef" href="../../core/html/structebisu__mqtt__t.html">ebisu_mqtt_t</a>, as <a class="elRef" href="../../core/html/ebisu__mqtt_8h.html">ebisu_mqtt.h</a> describes: kmqtt's, the base of a <a class="elRef" href="../../kmqtt/html/structkmqtt__t.html">kmqtt_t</a> set up with <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#accda7906a0e320c7f8065b6ae6e590d8">kmqtt_init(kmqtt_t*)</a> and given its socket and buffer with <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket(kmqtt_t*, ebisu_socket_t*, uint32_t)</a> and <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff(kmqtt_t*, char*, size_t)</a>, or another. The task connects, subscribes, publishes and waits with it from its own task, so what is the client's own, such as kmqtt's socket, buffer, system and logger, is set on it.</p>
+<p>With a lock set by <a class="el" href="#aa023d53ec93bc4842161df21fcb91900" title="Set the lock kii_mqtt_publish() shares with the MQTT task.">kii_set_mqtt_lock()</a>, for <a class="el" href="#acb549044e84222521934c23cc95ab84d" title="Publish a message through the MQTT task, and wait until it is done.">kii_mqtt_publish()</a>, the task asks the client to wait KII_MQTT_RECV_WAIT_TURN_MS at a time, and sends a message given meanwhile at the end of the turn. kmqtt waits so with a socket that has recv_wait, and as long as a receive does without one.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">buff</td><td>Pointer to the buffer. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">buff_size</td><td>Size of the buffer. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">mqtt</td><td>The client, or NULL for none. It has to outlive the task. </td></tr>
   </table>
   </dd>
 </dl>
@@ -3393,7 +3388,7 @@ ebisu_socket_t*)</a>, or another. kii gives it each request whole, so what is th
 
 <p>Set the quality of service the push task subscribes with. </p>
 <p>QoS 0 by default. With QoS 1, a message the sender asks to be sent at QoS 1 is sent until the task acknowledges it, which the task does once the push callback has returned, so a message sent as the connection is lost arrives after the task reconnects, and may arrive twice. Kii Cloud sends a push message at QoS 1 when its "mqtt" object has "qos": 1. A message is sent at the lower of the two. Set it before starting the task.</p>
-<p>A message too large for the buffer set by <a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd" title="Set buffer used to parse MQTT message.">kii_set_mqtt_buff()</a> is still dropped, and at QoS 1 acknowledged all the same, as it would never fit.</p>
+<p>A message too large for the MQTT client's room, kmqtt's buffer, is still dropped, and at QoS 1 acknowledged all the same, as it would never fit.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
@@ -3434,72 +3429,6 @@ ebisu_socket_t*)</a>, or another. kii gives it each request whole, so what is th
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>KII_ERR_FAIL, changing nothing, if max_sec is out of that range. </dd></dl>
-
-</div>
-</div>
-<a id="a20a5ac73022650c043cbf81dcc362e68" name="a20a5ac73022650c043cbf81dcc362e68"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a20a5ac73022650c043cbf81dcc362e68">&#9670;&#160;</a></span>kii_set_mqtt_socket()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">void kii_set_mqtt_socket </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>socket</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Set the socket the MQTT task connects to the broker on. </p>
-<p>It must be blocking, with a send timeout, and with a receive timeout the same as given to <a class="el" href="#a812b57be04fe37fc4a7ec66679f88db4" title="Set timeout of receiving data from socket user for MQTT(S).">kii_set_mqtt_to_sock_recv()</a>: the task sends PINGREQ when the keep-alive interval requires between receives that time out.</p>
-<p>Its recv returns EBISU_SOCK_FAIL when the receive timeout runs out with nothing received: the task takes EBISU_SOCK_OK with 0 bytes for the end of the stream, and connects again.</p>
-<p>While the task waits for the next message, an EBISU_SOCK_FAIL from recv comes routinely from the timeout on an idle connection, and also from a lost connection. Only the socket can tell which, so the task asks its recv_timed_out. If that returns false, the task closes the socket and connects again. If it returns true, the task goes on waiting, and sends PINGREQ when the keep-alive interval requires. If the socket has no recv_timed_out, every such EBISU_SOCK_FAIL is taken for a timeout. A lost connection is then noticed only when a PINGREQ cannot be sent or goes unanswered, so with a keep-alive interval of 0 it is not noticed at all.</p>
-<p>recv_timed_out is asked only in that wait. A receive that fails partway through a message, or while waiting for the broker to answer CONNECT or SUBSCRIBE, makes the task connect again whatever the cause.</p>
-<p>With a lock set by <a class="el" href="#aa023d53ec93bc4842161df21fcb91900" title="Set the lock kii_mqtt_publish() shares with the MQTT task.">kii_set_mqtt_lock()</a>, for <a class="el" href="#acb549044e84222521934c23cc95ab84d" title="Publish a message through the MQTT task, and wait until it is done.">kii_mqtt_publish()</a>, the task waits for the next message with the socket's recv_wait, if it has one, KII_MQTT_RECV_WAIT_TURN_MS at a time, and receives only once something has come. A message to publish then waits no longer than a turn.</p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">socket</td><td>The socket. It has to outlive the task. </td></tr>
-  </table>
-  </dd>
-</dl>
-
-</div>
-</div>
-<a id="a812b57be04fe37fc4a7ec66679f88db4" name="a812b57be04fe37fc4a7ec66679f88db4"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a812b57be04fe37fc4a7ec66679f88db4">&#9670;&#160;</a></span>kii_set_mqtt_to_sock_recv()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">void kii_set_mqtt_to_sock_recv </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>to_sock_recv_sec</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Set timeout of receiving data from socket user for MQTT(S). </p>
-<p>The MQTT task sends PINGREQ between receives, early enough that a receive running into this timeout still ends within the keep-alive. So with a keep-alive, the timeout has to be above 0 and below it: <a class="el" href="#a86504ef8fee1d1ca4ff5add143557912" title="Start MQTT task and watch message arrival. After succeeded, asynchronous task is started and the call...">kii_start_push_task()</a> and <a class="el" href="#a9a45e46fde50b06e7c42d74cabd9a853" title="Start the MQTT task with an endpoint of the application&#39;s.">kii_start_mqtt_task_with_endpoint()</a> fail with KII_ERR_FAIL otherwise. 0, the default, would have a receive on an idle connection wait until the broker closed it. Without a monotonic_ms in the system set by <a class="el" href="#a19398ca6a022a1025714df3ce49e4389" title="Set the system: tasks, delays and a monotonic clock.">kii_set_system()</a>, the time since the last packet is also estimated from it. Set it before starting the task. The recv of the socket set by <a class="el" href="#a20a5ac73022650c043cbf81dcc362e68" title="Set the socket the MQTT task connects to the broker on.">kii_set_mqtt_socket()</a> must have same timeout specified by to_sock_recv_sec.</p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">to_sock_recv_sec</td><td>Socket recv timeout in seconds. </td></tr>
-  </table>
-  </dd>
-</dl>
 
 </div>
 </div>
@@ -3554,7 +3483,7 @@ ebisu_socket_t*)</a>, or another. kii gives it each request whole, so what is th
 </div><div class="memdoc">
 
 <p>Set the last will CONNECT carries. </p>
-<p>The broker publishes it if the task's connection is lost, rather than ended with DISCONNECT, which the task sends when it stops: other clients can tell that the device went away. Each CONNECT carries it, and the buffer set by <a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd" title="Set buffer used to parse MQTT message.">kii_set_mqtt_buff()</a> has to hold it too, its topic and message. Set it before starting the task.</p>
+<p>The broker publishes it if the task's connection is lost, rather than ended with DISCONNECT, which the task sends when it stops: other clients can tell that the device went away. Each CONNECT carries it, and the buffer set by <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff(kmqtt_t*, char*, size_t)</a> has to hold it too, its topic and message. Set it before starting the task.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
@@ -3562,7 +3491,7 @@ ebisu_socket_t*)</a>, or another. kii gives it each request whole, so what is th
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>KII_ERR_TOO_LARGE_DATA for a topic or message longer than 65535 bytes, KII_ERR_FAIL for one without a topic, with a NULL message of some length, or with a QoS that isn't one; changing nothing. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>KII_ERR_TOO_LARGE_DATA for a topic or message longer than 65535 bytes, KII_ERR_FAIL for one without a topic, with a topic a message can't be published on, as <a class="elRef" href="../../core/html/ebisu__mqtt_8h.html#ac9adc0b0a839f84736bf8ab82e79f7bd">ebisu_mqtt_is_topic_name()</a> says, with a NULL message of some length, or with a QoS that isn't one; changing nothing. </dd></dl>
 
 </div>
 </div>
@@ -3731,8 +3660,8 @@ ebisu_system_t*)</a>: without one, a request fails with KII_ERR_FAIL, sending no
 </div><div class="memdoc">
 
 <p>Set the system: tasks, delays and a monotonic clock. </p>
-<p>The MQTT task is created with its task_create, and waits with its delay_ms. If it has a monotonic_ms, the task times the keep-alive by it. Otherwise it estimates the time by adding up its waits and receive timeouts, which misses the time spent elsewhere, such as in the push callback.</p>
-<p>Requests don't: the HTTP client set by <a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a" title="Set the HTTP client requests are sent through.">kii_set_http()</a> has its own, as <a class="elRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system(khc_t*, ebisu_system_t*)</a> sets khc's.</p>
+<p>The MQTT task is created with its task_create, and waits with its delay_ms. If it has a monotonic_ms, the task times how long a connection has stayed subscribed by it, for the waits between attempts. Otherwise it estimates the time by adding up the waits it asks the MQTT client for.</p>
+<p>Requests and the MQTT connection don't: the HTTP client set by <a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a" title="Set the HTTP client requests are sent through.">kii_set_http()</a> and the MQTT client set by <a class="el" href="#a26f7d64cd64e0ecf117a40d7984864e5" title="Set the MQTT client the push task drives.">kii_set_mqtt()</a> have their own, as <a class="elRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system(khc_t*, ebisu_system_t*)</a> and <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a06d44690496784c328e3d6724ed9e99f">kmqtt_set_system(kmqtt_t*, ebisu_system_t*)</a> set khc's and kmqtt's, by which kmqtt times the keep-alive.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
@@ -3837,11 +3766,11 @@ ebisu_system_t*)</a>: without one, a request fails with KII_ERR_FAIL, sending no
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in,out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">keep_alive_interval_sec</td><td>MQTT Keep-Alive interval in seconds. MQTT keep alive interval in seconds. If 0, Keep Alive mechanism is disabled. Otherwise, pingReq is sent to MQTT broker periodically with the specified interval. Too short interval causes network congestion. We recommend to set this to few minutes. At most 65535, the largest MQTT can carry. It is taken as a uint32_t rather than a uint16_t so that a larger value is turned away here rather than cut down to its low 16 bits where the function is called. Unless 0, it has to be longer than the receive timeout set by <a class="el" href="#a812b57be04fe37fc4a7ec66679f88db4" title="Set timeout of receiving data from socket user for MQTT(S).">kii_set_mqtt_to_sock_recv()</a>, which then has to be above 0, so at least 2. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">keep_alive_interval_sec</td><td>MQTT Keep-Alive interval in seconds. MQTT keep alive interval in seconds. If 0, Keep Alive mechanism is disabled. Otherwise, pingReq is sent to MQTT broker periodically with the specified interval. Too short interval causes network congestion. We recommend to set this to few minutes. At most 65535, the largest MQTT can carry. It is taken as a uint32_t rather than a uint16_t so that a larger value is turned away here rather than cut down to its low 16 bits where the function is called. Unless 0, kmqtt has it longer than the receive timeout set by <a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket(kmqtt_t*, ebisu_socket_t*, uint32_t)</a>, which then has to be above 0, so at least 2: the task ends with KII_MQTT_ERR_CLIENT otherwise. </td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a79eab5c5f48e03121033d6291619c7de" title="Error codes definition.">kii_code_t</a>. KII_ERR_FAIL, with no task started, if keep_alive_interval_sec is larger than 65535, or above 0 with a receive timeout of 0 or not below it, if the message callback, the system's delay_ms, a socket or an operation of one, or a buffer it needs is not set, or if the task of an earlier start is still running. That task runs until the callback set by <a class="el" href="#a308bbd95790fad608a661d8e5823c1d8" title="set callback determines whether to continue or discontinue task.">kii_set_cb_task_continue()</a> ends it, or an error does, and has finished by the time the callback set by <a class="el" href="#a5d4c80bb655870e967d5a90500bcda08" title="Callback called right before exit of MQTT task.">kii_set_cb_task_exit()</a> is called, which may start it again. A task ended any other way, such as by killing its thread, needs <a class="el" href="#a7ba3ce1d86f6048b7b3fefba36056410" title="Initializes kii_t instance.">kii_init()</a> before starting again. KII_ERR_CREATE_TASK if no system with a task_create is set by <a class="el" href="#a19398ca6a022a1025714df3ce49e4389" title="Set the system: tasks, delays and a monotonic clock.">kii_set_system()</a>, or it fails. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a79eab5c5f48e03121033d6291619c7de" title="Error codes definition.">kii_code_t</a>. KII_ERR_FAIL, with no task started, if keep_alive_interval_sec is larger than 65535, if the message callback, the system's delay_ms, the MQTT client or an operation of it, the HTTP client or the buffer it needs is not set, or if the task of an earlier start is still running. What the MQTT client needs of its own, kmqtt's socket and buffer, the client checks as the task connects. That task runs until the callback set by <a class="el" href="#a308bbd95790fad608a661d8e5823c1d8" title="set callback determines whether to continue or discontinue task.">kii_set_cb_task_continue()</a> ends it, or an error does, and has finished by the time the callback set by <a class="el" href="#a5d4c80bb655870e967d5a90500bcda08" title="Callback called right before exit of MQTT task.">kii_set_cb_task_exit()</a> is called, which may start it again. A task ended any other way, such as by killing its thread, needs <a class="el" href="#a7ba3ce1d86f6048b7b3fefba36056410" title="Initializes kii_t instance.">kii_init()</a> before starting again. KII_ERR_CREATE_TASK if no system with a task_create is set by <a class="el" href="#a19398ca6a022a1025714df3ce49e4389" title="Set the system: tasks, delays and a monotonic clock.">kii_set_system()</a>, or it fails. </dd></dl>
 
 </div>
 </div>

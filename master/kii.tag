@@ -711,6 +711,12 @@
       <anchor>a6ffa8dd3275c339455e224f432b4982fad0063cb9e8b7ec3ae2ed2241ad50115b</anchor>
       <arglist></arglist>
     </member>
+    <member kind="enumvalue">
+      <name>KII_MQTT_ERR_CLIENT</name>
+      <anchorfile>kii_8h.html</anchorfile>
+      <anchor>a6ffa8dd3275c339455e224f432b4982fa5313412188a98d69ca0e4a6c67494ec1</anchor>
+      <arglist></arglist>
+    </member>
     <member kind="function">
       <type>void</type>
       <name>kii_init</name>
@@ -1175,13 +1181,6 @@
     </member>
     <member kind="function">
       <type>void</type>
-      <name>kii_set_mqtt_buff</name>
-      <anchorfile>kii_8h.html</anchorfile>
-      <anchor>adb5bef6d077b15fca3195ef7d39681cd</anchor>
-      <arglist>(kii_t *kii, char *buff, size_t buff_size)</arglist>
-    </member>
-    <member kind="function">
-      <type>void</type>
       <name>kii_set_mqtt_qos</name>
       <anchorfile>kii_8h.html</anchorfile>
       <anchor>a0cbee0f3d267e2ee4e6d1dfca8d44021</anchor>
@@ -1203,17 +1202,10 @@
     </member>
     <member kind="function">
       <type>void</type>
-      <name>kii_set_mqtt_socket</name>
+      <name>kii_set_mqtt</name>
       <anchorfile>kii_8h.html</anchorfile>
-      <anchor>a20a5ac73022650c043cbf81dcc362e68</anchor>
-      <arglist>(kii_t *kii, ebisu_socket_t *socket)</arglist>
-    </member>
-    <member kind="function">
-      <type>void</type>
-      <name>kii_set_mqtt_to_sock_recv</name>
-      <anchorfile>kii_8h.html</anchorfile>
-      <anchor>a812b57be04fe37fc4a7ec66679f88db4</anchor>
-      <arglist>(kii_t *kii, uint32_t to_sock_recv_sec)</arglist>
+      <anchor>a26f7d64cd64e0ecf117a40d7984864e5</anchor>
+      <arglist>(kii_t *kii, ebisu_mqtt_t *mqtt)</arglist>
     </member>
     <member kind="function">
       <type>kii_code_t</type>

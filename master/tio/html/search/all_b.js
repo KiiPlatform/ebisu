@@ -10,7 +10,7 @@ var searchData=
   ['monotonic_5fms_7',['monotonic_ms',['../../../core/html/structebisu__system__ops__t.html#a2a245518f6edc8e03312e7458e4fd730',1,'ebisu_system_ops_t']]],
   ['month_8',['month',['../../../core/html/structebisu__civil__time__t.html#a776a99e99d9af8e39db4c460dc7ac78d',1,'ebisu_civil_time_t']]],
   ['mqtt_9',['Notes about socket implementation used for MQTT.',['../index.html#autotoc_md7',1,'']]],
-  ['mqtt_20keep_20alive_20interval_10',['Set-up MQTT Keep Alive interval.',['../index.html#autotoc_md15',1,'']]],
-  ['mqtt_20socket_11',['Set-up the system, the HTTP client and the MQTT socket',['../index.html#autotoc_md12',1,'']]],
+  ['mqtt_20client_10',['Set-up the system, the HTTP client and the MQTT client',['../index.html#autotoc_md12',1,'']]],
+  ['mqtt_20keep_20alive_20interval_11',['Set-up MQTT Keep Alive interval.',['../index.html#autotoc_md15',1,'']]],
   ['mqtt_20socket_20timeout_12',['Set-up MQTT socket timeout.',['../index.html#autotoc_md14',1,'']]]
 ];

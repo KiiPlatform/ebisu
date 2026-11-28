@@ -1,7 +1,11 @@
 var searchData=
 [
-  ['path_0',['path',['../structebisu__http__request__t.html#a7613945cbed703813d60aa527e3e2975',1,'ebisu_http_request_t']]],
-  ['perform_1',['perform',['../structebisu__http__ops__t.html#a6c1003f8b9fa04a8faecfab8809494f7',1,'ebisu_http_ops_t']]],
-  ['port_2',['port',['../structebisu__dns__addr__t.html#af9654eee7d078510bf8a7dfb5dc3cd77',1,'ebisu_dns_addr_t::port'],['../structebisu__http__request__t.html#a779e24b79640a8b43d54526b478b9592',1,'ebisu_http_request_t::port']]],
-  ['ptr_3',['ptr',['../structebisu__span__t.html#a6207e249a9dd0f045c9e77fd06a3876f',1,'ebisu_span_t']]]
+  ['on_5fbody_0',['on_body',['../structebisu__http__handler__t.html#a2ec16923e775cb384cf356d3be25a71d',1,'ebisu_http_handler_t']]],
+  ['on_5fdropped_1',['on_dropped',['../structebisu__mqtt__handler__t.html#a5db0817554c22559daf419edbd515f61',1,'ebisu_mqtt_handler_t']]],
+  ['on_5fheader_2',['on_header',['../structebisu__http__handler__t.html#a5ccb7c7a89b91d638b30eb4fab78dd59',1,'ebisu_http_handler_t']]],
+  ['on_5fmessage_3',['on_message',['../structebisu__mqtt__handler__t.html#a593ee757c36c2bcafa14bba962387eea',1,'ebisu_mqtt_handler_t']]],
+  ['on_5fpuback_4',['on_puback',['../structebisu__mqtt__handler__t.html#af06a2e0b16340b0f559006f6ec949a02',1,'ebisu_mqtt_handler_t']]],
+  ['on_5fresponse_5',['on_response',['../structebisu__http__handler__t.html#a5daceeae048f88fb2d82615fb69b5c48',1,'ebisu_http_handler_t']]],
+  ['ops_6',['ops',['../structebisu__clock__t.html#a4090303610a4ca5836da3b0538f85e02',1,'ebisu_clock_t::ops'],['../structebisu__dns__t.html#a32d67866df906e80d765f117dd1fde58',1,'ebisu_dns_t::ops'],['../structebisu__http__t.html#a84b65ef3d5f9feba0698049f697e2094',1,'ebisu_http_t::ops'],['../structebisu__logger__t.html#a664af796bdac52391732995055c0d340',1,'ebisu_logger_t::ops'],['../structebisu__mqtt__t.html#a90266c3f226fead41eb123d318506da0',1,'ebisu_mqtt_t::ops'],['../structebisu__socket__t.html#aff2c41c492bffd29686c2970f4a4a375',1,'ebisu_socket_t::ops'],['../structebisu__system__t.html#a9710fe0c41ebd32f126d0d00b73fbb81',1,'ebisu_system_t::ops'],['../structebisu__lock__t.html#a71d30ddec61e4e6d4790bab56b4c0fa5',1,'ebisu_lock_t::ops']]],
+  ['overflow_7',['overflow',['../structebisu__strbuf__t.html#a47b6dc470f254a39b91a70175c9b3c91',1,'ebisu_strbuf_t']]]
 ];

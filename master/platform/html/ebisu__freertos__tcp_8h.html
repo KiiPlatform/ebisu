@@ -194,7 +194,7 @@ Functions</h2></td></tr>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">to_recv</td><td>Receive timeout in seconds, 0 for none. For MQTT, the one given to kii_set_mqtt_to_sock_recv(). </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">to_recv</td><td>Receive timeout in seconds, 0 for none. For MQTT, the one given to kmqtt_set_socket() with it. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">to_send</td><td>Send timeout in seconds, 0 for none. It bounds each attempt to connect too, unless <a class="el" href="#a329363d9752af31ddf33ae2b96a4c70b" title="Sets how long each attempt to connect to one of the host&#39;s addresses may take.">ebisu_freertos_tcp_socket_set_connect_timeout()</a> sets another. </td></tr>
   </table>
   </dd>

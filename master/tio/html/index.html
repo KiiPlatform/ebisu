@@ -254,11 +254,12 @@ Sockets</h3>
 <p><a class="anchor" id="mqtt-socket-notes"></a> </p>
 <h4 class="doxsection"><a class="anchor" id="autotoc_md7"></a>
 Notes about socket implementation used for MQTT.</h4>
-<p>Underlying socket implementation used for MQTT must be blocking mode, with a send timeout, and its recv timeout must be shared with <span class="tt"><a class="el" href="structtio__handler__t.html" title="Stores data/ callbacks used by tio_handler.">tio_handler_t</a></span>.</p>
-<p>With a <span class="tt">monotonic_ms</span> in the system set by <span class="tt">tio_handler_set_system()</span>, <span class="tt">tio_handler</span> times the keep-alive by it, and sends <span class="tt">PINGREQ</span> early enough that a receive running into its timeout still ends within the keep-alive. Without one, it estimates the time since the last MQTT message it sent from the recv timeout and its own waits, which misses the time spent elsewhere, such as in the action callback.</p>
-<p>The keep-alive interval, 300 seconds unless set, has to be longer than the recv timeout, which then has to be above 0: <span class="tt">tio_handler_start()</span> fails otherwise. It should be longer than the send timeout too; a few minutes avoids congestion.</p>
-<div class="fragment"><div class="line">tio_handler_set_mqtt_to_sock_recv(handler, 15);</div>
+<p>The handler connects to the broker with an MQTT client, kmqtt's in the samples, on the MQTT socket. That socket must be blocking mode, with a send timeout, and its recv timeout must be the one given to <span class="tt"><a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket()</a></span>.</p>
+<p>With a <span class="tt">monotonic_ms</span> in the system set by <span class="tt"><a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a06d44690496784c328e3d6724ed9e99f">kmqtt_set_system()</a></span>, kmqtt times the keep-alive by it, and sends <span class="tt">PINGREQ</span> early enough that a receive running into its timeout still ends within the keep-alive. Without one, it estimates the time since the last MQTT message it sent from the recv timeout and its own waits, which misses the time spent elsewhere, such as in the action callback.</p>
+<p>The keep-alive interval, 300 seconds unless set, has to be longer than the recv timeout, which then has to be above 0: kmqtt doesn't connect otherwise, and the handler's task ends with <span class="tt"><a class="elRef" href="../../kii/html/kii_8h.html#a6ffa8dd3275c339455e224f432b4982fa5313412188a98d69ca0e4a6c67494ec1">KII_MQTT_ERR_CLIENT</a></span>. It should be longer than the send timeout too; a few minutes avoids congestion.</p>
+<div class="fragment"><div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket</a>(mqtt, &amp;mqtt_ssl_ctx-&gt;base, 15);</div>
 <div class="line">tio_handler_set_keep_alive_interval(handler, 300);</div>
+<div class="ttc" id="akmqtt_8h_html_a4cb834d14a382e3217073569248a2c7f"><div class="ttname"><a href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket</a></div><div class="ttdeci">void kmqtt_set_socket(kmqtt_t *mqtt, ebisu_socket_t *socket, uint32_t to_recv_sec)</div></div>
 </div><!-- fragment --><p>When the recv timeout runs out with nothing received, the MQTT socket's recv should return <span class="tt"><a class="elRef" href="../../core/html/ebisu__socket_8h.html#a7b634b2cbb6bc4349dab223fbee058baa914e89bcb40f7ddc05c46892a3150874">EBISU_SOCK_FAIL</a></span>. <span class="tt"><a class="elRef" href="../../core/html/ebisu__socket_8h.html#a7b634b2cbb6bc4349dab223fbee058baaba8e4dfed7fc8240ee78425110020017">EBISU_SOCK_OK</a></span> with 0 bytes means the broker closed the connection, and <span class="tt">tio_handler</span> connects again.</p>
 <p>A lost connection makes recv return <span class="tt"><a class="elRef" href="../../core/html/ebisu__socket_8h.html#a7b634b2cbb6bc4349dab223fbee058baa914e89bcb40f7ddc05c46892a3150874">EBISU_SOCK_FAIL</a></span> as well. To tell it from a timeout, give the socket the optional <span class="tt">recv_timed_out</span> operation: it returns <span class="tt">true</span> if the last receive timed out, and <span class="tt">false</span> if it failed otherwise, in which case <span class="tt">tio_handler</span> connects again. Without it, every <span class="tt"><a class="elRef" href="../../core/html/ebisu__socket_8h.html#a7b634b2cbb6bc4349dab223fbee058baa914e89bcb40f7ddc05c46892a3150874">EBISU_SOCK_FAIL</a></span> while waiting for a command is taken for a timeout, and a lost connection is only noticed when a <span class="tt">PINGREQ</span> fails or goes unanswered; with a keep-alive interval of 0, never. See <span class="tt">openssl_recv_timed_out()</span> in <a href="https://github.com/KiiPlatform/ebisu/blob/master/platform/openssl/src/ebisu_openssl.c">platform's OpenSSL port</a>.</p>
 <p><a class="anchor" id="action-callback"></a> </p>
@@ -304,12 +305,15 @@ Set-up <span class="tt">tio_handler_t</span> instance</h2>
 <div class="line"><a class="code hl_functionRef" href="../../khc/html/khc_8h.html#aae1eb51fb3d9df3f416955b0bbd3a73f">khc_set_socket</a>(http, &amp;http_ssl_ctx-&gt;base);</div>
 <div class="line"><a class="code hl_functionRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system</a>(http, ebisu_posix_system());</div>
 <div class="line">tio_handler_set_http(handler, &amp;http-&gt;base);</div>
-<div class="line">tio_handler_set_mqtt_socket(handler, &amp;mqtt_ssl_ctx-&gt;base);</div>
-<div class="line"> </div>
-<div class="line">tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);</div>
+<div class="line"><span class="comment">/* kmqtt connects to the broker on its socket, with its receive timeout,</span></div>
+<div class="line"><span class="comment">   and reads each message into its buffer. */</span></div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#accda7906a0e320c7f8065b6ae6e590d8">kmqtt_init</a>(mqtt);</div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket</a>(mqtt, &amp;mqtt_ssl_ctx-&gt;base, TO_RECV_SEC);</div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff</a>(mqtt, mqtt_buffer, mqtt_buffer_size);</div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#a06d44690496784c328e3d6724ed9e99f">kmqtt_set_system</a>(mqtt, ebisu_posix_system());</div>
+<div class="line">tio_handler_set_mqtt(handler, &amp;mqtt-&gt;base);</div>
 <div class="line"> </div>
 <div class="line">tio_handler_set_http_buff(handler, http_buffer, http_buffer_size);</div>
-<div class="line">tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);</div>
 <div class="line"> </div>
 <div class="line">tio_handler_set_keep_alive_interval(handler, HANDLER_KEEP_ALIVE_SEC);</div>
 <div class="line"> </div>
@@ -318,6 +322,9 @@ Set-up <span class="tt">tio_handler_t</span> instance</h2>
 <div class="ttc" id="akhc_8h_html_aae1eb51fb3d9df3f416955b0bbd3a73f"><div class="ttname"><a href="../../khc/html/khc_8h.html#aae1eb51fb3d9df3f416955b0bbd3a73f">khc_set_socket</a></div><div class="ttdeci">void khc_set_socket(khc_t *khc, ebisu_socket_t *socket)</div></div>
 <div class="ttc" id="akhc_8h_html_ad413a75131c9b3c9206949044dd1e7a9"><div class="ttname"><a href="../../khc/html/khc_8h.html#ad413a75131c9b3c9206949044dd1e7a9">khc_init</a></div><div class="ttdeci">void khc_init(khc_t *khc)</div></div>
 <div class="ttc" id="akhc_8h_html_ae310e3fc9866494b832a99fb6ab050e9"><div class="ttname"><a href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system</a></div><div class="ttdeci">void khc_set_system(khc_t *khc, ebisu_system_t *system)</div></div>
+<div class="ttc" id="akmqtt_8h_html_a06d44690496784c328e3d6724ed9e99f"><div class="ttname"><a href="../../kmqtt/html/kmqtt_8h.html#a06d44690496784c328e3d6724ed9e99f">kmqtt_set_system</a></div><div class="ttdeci">void kmqtt_set_system(kmqtt_t *mqtt, ebisu_system_t *system)</div></div>
+<div class="ttc" id="akmqtt_8h_html_a4ab551ff80068abc5ee98788b5e2d844"><div class="ttname"><a href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff</a></div><div class="ttdeci">void kmqtt_set_buff(kmqtt_t *mqtt, char *buff, size_t buff_size)</div></div>
+<div class="ttc" id="akmqtt_8h_html_accda7906a0e320c7f8065b6ae6e590d8"><div class="ttname"><a href="../../kmqtt/html/kmqtt_8h.html#accda7906a0e320c7f8065b6ae6e590d8">kmqtt_init</a></div><div class="ttdeci">void kmqtt_init(kmqtt_t *mqtt)</div></div>
 </div><!-- fragment --><p>Here's anatomy of set-up calls.</p>
 <h3 class="doxsection"><a class="anchor" id="autotoc_md10"></a>
 <span class="tt">tio_handler_init</span> call</h3>
@@ -327,14 +334,17 @@ Set-up <span class="tt">tio_handler_t</span> instance</h2>
 <p>Set the Kii application information.</p>
 <p>In the example, <span class="tt">KII_APP_ID</span> and <span class="tt">KII_APP_HOST</span> is defined as Macro. Those are used to identify work space in the cloud and the value is determined when you Kii Cloud App has been created. To create your Kii Cloud App, Sign-up to <a href="https://developer.kii.com">Developer console</a>.</p>
 <h3 class="doxsection"><a class="anchor" id="autotoc_md12"></a>
-Set-up the system, the HTTP client and the MQTT socket</h3>
+Set-up the system, the HTTP client and the MQTT client</h3>
 <div class="fragment"><div class="line">tio_handler_set_system(handler, ebisu_posix_system());</div>
-</div><!-- fragment --><p>The handler's requests go through an HTTP client, an <span class="tt"><a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a></span> as core's <span class="tt"><a class="elRef" href="../../core/html/ebisu__http_8h.html">ebisu_http.h</a></span> describes: khc's here, the <span class="tt">base</span> of a <span class="tt"><a class="elRef" href="../../khc/html/structkhc__t.html">khc_t</a></span>, which sends them on <span class="tt">http_ssl_ctx</span>, waiting with the system's delay for a socket that isn't ready. What is khc's own, its socket, system, logger and buffers, is set on it. MQTT has a socket of its own, <span class="tt">mqtt_ssl_ctx</span>, since the connection and its life-cycle are different. The handler and the updater each need an HTTP client of their own. <span class="tt">tio</span> keeps a pointer to each object, so they have to outlive the handler's task. If your application allocates memory/ resources for them, application is responsible to free those memory/ resources.</p>
+</div><!-- fragment --><p>The handler's requests go through an HTTP client, an <span class="tt"><a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a></span> as core's <span class="tt"><a class="elRef" href="../../core/html/ebisu__http_8h.html">ebisu_http.h</a></span> describes: khc's here, the <span class="tt">base</span> of a <span class="tt"><a class="elRef" href="../../khc/html/structkhc__t.html">khc_t</a></span>, which sends them on <span class="tt">http_ssl_ctx</span>, waiting with the system's delay for a socket that isn't ready. What is khc's own, its socket, system, logger and buffers, is set on it. The handler's MQTT connection goes through an MQTT client, an <span class="tt"><a class="elRef" href="../../core/html/structebisu__mqtt__t.html">ebisu_mqtt_t</a></span> as core's <span class="tt"><a class="elRef" href="../../core/html/ebisu__mqtt_8h.html">ebisu_mqtt.h</a></span> describes: kmqtt's here, the <span class="tt">base</span> of a <span class="tt"><a class="elRef" href="../../kmqtt/html/structkmqtt__t.html">kmqtt_t</a></span>, on a socket of its own, <span class="tt">mqtt_ssl_ctx</span>, since the connection and its life-cycle are different. What is kmqtt's own, its socket with its receive timeout, buffer, system and logger, is set on it. The handler and the updater each need an HTTP client of their own. <span class="tt">tio</span> keeps a pointer to each object, so they have to outlive the handler's task. If your application allocates memory/ resources for them, application is responsible to free those memory/ resources.</p>
 <div class="fragment"><div class="line"><a class="code hl_functionRef" href="../../khc/html/khc_8h.html#ad413a75131c9b3c9206949044dd1e7a9">khc_init</a>(http);</div>
 <div class="line"><a class="code hl_functionRef" href="../../khc/html/khc_8h.html#aae1eb51fb3d9df3f416955b0bbd3a73f">khc_set_socket</a>(http, &amp;http_ssl_ctx-&gt;base);</div>
 <div class="line"><a class="code hl_functionRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system</a>(http, ebisu_posix_system());</div>
 <div class="line">tio_handler_set_http(handler, &amp;http-&gt;base);</div>
-<div class="line">tio_handler_set_mqtt_socket(handler, &amp;mqtt_ssl_ctx-&gt;base);</div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#accda7906a0e320c7f8065b6ae6e590d8">kmqtt_init</a>(mqtt);</div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket</a>(mqtt, &amp;mqtt_ssl_ctx-&gt;base, TO_RECV_SEC);</div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#a06d44690496784c328e3d6724ed9e99f">kmqtt_set_system</a>(mqtt, ebisu_posix_system());</div>
+<div class="line">tio_handler_set_mqtt(handler, &amp;mqtt-&gt;base);</div>
 </div><!-- fragment --><p>The site is reached on the scheme's port, 443, or 80 with <span class="tt">tio_handler_enable_insecure_http()</span>, unless <span class="tt">tio_handler_set_http_port()</span> sets another.</p>
 <h3 class="doxsection"><a class="anchor" id="autotoc_md13"></a>
 Set-up buffers</h3>
@@ -342,7 +352,7 @@ Set-up buffers</h3>
 <p>In this example, assigned 4KB for HTTP payloads and 2KB for MQTT payloads. This size may covers most use-cases. However, If you're remote command definition is more and larger, you may need to allocate larger size.</p>
 <p>Note that buffer for HTTP and MQTT must be isolated. Passing overlapping memory causes undefined behavior.</p>
 <div class="fragment"><div class="line">tio_handler_set_http_buff(handler, http_buffer, http_buffer_size);</div>
-<div class="line">tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);</div>
+<div class="line"><a class="code hl_functionRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff</a>(mqtt, mqtt_buffer, mqtt_buffer_size);</div>
 </div><!-- fragment --><p>Each HTTP request also takes from the heap, unless they are set, khc's buffer for what it sends and receives, of 1024 bytes, and its buffer for a response header, of 256, and tio's for the request's headers, of <span class="tt"><a class="elRef" href="../../kii/html/kii_8h.html#a429f0e066de7ce5fda5fc3ecb7ed7c76">KII_REQ_HEADER_BUFF_SIZE</a></span>. The <a href="freertos-sample/main.c">FreeRTOS</a> and <a href="esp32-sample/main/app_main.c">ESP32</a> samples set all three, so that ebisu takes nothing from the heap:</p>
 <div class="fragment"><div class="line"><a class="code hl_functionRef" href="../../khc/html/khc_8h.html#acd65a7b58f771603a15f972315e78614">khc_set_stream_buff</a>(http, stream_buff, <span class="keyword">sizeof</span>(stream_buff));</div>
 <div class="line"><a class="code hl_functionRef" href="../../khc/html/khc_8h.html#a5461bcbb5b7da247bed5c0a3ee1fd47d">khc_set_resp_header_buff</a>(http, resp_header_buff, <span class="keyword">sizeof</span>(resp_header_buff));</div>
@@ -352,10 +362,9 @@ Set-up buffers</h3>
 </div><!-- fragment --><p>1024 bytes are enough for the headers, a renewal's of the token included. The updater has the same setter, and its khc the same, and needs buffers of its own.</p>
 <h3 class="doxsection"><a class="anchor" id="autotoc_md14"></a>
 Set-up MQTT socket timeout.</h3>
-<p><span class="tt"><a class="el" href="structtio__handler__t.html" title="Stores data/ callbacks used by tio_handler.">tio_handler_t</a></span> needs socket timeout in seconds to send MQTT <span class="tt">PINGREQ</span> periodically.</p>
+<p>kmqtt needs the socket's receive timeout in seconds to send MQTT <span class="tt">PINGREQ</span> periodically, which <span class="tt"><a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4cb834d14a382e3217073569248a2c7f">kmqtt_set_socket()</a></span> gives it with the socket, as above.</p>
 <p>Note that application must implement socket timeout in the socket implementation. You can see example <a href="https://github.com/KiiPlatform/ebisu/blob/master/platform/openssl/src/ebisu_openssl.c">here</a></p>
-<div class="fragment"><div class="line">tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);</div>
-</div><!-- fragment --><h3 class="doxsection"><a class="anchor" id="autotoc_md15"></a>
+<h3 class="doxsection"><a class="anchor" id="autotoc_md15"></a>
 Set-up MQTT Keep Alive interval.</h3>
 <p>In the example, <span class="tt">HANDLER_KEEP_ALIVE_SEC</span> is defined as Macro and value is 300 (in seconds).</p>
 <p>MQTT have mechanism called <span class="tt">Keep Alive</span> detecting stale connection between the MQTT broker.</p>
@@ -571,15 +580,15 @@ Tasks executed by <span class="tt">tio_handler_t</span>.</h2>
 <p class="startli">This task is responsible for connecting to MQTT with the endpoint onboarding returned, receiving messages from MQTT and propagating them to the app by the <span class="tt">TIO_CB_ACTION</span> callback, and sending MQTT <span class="tt">PINGREQ</span> periodically. If the handler was started without onboarding, or the broker refuses the credentials, it gets the MQTT endpoint by onboarding again with the <a class="el" href="#session">session</a>'s password, or without one through the REST API.</p>
 <p class="startli">This task calls the operations of the objects, and the callbacks, set by following APIs.</p><ul>
 <li><span class="tt">tio_handler_set_http()</span>, the HTTP client and what it calls, such as khc's socket</li>
-<li><span class="tt">tio_handler_set_mqtt_socket()</span> (Its <span class="tt">recv_timed_out</span> is optional. See <a class="el" href="#mqtt-socket-notes">Notes about socket implementation used for MQTT</a>.)</li>
+<li><span class="tt">tio_handler_set_mqtt()</span>, the MQTT client and what it calls, such as kmqtt's socket (Its <span class="tt">recv_timed_out</span> is optional. See <a class="el" href="#mqtt-socket-notes">Notes about socket implementation used for MQTT</a>.)</li>
 <li><span class="tt">tio_handler_set_system()</span> (<span class="tt">delay_ms</span>)</li>
 <li><span class="tt">tio_handler_start()</span> (<span class="tt">TIO_CB_ACTION</span> callback)</li>
 <li><span class="tt">tio_handler_set_cb_err()</span> (Optional. In case set the error handler for debugging, etc.)</li>
-<li><span class="tt">tio_handler_set_logger()</span> (Optional. The logger its MQTT task's events and the steps of a command that fail are logged to. khc logs the requests to the logger set by <span class="tt"><a class="elRef" href="../../khc/html/khc_8h.html#a8c5f39e7a4cd90deff0ab097e61abd4b">khc_set_logger()</a></span>.)</li>
+<li><span class="tt">tio_handler_set_logger()</span> (Optional. The logger its MQTT task's events and the steps of a command that fail are logged to. khc logs the requests to the logger set by <span class="tt"><a class="elRef" href="../../khc/html/khc_8h.html#a8c5f39e7a4cd90deff0ab097e61abd4b">khc_set_logger()</a></span>, and kmqtt the MQTT packets to the one set by <span class="tt"><a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a28e4470dae6cdb233418024353fe12f5">kmqtt_set_logger()</a></span>.)</li>
 </ul>
 <p class="startli">This task uses buffers set by following APIs.</p><ul>
 <li><span class="tt">tio_handler_set_http_buff()</span></li>
-<li><span class="tt">tio_handler_set_mqtt_buff()</span></li>
+<li><span class="tt"><a class="elRef" href="../../kmqtt/html/kmqtt_8h.html#a4ab551ff80068abc5ee98788b5e2d844">kmqtt_set_buff()</a></span>, on the MQTT client</li>
 </ul>
 <p class="startli">Those two buffers must be separated and have no overlaps.</p>
 </li>
