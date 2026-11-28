@@ -1,7 +1,8 @@
-#include "khc_http_date.h"
+#include "ebisu_http_date_impl.h"
 
 #include <string.h>
 
+#include "ebisu_clock_impl.h"
 #include "ebisu_time.h"
 #include "ebisu_version.h"
 
@@ -157,7 +158,7 @@ static int _parse_rfc850(const char* v, size_t len, int present_year, _http_date
     return _parse_time_of_day(s + 10, d);
 }
 
-int64_t _parse_http_date(const char* header, size_t header_len, int64_t floor)
+int64_t _ebisu_http_date_parse(const char* header, size_t header_len, int64_t floor)
 {
     /* RFC 9110 allows no whitespace between a field's name and the colon. */
     static const char name[] = "date:";
@@ -208,29 +209,45 @@ int64_t _parse_http_date(const char* header, size_t header_len, int64_t floor)
     return (date < floor) ? -2 : date;
 }
 
-void _record_resp_date(khc_t* khc, const char* line, size_t line_len)
+void ebisu_http_date_init(ebisu_http_date_t* date)
+{
+    date->_date = -1;
+    date->_floor = _EBISU_CLOCK_FLOOR;
+}
+
+void ebisu_http_date_reset(ebisu_http_date_t* date)
+{
+    date->_date = -1;
+}
+
+void ebisu_http_date_header(ebisu_http_date_t* date, const char* line, size_t line_len)
 {
     if (line == NULL) {
         return;
     }
-    int64_t date = _parse_http_date(line, line_len, khc->_resp_date_floor);
-    if (date == -1) {
+    int64_t parsed = _ebisu_http_date_parse(line, line_len, date->_floor);
+    if (parsed == -1) {
         return;
     }
 #if EBISU_DATE_CEILING_YEARS > 0
     /* A date that far ahead says the server's clock is wrong, as one before
      * the floor does: it is taken for none, as tlsdate ignores a time outside
      * its range. */
-    if (date > _DATE_CEILING) {
-        date = -2;
+    if (parsed > _DATE_CEILING) {
+        parsed = -2;
     }
 #endif
     /* A malformed Date, or Dates that disagree, leave the response without
      * one rather than with whichever came last. -2 holds that until the next
-     * response's status line. */
-    if (date == -2 || (khc->_resp_date != -1 && khc->_resp_date != date)) {
-        khc->_resp_date = -2;
+     * response starts. */
+    if (parsed == -2 || (date->_date != -1 && date->_date != parsed)) {
+        date->_date = -2;
     } else {
-        khc->_resp_date = date;
+        date->_date = parsed;
     }
+}
+
+int64_t ebisu_http_date_get(const ebisu_http_date_t* date)
+{
+    return (date->_date >= 0) ? date->_date : -1;
 }

@@ -52,6 +52,11 @@ set on.
   ISO 8601 timestamp. Seconds since the epoch written as one, as RFC 3339 has
   it, and whether a year is a leap year and how many days a month has, to check
   a date before converting it.
+- **A response's date** (`ebisu_http_date.h`): the time a response's `Date`
+  header states, kept as an HTTP client reads the response's header lines,
+  in any of RFC 9110's three forms. A malformed date, dates that disagree, and
+  one before the source was built or too far after it are taken for none, so
+  that whatever reads a response's date takes the same ones.
 - **Name servers** (`ebisu_dns.h`): `ebisu_dns_t` lists the system's name
   servers and asks one of them a query over UDP, for platform's DNS probe, which
   asks them whether they answer before a lookup that can't be bounded.

@@ -56,7 +56,7 @@ option(EBISU_TLS_RESUME "Let the mbedTLS and PolarSSL ports resume TLS sessions"
 if(NOT EBISU_SESSION)
     add_compile_definitions(EBISU_NO_SESSION)
 endif()
-# The latest date khc takes from a response's Date header, for
+# The latest date ebisu takes from a response's Date header, for
 # khc_get_resp_date(), kii_get_resp_date() and the clock given with
 # kii_set_clock(), in years after the library's source. A later one says the
 # server's clock is wrong, as one before the source does, and is taken for

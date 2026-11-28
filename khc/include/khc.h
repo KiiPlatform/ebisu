@@ -12,6 +12,7 @@ extern "C"
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <ebisu_http_date.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
 #include <ebisu_system.h>
@@ -286,10 +287,8 @@ typedef struct khc_t {
     size_t _resp_body_received; /**< \private **/
     /* How much of the CRLF CRLF that ends a chunked body has come. */
     size_t _trailer_end_matched; /**< \private **/
-    /* The response's Date, as seconds since the epoch. -1 when there is none
-     * yet, -2 when the response had a malformed one or several that
-     * disagree. */
-    int64_t _resp_date; /**< \private **/
+    /* The response's Date. */
+    ebisu_http_date_t _resp_date; /**< \private **/
     bool _read_end; /**< \private **/
 
     size_t _body_read_size; /**< \private **/
@@ -302,9 +301,6 @@ typedef struct khc_t {
 
     bool _enable_insecure; /**< \private **/
     bool _absolute_target; /**< \private **/
-    /* Dates earlier than this are refused: shortly before the source was
-     * built. */
-    int64_t _resp_date_floor; /**< \private **/
 } khc_t;
 
 /**
@@ -740,16 +736,9 @@ bool khc_get_resp_header_skipped(khc_t* khc);
  * talked to the server. The time is as trustworthy as the connection it came
  * through, so the socket callbacks must verify the server's certificate.
  *
- * The three forms of RFC 9110, section 5.6.7, are taken: the one servers must
- * send, "Sun, 06 Nov 1994 08:49:37 GMT", and the obsolete RFC 850 and asctime()
- * ones, "Sunday, 06-Nov-94 08:49:37 GMT" and "Sun Nov  6 08:49:37 1994". UTC is
- * taken for GMT. RFC 850's two-digit year is read as RFC 9110 asks, against
- * the year the library's source dates from. Anything else counts as no Date
- * header, and so does a response with several that disagree or one in another
- * form, a date earlier than the source of the library, which no server running
- * properly can send, or one more than EBISU_DATE_CEILING_YEARS after it, 15
- * unless the build sets another, 0 for no limit: a server's clock that far
- * ahead is wrong too.
+ * The forms taken, and the dates refused, are those ebisu_http_date.h
+ * describes: RFC 9110's three forms, and nothing before the library's source
+ * or more than EBISU_DATE_CEILING_YEARS after it.
  *
  * The date is cleared when khc_perform(khc_t*) starts, at each response's status
  * line, so that an interim 1xx response's never stands for the final one's, and

@@ -26,7 +26,7 @@ struct Client {
     explicit Client(bool keep_floor = false) : next(0), resp_pos(0) {
         kii_init(&kii);
         if (!keep_floor) {
-            kii._khc._resp_date_floor = 0;
+            kii._khc._resp_date._floor = 0;
         }
         kii_set_site(&kii, "api.kii.com");
         kii_set_app_id(&kii, "dummyAppID");

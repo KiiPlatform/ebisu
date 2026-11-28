@@ -2,7 +2,6 @@
 #include "khc.h"
 #include "khc_impl.h"
 #include "khc_state_impl.h"
-#include "khc_http_date.h"
 #include <ebisu_str.h>
 
 
@@ -605,7 +604,7 @@ void khc_state_resp_status_parse(khc_t* khc) {
     khc->_resp_version_1_0 = khc->_resp_header_buff[7] == '0';
     // A response of its own, an interim 1xx one included: what framed the
     // one before doesn't frame this one.
-    khc->_resp_date = -1;
+    ebisu_http_date_reset(&khc->_resp_date);
     khc->_resp_content_length = 0;
     khc->_resp_has_content_length = false;
     khc->_chunked_resp = false;
@@ -649,7 +648,7 @@ void khc_state_resp_header_callback(khc_t* khc) {
         }
         khc->_resp_status_line_given = true;
         _khc_log_header(khc, '<', khc->_resp_header_buff, header_size);
-        _record_resp_date(khc, khc->_resp_header_buff, header_size);
+        ebisu_http_date_header(&khc->_resp_date, khc->_resp_header_buff, header_size);
 
         int chunked = _is_chunked_encoding(khc->_resp_header_buff, header_size);
         if (chunked == 1) {

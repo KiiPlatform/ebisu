@@ -283,8 +283,8 @@ value above `UINT32_MAX` is cut down before anything can check it.
 
 Without CMake, as a vendor's build usually does:
 
-- Add `core/src/*.c`, `khc/src/khc_http_date.c`, `kii/kii_clock.c` and
-  `kii/kii_session.c` to the sources, and `core/include` to the include path.
+- Add `core/src/*.c`, `kii/kii_clock.c` and `kii/kii_session.c` to the
+  sources, and `core/include` to the include path.
   A port, for a system ebisu has one for, is under `platform/`.
 - `jkii/libs/jsmn` is gone. Leave `jkii/libs/jsmn/jsmn.c` out, and put
   `jkii/libs` on the include path of jkii's sources, whose `jkii_core_json.c`

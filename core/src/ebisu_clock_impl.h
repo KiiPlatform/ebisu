@@ -5,7 +5,7 @@
 
 /* The time nothing built from this source runs earlier than: when it was
    committed, less a week for a committer whose clock was a little ahead. The
-   floor khc_init() sets khc too. */
+   floor ebisu_http_date_init() sets too. */
 #define _EBISU_CLOCK_FLOOR (EBISU_SOURCE_TIME - 7 * 86400)
 
 #endif /* EBISU_CLOCK_IMPL_H */
