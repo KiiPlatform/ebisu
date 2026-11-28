@@ -2,6 +2,7 @@
 #include "kii.h"
 #include "kii_mqtt_task.h"
 #include "http_script.h"
+#include "kmqtt.h"
 #include <ebisu_retry.h>
 
 #include <atomic>
@@ -1869,6 +1870,7 @@ struct Broker {
     std::vector<std::string> received;
     size_t pos;
     khct::cb::SockCtx ctx;
+    kmqtt_t mqtt;
 
     Broker() : pos(0) {
         ctx.on_connect = [this](void*, const char*, uint16_t) {
@@ -1896,8 +1898,13 @@ struct Broker {
     Broker(const Broker&) = delete;
     Broker& operator=(const Broker&) = delete;
 
-    void attach(kii_t* kii) {
-        kii_set_mqtt_socket(kii, ctx.socket());
+    // kmqtt on the broker's socket, with the buffer and kii's system.
+    void attach(kii_t* kii, char* buff, size_t buff_size) {
+        kmqtt_init(&mqtt);
+        kmqtt_set_socket(&mqtt, ctx.socket(), 0);
+        kmqtt_set_buff(&mqtt, buff, buff_size);
+        kmqtt_set_system(&mqtt, kii->_system);
+        kii_set_mqtt(kii, &mqtt.base);
     }
 };
 
@@ -1942,9 +1949,8 @@ TEST_CASE( "The MQTT task renews an expired token to fetch new credentials" ) {
     Client c;
     REQUIRE( kii_set_session(&c.kii, &session) == KII_ERR_OK );
     char mqtt_buff[1024];
-    kii_set_mqtt_buff(&c.kii, mqtt_buff, sizeof(mqtt_buff));
     Broker broker;
-    broker.attach(&c.kii);
+    broker.attach(&c.kii, mqtt_buff, sizeof(mqtt_buff));
     // Every failed receive is a lost connection, not a timeout.
     broker.ctx.on_recv_timed_out = [](void*) { return false; };
     UntilThirdSubscription until = { &broker, 0 };

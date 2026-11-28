@@ -11,8 +11,8 @@ path.
 
 ## Objects, not loose callbacks
 
-A socket, an HTTP client, the system and a lock are each a struct holding a
-pointer to a `const` table of operations. ebisu calls each operation with the object, `self`,
+A socket, an HTTP client, an MQTT client, the system and a lock are each a
+struct holding a pointer to a `const` table of operations. ebisu calls each operation with the object, `self`,
 as its first argument. An implementation embeds the struct in one of its own,
 which holds its state, and gets that back with `EBISU_CONTAINER_OF()`
 (`ebisu_object.h`). The table is shared by every object of a kind, so on a
@@ -34,6 +34,11 @@ set on.
   included, then the headers, then the body. What is the client's own, such as
   its socket and buffers, is set on it. kii sends its requests through one:
   khc is one, and a platform may give another.
+- **MQTT clients** (`ebisu_mqtt.h`): `ebisu_mqtt_t` connects to a broker,
+  subscribes to topic filters, publishes, and waits for what the broker sends,
+  keeping the connection alive, each operation called from the caller's task.
+  `ebisu_mqtt_is_topic_name()` says whether a topic name is one MQTT allows a
+  message on. kii's push task drives one: kmqtt is one.
 - **The system and locks** (`ebisu_system.h`): `ebisu_system_t` creates
   tasks, delays them, reads a monotonic clock, may make locks, and may give the
   time of day as a clock, and `ebisu_lock_t` is a lock. Inline calls such as

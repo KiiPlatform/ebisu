@@ -2,11 +2,11 @@
  * @file ebisu_object.h
  * @brief How ebisu calls the objects an application gives it.
  *
- * A socket, an HTTP client, the system and a lock are each a struct holding a
- * pointer to a table of operations. ebisu calls an operation with the struct
- * itself as its first argument, its self. An implementation embeds the struct
- * in one of its own, which holds its state, and gets that back from self with
- * EBISU_CONTAINER_OF():
+ * A socket, an HTTP client, an MQTT client, the system and a lock are each a
+ * struct holding a pointer to a table of operations. ebisu calls an operation
+ * with the struct itself as its first argument, its self. An implementation
+ * embeds the struct in one of its own, which holds its state, and gets that
+ * back from self with EBISU_CONTAINER_OF():
  *
  * \code
  * typedef struct my_socket_t {

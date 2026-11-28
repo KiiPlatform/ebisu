@@ -151,7 +151,7 @@ target_include_directories(ebisu_freertos_sample PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_options(ebisu_freertos_sample PRIVATE -Wall -Werror)
 target_link_libraries(ebisu_freertos_sample PRIVATE
-    tio khc ebisu_freertos ebisu_freertos_tcp ebisu_mbedtls freertos_plus_tcp mbedtls)
+    tio khc kmqtt ebisu_freertos ebisu_freertos_tcp ebisu_mbedtls freertos_plus_tcp mbedtls)
 # board/startup.c starts the program, not the C library's.
 target_link_options(ebisu_freertos_sample PRIVATE
     -nostartfiles

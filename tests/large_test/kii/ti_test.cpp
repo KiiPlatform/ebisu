@@ -56,10 +56,9 @@ TEST_CASE("TI Tests")
     char buff[buff_size];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData mqtt_ssl_ctx;
 
 
-    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx, &mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx);
 
     SECTION("Onboard minimum parameters")
     {
@@ -312,10 +311,9 @@ TEST_CASE("Empty request payloads", "[empty-request]") {
     char buff[buff_size];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData mqtt_ssl_ctx;
 
 
-    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx, &mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx);
 
     std::ostringstream oss;
     oss << "ltest_vid_" << kiiltest::current_time();

@@ -18,9 +18,8 @@ TEST_CASE("Thing tests")
     char buff[buff_size];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData mqtt_ssl_ctx;
 
-    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx, &mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx);
 
     SECTION("Thing auth") {
         kii_code_t ret = KII_ERR_FAIL;

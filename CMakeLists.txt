@@ -227,6 +227,7 @@ add_subdirectory(core)
 add_subdirectory(platform)
 add_subdirectory(jkii)
 add_subdirectory(khc)
+add_subdirectory(kmqtt)
 add_subdirectory(kii)
 add_subdirectory(tio)
 

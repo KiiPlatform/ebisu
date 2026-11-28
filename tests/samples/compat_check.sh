@@ -60,7 +60,7 @@ build() {
 # Whether the installed copy <new> keeps the ABI of the installed copy <old>.
 abi_kept() {
     local kept=0 lib old new
-    for lib in core jkii khc kii tio; do
+    for lib in core jkii khc kmqtt kii tio; do
         old=$(find "$1" -name "libebisu_$lib.so.*.*.*" -type f)
         new=$(find "$2" -name "libebisu_$lib.so.*.*.*" -type f)
         if ! abidiff --no-added-syms --headers-dir1 "$1/include" --headers-dir2 "$2/include" \
@@ -77,12 +77,13 @@ abi_kept() {
 # installed copy <prefix>. A call of what the headers don't declare, or with
 # arguments of types they don't take, is an error, as C99 and C11 have it
 # but GCC 13 doesn't. Ports first: they call into the libraries. The sample
-# sets up khc, which tio doesn't link, for tio's requests.
+# sets up khc and kmqtt, which tio doesn't link, for tio's requests and its
+# MQTT connection.
 api_kept() {
     local pc flags
     pc=$(dirname "$(find "$2" -name 'ebisu-tio.pc')")
     flags=$(PKG_CONFIG_PATH=$pc pkg-config --cflags --libs \
-        ebisu-openssl ebisu-posix ebisu-loggers ebisu-tio ebisu-khc) || return 1
+        ebisu-openssl ebisu-posix ebisu-loggers ebisu-tio ebisu-khc ebisu-kmqtt) || return 1
     # shellcheck disable=SC2086 # the flags are words
     if ! cc -std=gnu11 -Werror=implicit-function-declaration \
             -Werror=incompatible-pointer-types -Werror=int-conversion \

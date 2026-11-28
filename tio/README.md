@@ -233,22 +233,23 @@ Our cloud supports non-secure connection for now. However, we may terminate supp
 <a name="mqtt-socket-notes"></a>
 #### Notes about socket implementation used for MQTT.
 
-Underlying socket implementation used for MQTT must be blocking mode, with a send timeout, and its recv timeout must be shared with `tio_handler_t`.
+The handler connects to the broker with an MQTT client, kmqtt's in the samples,
+on the MQTT socket. That socket must be blocking mode, with a send timeout, and
+its recv timeout must be the one given to `kmqtt_set_socket()`.
 
-With a `monotonic_ms` in the system set by `tio_handler_set_system()`,
-`tio_handler` times the keep-alive by it, and sends `PINGREQ` early enough that
-a receive running into its timeout still ends within the keep-alive. Without
-one, it estimates the time since the last MQTT message it sent from the recv
-timeout and its own waits, which misses the time spent elsewhere, such as in
-the action callback.
+With a `monotonic_ms` in the system set by `kmqtt_set_system()`, kmqtt times
+the keep-alive by it, and sends `PINGREQ` early enough that a receive running
+into its timeout still ends within the keep-alive. Without one, it estimates
+the time since the last MQTT message it sent from the recv timeout and its own
+waits, which misses the time spent elsewhere, such as in the action callback.
 
 The keep-alive interval, 300 seconds unless set, has to be longer than the recv
-timeout, which then has to be above 0: `tio_handler_start()` fails otherwise.
-It should be longer than the send timeout too; a few minutes avoids
-congestion.
+timeout, which then has to be above 0: kmqtt doesn't connect otherwise, and the
+handler's task ends with `KII_MQTT_ERR_CLIENT`. It should be longer than the
+send timeout too; a few minutes avoids congestion.
 
 ```c
-    tio_handler_set_mqtt_to_sock_recv(handler, 15);
+    kmqtt_set_socket(mqtt, &mqtt_ssl_ctx->base, 15);
     tio_handler_set_keep_alive_interval(handler, 300);
 ```
 
@@ -321,12 +322,15 @@ The full code can be checked [handler_init() in example.c](https://github.com/Ki
     khc_set_socket(http, &http_ssl_ctx->base);
     khc_set_system(http, ebisu_posix_system());
     tio_handler_set_http(handler, &http->base);
-    tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
-
-    tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);
+    /* kmqtt connects to the broker on its socket, with its receive timeout,
+       and reads each message into its buffer. */
+    kmqtt_init(mqtt);
+    kmqtt_set_socket(mqtt, &mqtt_ssl_ctx->base, TO_RECV_SEC);
+    kmqtt_set_buff(mqtt, mqtt_buffer, mqtt_buffer_size);
+    kmqtt_set_system(mqtt, ebisu_posix_system());
+    tio_handler_set_mqtt(handler, &mqtt->base);
 
     tio_handler_set_http_buff(handler, http_buffer, http_buffer_size);
-    tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);
 
     tio_handler_set_keep_alive_interval(handler, HANDLER_KEEP_ALIVE_SEC);
 
@@ -348,7 +352,7 @@ In the example, `KII_APP_ID` and `KII_APP_HOST` is defined as Macro.
 Those are used to identify work space in the cloud and the value is determined when you Kii Cloud App has been created.
 To create your Kii Cloud App, Sign-up to [Developer console](https://developer.kii.com).
 
-### Set-up the system, the HTTP client and the MQTT socket
+### Set-up the system, the HTTP client and the MQTT client
 
 ```c
     tio_handler_set_system(handler, ebisu_posix_system());
@@ -358,9 +362,12 @@ The handler's requests go through an HTTP client, an `ebisu_http_t` as core's
 `ebisu_http.h` describes: khc's here, the `base` of a `khc_t`, which sends them
 on `http_ssl_ctx`, waiting with the system's delay for a socket that isn't
 ready. What is khc's own, its socket, system, logger and buffers, is set on
-it. MQTT has a socket of its own, `mqtt_ssl_ctx`, since the connection and its
-life-cycle are different. The handler and the updater each need an HTTP client
-of their own.
+it. The handler's MQTT connection goes through an MQTT client, an
+`ebisu_mqtt_t` as core's `ebisu_mqtt.h` describes: kmqtt's here, the `base` of
+a `kmqtt_t`, on a socket of its own, `mqtt_ssl_ctx`, since the connection and
+its life-cycle are different. What is kmqtt's own, its socket with its receive
+timeout, buffer, system and logger, is set on it. The handler and the updater
+each need an HTTP client of their own.
 `tio` keeps a pointer to each object, so they have to outlive the handler's task. If your application allocates memory/ resources for them,
 application is responsible to free those memory/ resources.
 
@@ -369,7 +376,10 @@ application is responsible to free those memory/ resources.
     khc_set_socket(http, &http_ssl_ctx->base);
     khc_set_system(http, ebisu_posix_system());
     tio_handler_set_http(handler, &http->base);
-    tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
+    kmqtt_init(mqtt);
+    kmqtt_set_socket(mqtt, &mqtt_ssl_ctx->base, TO_RECV_SEC);
+    kmqtt_set_system(mqtt, ebisu_posix_system());
+    tio_handler_set_mqtt(handler, &mqtt->base);
 ```
 
 The site is reached on the scheme's port, 443, or 80 with
@@ -388,7 +398,7 @@ Note that buffer for HTTP and MQTT must be isolated. Passing overlapping memory 
 
 ```c
     tio_handler_set_http_buff(handler, http_buffer, http_buffer_size);
-    tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);
+    kmqtt_set_buff(mqtt, mqtt_buffer, mqtt_buffer_size);
 ```
 
 Each HTTP request also takes from the heap, unless they are set, khc's buffer
@@ -410,14 +420,11 @@ own.
 
 ### Set-up MQTT socket timeout.
 
-`tio_handler_t` needs socket timeout in seconds to send MQTT `PINGREQ` periodically.
+kmqtt needs the socket's receive timeout in seconds to send MQTT `PINGREQ`
+periodically, which `kmqtt_set_socket()` gives it with the socket, as above.
 
 Note that application must implement socket timeout in the socket implementation.
 You can see example [here](https://github.com/KiiPlatform/ebisu/blob/master/platform/openssl/src/ebisu_openssl.c)
-
-```c
-    tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);
-```
 
 ### Set-up MQTT Keep Alive interval.
 
@@ -773,19 +780,19 @@ The name of tasks executed by `tio_handler_t` and `tio_updater_t` listed bellow.
     This task calls the operations of the objects, and the callbacks, set by following APIs.
 
     - `tio_handler_set_http()`, the HTTP client and what it calls, such as khc's socket
-    - `tio_handler_set_mqtt_socket()`
+    - `tio_handler_set_mqtt()`, the MQTT client and what it calls, such as kmqtt's socket
         (Its `recv_timed_out` is optional. See [Notes about socket implementation used for MQTT](#mqtt-socket-notes).)
     - `tio_handler_set_system()` (`delay_ms`)
     - `tio_handler_start()` (`TIO_CB_ACTION` callback)
     - `tio_handler_set_cb_err()`
         (Optional. In case set the error handler for debugging, etc.)
     - `tio_handler_set_logger()`
-        (Optional. The logger its MQTT task's events and the steps of a command that fail are logged to. khc logs the requests to the logger set by `khc_set_logger()`.)
+        (Optional. The logger its MQTT task's events and the steps of a command that fail are logged to. khc logs the requests to the logger set by `khc_set_logger()`, and kmqtt the MQTT packets to the one set by `kmqtt_set_logger()`.)
 
     This task uses buffers set by following APIs.
 
     - `tio_handler_set_http_buff()`
-    - `tio_handler_set_mqtt_buff()`
+    - `kmqtt_set_buff()`, on the MQTT client
 
     Those two buffers must be separated and have no overlaps.
 

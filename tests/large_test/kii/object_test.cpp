@@ -21,10 +21,9 @@ TEST_CASE("Object Tests")
     char buff[buff_size];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData mqtt_ssl_ctx;
 
 
-    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx, &mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx);
 
     const char vid[] = "test1";
     const char password[] = "1234";

@@ -48,7 +48,8 @@ set_property(SOURCE ${ebisu_root}/tests/catch_main.cpp APPEND PROPERTY
     COMPILE_DEFINITIONS main=ebisu_test_main)
 set(EBISU_JKII_OBJS ebisu_jkii_objs ebisu_core_objs)
 set(EBISU_KHC_OBJS ebisu_khc_objs ebisu_core_objs)
-set(EBISU_KII_OBJS ebisu_kii_objs ${EBISU_KHC_OBJS} ${EBISU_JKII_OBJS})
+set(EBISU_KMQTT_OBJS ebisu_kmqtt_objs ebisu_core_objs)
+set(EBISU_KII_OBJS ebisu_kii_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS})
 list(REMOVE_DUPLICATES EBISU_KII_OBJS)
 set(EBISU_TIO_OBJS ebisu_tio_objs ${EBISU_KII_OBJS})
 # Threads, which the suites link for the files left out below only.

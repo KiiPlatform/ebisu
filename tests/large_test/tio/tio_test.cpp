@@ -20,6 +20,7 @@
 #include "catch_amalgamated.hpp"
 #include <kii.h>
 #include <tio.h>
+#include <kmqtt.h>
 #include "rest.h"
 
 #ifndef _WIN32
@@ -145,6 +146,8 @@ struct Device {
     ebisu::ltest::mutex sent_mutex;
     std::string sent;
     ebisu::ltest::platform_socket_t mqtt;
+    // kmqtt on mqtt, the handler's MQTT client.
+    kmqtt_t handler_mqtt;
     std::vector<ebisu::ltest::thread> tasks;
     ebisu::ltest::ThreadSystem system;
 
@@ -335,10 +338,12 @@ void init_device(Device& d)
     tio_handler_set_cb_task_exit(h, cb_exit, &d);
     tio_handler_set_cb_err(h, cb_err, &d);
     tio_handler_set_http(h, d.handler_sent.get());
-    tio_handler_set_mqtt_socket(h, &d.mqtt.base);
-    tio_handler_set_mqtt_to_sock_recv(h, TO_RECV);
+    kmqtt_init(&d.handler_mqtt);
+    kmqtt_set_socket(&d.handler_mqtt, &d.mqtt.base, TO_RECV);
+    kmqtt_set_buff(&d.handler_mqtt, d.handler_mqtt_buff, sizeof(d.handler_mqtt_buff));
+    kmqtt_set_system(&d.handler_mqtt, d.system.get());
+    tio_handler_set_mqtt(h, &d.handler_mqtt.base);
     tio_handler_set_http_buff(h, d.handler_http_buff, sizeof(d.handler_http_buff));
-    tio_handler_set_mqtt_buff(h, d.handler_mqtt_buff, sizeof(d.handler_mqtt_buff));
     tio_handler_set_keep_alive_interval(h, KEEP_ALIVE);
 
     tio_updater_t* u = &d.updater;

@@ -27,6 +27,15 @@ ebisu_add_test_suite(small_test_khc
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/khc ${PROJECT_SOURCE_DIR}/khc/src
         ${PROJECT_SOURCE_DIR}/core/src)
 
+ebisu_add_test_suite(small_test_kmqtt
+    LABEL small
+    WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kmqtt
+    SOURCES
+        kmqtt/kmqtt_test.cpp
+    LINK ${EBISU_KMQTT_OBJS}
+    # kmqtt's tests reach into its private header.
+    INCLUDES ${PROJECT_SOURCE_DIR}/kmqtt/src)
+
 # ebisu_objs_defining(<target> <objs> <definition>)
 #
 # Builds <target>'s sources again as <objs>, an object library, with its
@@ -91,7 +100,7 @@ if(EBISU_SESSION)
         LABEL small
         WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kii
         SOURCES kii/renew_alloc_test.cpp
-        LINK ebisu_kii_renew_alloc_objs ${EBISU_KHC_OBJS} ${EBISU_JKII_OBJS}
+        LINK ebisu_kii_renew_alloc_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS}
         INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/kii ${PROJECT_SOURCE_DIR}/kii)
 endif()
 
@@ -105,7 +114,7 @@ ebisu_add_test_suite(small_test_kii_no_session
     LABEL small
     WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/kii
     SOURCES ${kii_test_sources} kii/no_session_test.cpp
-    LINK ebisu_kii_no_session_objs ${EBISU_KHC_OBJS} ${EBISU_JKII_OBJS} Threads::Threads
+    LINK ebisu_kii_no_session_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS} Threads::Threads
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/kii ${PROJECT_SOURCE_DIR}/kii
     DEFINES EBISU_NO_SESSION)
 

@@ -15,6 +15,7 @@
 
 #include "catch_amalgamated.hpp"
 #include <kii.h>
+#include <kmqtt.h>
 #include "large_test.h"
 
 #include <algorithm>
@@ -42,6 +43,8 @@ struct MqttTest {
         ebisu_socket_t base;
         MqttTest* t;
     } socket;
+    // kmqtt on socket, the push task's MQTT client.
+    kmqtt_t kmqtt;
     ebisu::ltest::ThreadSystem system;
     ebisu::ltest::thread task;
 
@@ -63,6 +66,8 @@ struct MqttTest {
 
     std::atomic<int> connects{0};
     std::atomic<int> closes{0};
+    // PINGREQs sent: kmqtt's wait sends them, in KII_MQTT_ST_RECV_READY.
+    std::atomic<int> pingreqs{0};
     // Makes the next receive fail as a lost connection does.
     std::atomic<bool> fail_next_recv{false};
     // On the task's thread only: whether the last receive was made to fail.
@@ -96,6 +101,10 @@ ebisu_sock_code_t cb_send(ebisu_socket_t* self, const char* buffer, size_t lengt
         size_t* out_sent_length)
 {
     MqttTest* t = test_of(self);
+    // Each packet is sent from its start.
+    if (length > 0 && (unsigned char)buffer[0] == 0xc0) {
+        ++t->pingreqs;
+    }
     return t->sock.base.ops->send(&t->sock.base, buffer, length, out_sent_length);
 }
 
@@ -236,9 +245,11 @@ void set_up_task(kii_t* kii, MqttTest& t, char* mqtt_buff, size_t mqtt_buff_size
     t.socket.base.ops = &socket_ops;
     t.socket.t = &t;
     t.system.keep = [&t](ebisu::ltest::thread task) { t.task = std::move(task); };
-    kii_set_mqtt_buff(kii, mqtt_buff, mqtt_buff_size);
-    kii_set_mqtt_socket(kii, &t.socket.base);
-    kii_set_mqtt_to_sock_recv(kii, TO_RECV);
+    kmqtt_init(&t.kmqtt);
+    kmqtt_set_socket(&t.kmqtt, &t.socket.base, TO_RECV);
+    kmqtt_set_buff(&t.kmqtt, mqtt_buff, mqtt_buff_size);
+    kmqtt_set_system(&t.kmqtt, t.system.get());
+    kii_set_mqtt(kii, &t.kmqtt.base);
     kii_set_system(kii, t.system.get());
     kii_set_cb_task_continue(kii, cb_continue, &t);
     kii_set_cb_task_exit(kii, cb_exit, &t);
@@ -279,8 +290,7 @@ TEST_CASE("MQTT push from the broker")
     char mqtt_buff[2048];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData unused_mqtt_ssl_ctx;
-    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx, &unused_mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx);
 
     MqttTest t;
     set_up_task(&kii, t, mqtt_buff, sizeof(mqtt_buff));
@@ -354,7 +364,7 @@ TEST_CASE("MQTT push from the broker")
     REQUIRE( received(t, "idle-" + run_id) );
     {
         std::lock_guard<ebisu::ltest::mutex> lock(t.mutex);
-        CHECK( t.count(KII_MQTT_ST_SEND_PINGREQ) >= 2 );
+        CHECK( t.pingreqs.load() >= 2 );
         CHECK( t.count(KII_MQTT_ST_RECONNECT) == 0 );
     }
     CHECK( t.connects.load() == 1 );
@@ -408,8 +418,7 @@ TEST_CASE("The MQTT task renews a token the server refuses")
     char mqtt_buff[2048];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData unused_mqtt_ssl_ctx;
-    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx, &unused_mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx);
 
     MqttTest t;
     set_up_task(&kii, t, mqtt_buff, sizeof(mqtt_buff));
@@ -476,8 +485,7 @@ TEST_CASE("QoS 1 messages sent while the task is away arrive when it is back")
     char mqtt_buff[2048];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData unused_mqtt_ssl_ctx;
-    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx, &unused_mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, buff_size, &http_ssl_ctx);
 
     MqttTest t;
     set_up_task(&kii, t, mqtt_buff, sizeof(mqtt_buff));

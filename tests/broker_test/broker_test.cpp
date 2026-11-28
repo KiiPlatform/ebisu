@@ -17,6 +17,7 @@
 
 #include "catch_amalgamated.hpp"
 #include <kii.h>
+#include <kmqtt.h>
 #ifdef _WIN32
 #include <ebisu_schannel.h>
 #include <wincrypt.h>
@@ -283,6 +284,8 @@ struct Task {
         ebisu_socket_t base;
         Task* t;
     } link;
+    // kmqtt on link, the task's MQTT client.
+    kmqtt_t mqtt;
     ThreadSystem system;
     std::thread thread;
     std::vector<char> buff;
@@ -305,6 +308,8 @@ struct Task {
     kii_mqtt_task_info_t exit_info;
 
     std::atomic<int> connects{0};
+    // PINGREQs sent: kmqtt's wait sends them, in KII_MQTT_ST_RECV_READY.
+    std::atomic<int> pingreqs{0};
     // The start of each CONNECT it sent, up to the protocol's level: the rest
     // carries the password.
     std::vector<std::string> connect_packets;
@@ -357,9 +362,11 @@ struct Task {
         strcpy(endpoint.password, b.password.c_str());
 
         kii_init(&kii);
-        kii_set_mqtt_buff(&kii, buff.data(), buff.size());
-        kii_set_mqtt_socket(&kii, &link.base);
-        kii_set_mqtt_to_sock_recv(&kii, to_recv);
+        kmqtt_init(&mqtt);
+        kmqtt_set_socket(&mqtt, &link.base, to_recv);
+        kmqtt_set_buff(&mqtt, buff.data(), buff.size());
+        kmqtt_set_system(&mqtt, system.get());
+        kii_set_mqtt(&kii, &mqtt.base);
         kii_set_system(&kii, system.get());
         // So that a reconnection takes a second or two.
         REQUIRE( kii_set_mqtt_retry_wait_max(&kii, 2) == KII_ERR_OK );
@@ -469,6 +476,9 @@ struct Task {
         if (length > 0 && (unsigned char)buffer[0] == 0x40 && t->fail_next_puback.exchange(false)) {
             *out_sent_length = 0;
             return EBISU_SOCK_FAIL;
+        }
+        if (length > 0 && (unsigned char)buffer[0] == 0xc0) {
+            ++t->pingreqs;
         }
         if (length > 0 && (unsigned char)buffer[0] == 0x10) {
             std::lock_guard<std::mutex> lock(t->mutex);
@@ -872,7 +882,8 @@ TEST_CASE("A message the task didn't acknowledge is sent again, as a duplicate")
     check_message(t.received[0], topic, "again", KII_MQTT_QOS_1, false, false);
     check_message(t.received[1], topic, "again", KII_MQTT_QOS_1, false, true);
     CHECK( t.received[1].packet_id == t.received[0].packet_id );
-    CHECK( t.count(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_RECV_MSG) == 1 );
+    // The PUBACK is sent in kmqtt's wait.
+    CHECK( t.count(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_RECV_READY) == 1 );
     CHECK( t.connects.load() == 2 );
 }
 
@@ -1002,7 +1013,7 @@ TEST_CASE("Idle, the task keeps its connection with PINGREQ")
     REQUIRE( p.publish(topic, "still there") );
     REQUIRE( t.wait_received(1) );
     std::lock_guard<std::mutex> lock(t.mutex);
-    CHECK( t.count(KII_MQTT_ST_SEND_PINGREQ) >= 3 );
+    CHECK( t.pingreqs.load() >= 3 );
     CHECK( t.count(KII_MQTT_ST_RECONNECT) == 0 );
     CHECK( t.events.size() == 2 );
     CHECK( t.connects.load() == 1 );

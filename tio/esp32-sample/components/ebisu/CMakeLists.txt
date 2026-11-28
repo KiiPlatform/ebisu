@@ -1,4 +1,4 @@
-# ebisu's libraries, core, jkii, khc, kii and tio, as one ESP-IDF component, built
+# ebisu's libraries, core, jkii, khc, kmqtt, kii and tio, as one ESP-IDF component, built
 # from the repository's sources.
 get_filename_component(ebisu_root ${CMAKE_CURRENT_LIST_DIR}/../../../.. ABSOLUTE)
 
@@ -6,6 +6,7 @@ file(GLOB ebisu_srcs
     ${ebisu_root}/core/src/*.c
     ${ebisu_root}/jkii/src/*.c
     ${ebisu_root}/khc/src/*.c
+    ${ebisu_root}/kmqtt/src/*.c
     ${ebisu_root}/kii/*.c
     ${ebisu_root}/tio/*.c)
 
@@ -15,11 +16,13 @@ idf_component_register(
         ${ebisu_root}/core/include
         ${ebisu_root}/jkii/include
         ${ebisu_root}/khc/include
+        ${ebisu_root}/kmqtt/include
         ${ebisu_root}/kii/include
         ${ebisu_root}/tio/include
     PRIV_INCLUDE_DIRS
         ${ebisu_root}/jkii/libs
         ${ebisu_root}/khc/src
+        ${ebisu_root}/kmqtt/src
         ${ebisu_root}/kii
         ${ebisu_root}/tio)
 

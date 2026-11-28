@@ -8,70 +8,19 @@ extern "C"
 
 #include "kii.h"
 
-typedef struct {
-    char byte1;
-    unsigned long remaining_length;
-} kii_mqtt_fixed_header;
-
+/* What the push task keeps between its states. What is MQTT's own, the
+ * connection, the keep-alive and the packets, is the MQTT client's, which the
+ * task drives. */
 typedef struct {
     kii_t* kii;
     kii_installation_id_t ins_id;
     kii_mqtt_endpoint_t endpoint;
     kii_mqtt_task_info_t info;
     /** \private
-     * The time since the last packet that counts for the keep-alive, in
-     * milliseconds, as estimated by adding up the task's waits and receive
-     * timeouts. Used when the system has no monotonic clock.
+     * Whether the MQTT client may have a connection open: from a connect
+     * until it is lost or ended, so that the task ends it on its way out.
      */
-    uint32_t elapsed_time_ms;
-    /** \private
-     * When that time started, by the system's monotonic clock, if it has one.
-     */
-    uint64_t elapsed_since_ms;
-    unsigned long remaining_message_size;
-    /** \private
-     * The QoS of the PUBLISH whose fixed header was read last, from its flags.
-     */
-    unsigned int message_qos;
-    /** \private
-     * Whether that PUBLISH has the DUP flag, which only one at QoS 1 or 2 may
-     * have.
-     */
-    bool message_dup;
-    /** \private
-     * Whether that PUBLISH has the RETAIN flag.
-     */
-    bool message_retain;
-    /** \private
-     * Whether that PUBLISH came while waiting for SUBACK, which is waited
-     * for again once it is read.
-     */
-    bool awaiting_suback;
-    /** \private
-     * Whether the PINGRESP for the last PINGREQ has arrived.
-     *
-     * A broken connection used to be noticed only when sending failed, which on
-     * a half-open TCP connection can take many retransmission timeouts. Missing
-     * PINGRESP detects it within one keep-alive interval instead.
-     */
-    bool pingresp_received;
-    /** \private
-     * Whether the task received once more for that PINGRESP, with the next
-     * PINGREQ due, on a socket that can't tell whether something has come.
-     */
-    bool pingresp_sought;
-    /** \private
-     * Whether the MQTT socket is connected: from a successful connect until
-     * the close callback is called, so that the task closes it on its way
-     * out, and only then.
-     */
-    bool sock_connected;
-    /** \private
-     * Whether the broker accepted CONNECT on that connection: from a CONNACK
-     * that accepts it until the connection is closed, so that the task says
-     * DISCONNECT before closing it on its way out.
-     */
-    bool mqtt_connected;
+    bool connected;
     /** \private
      * How long the wait before the next attempt to reach the cloud is based
      * on, in milliseconds. It doubles with each failure, until a connection
@@ -89,18 +38,24 @@ typedef struct {
     uint32_t connect_failures;
     /** \private
      * Whether the connection is subscribed: from a SUBACK that grants the
-     * subscription until the connection is closed.
+     * subscription until the connection is lost.
      */
     bool subscribed;
     /** \private
-     * How long it has been subscribed, in milliseconds, as estimated as
-     * elapsed_time_ms is. Used when the system has no monotonic clock.
+     * How long it has been subscribed, in milliseconds, as estimated by
+     * adding up how long the client says each wait took. Used when the system
+     * has no monotonic clock.
      */
     uint32_t subscribed_time_ms;
     /** \private
      * When it was subscribed, by the system's monotonic clock, if it has one.
      */
     uint64_t subscribed_since_ms;
+    /** \private
+     * Whether the client dropped a message, too large, in the wait just
+     * ended, after which the task waits before going on.
+     */
+    bool dropped;
 } mqtt_state_t;
 
 /* Where the message kii_mqtt_publish() gave the task is, in
@@ -131,16 +86,15 @@ bool _kii_mqtt_endpoint_terminated(const kii_mqtt_endpoint_t* endpoint);
 
 typedef void (*MQTT_STATE_HANDLER)(mqtt_state_t* state);
 
+/* The task's states, each a step of it. Connecting, CONNECT and CONNACK are
+ * the MQTT client's connect, in SOCK_CONNECT; SUBSCRIBE and SUBACK its
+ * subscribe, in RECV_SUBACK; and receiving, PINGREQ and acknowledging its
+ * wait, in RECV_READY. */
 void _mqtt_state_install_push(mqtt_state_t* state);
 void _mqtt_state_get_endpoint(mqtt_state_t* state);
 void _mqtt_state_sock_connect(mqtt_state_t* state);
-void _mqtt_state_send_connect(mqtt_state_t* state);
-void _mqtt_state_recv_connack(mqtt_state_t* state);
-void _mqtt_state_send_subscribe(mqtt_state_t* state);
 void _mqtt_state_recv_suback(mqtt_state_t* state);
 void _mqtt_state_recv_ready(mqtt_state_t* state);
-void _mqtt_state_recv_msg(mqtt_state_t* state);
-void _mqtt_state_send_pingreq(mqtt_state_t* state);
 void _mqtt_state_send_publish(mqtt_state_t* state);
 void _mqtt_state_reconnect(mqtt_state_t* state);
 

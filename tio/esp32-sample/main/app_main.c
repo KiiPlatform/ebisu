@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include <khc.h>
+#include <kmqtt.h>
 #include <tio.h>
 #include <jkii.h>
 #include <ebisu_server_clock.h>
@@ -51,6 +52,8 @@ static tio_handler_t handler;
 static tio_updater_t updater;
 /* Their HTTP clients. */
 static khc_t handler_http;
+/* The handler's MQTT client. */
+static kmqtt_t handler_mqtt;
 static khc_t updater_http;
 static kii_session_t session;
 static ebisu_server_clock_t device_clock;
@@ -173,11 +176,15 @@ static void init_handler(void)
     khc_set_socket(&handler_http, &handler_http_ctx.base);
     khc_set_system(&handler_http, esp32_system());
     tio_handler_set_http(&handler, &handler_http.base);
-    tio_handler_set_mqtt_socket(&handler, &handler_mqtt_ctx.base);
-    tio_handler_set_mqtt_to_sock_recv(&handler, TO_RECV_SEC);
+    /* kmqtt connects to the broker on its socket, with its receive timeout,
+       and reads each message into its buffer. */
+    kmqtt_init(&handler_mqtt);
+    kmqtt_set_socket(&handler_mqtt, &handler_mqtt_ctx.base, TO_RECV_SEC);
+    kmqtt_set_buff(&handler_mqtt, handler_mqtt_buff, sizeof(handler_mqtt_buff));
+    kmqtt_set_system(&handler_mqtt, esp32_system());
+    tio_handler_set_mqtt(&handler, &handler_mqtt.base);
 
     tio_handler_set_http_buff(&handler, handler_http_buff, sizeof(handler_http_buff));
-    tio_handler_set_mqtt_buff(&handler, handler_mqtt_buff, sizeof(handler_mqtt_buff));
     /* Otherwise each request would take these, and its headers, from the
        heap. */
     khc_set_stream_buff(&handler_http, handler_stream_buff, sizeof(handler_stream_buff));

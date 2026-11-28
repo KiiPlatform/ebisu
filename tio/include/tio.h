@@ -203,8 +203,8 @@ typedef void (*TIO_CB_ERR)(tio_code_t code, const char* err_message, void* userd
  *
  * \param [in] message Push message received from cloud.
  * Could be remote controll command or other message sent by Kii Topic/ Kii Bucket subscription.
- * It is in the buffer set by tio_handler_set_mqtt_buff(), which the next
- * packet received overwrites: it is the message only until the callback
+ * It is in the MQTT client's room, kmqtt's buffer set by kmqtt_set_buff(), which
+ * the next packet received overwrites: it is the message only until the callback
  * returns, and has no terminating NUL. To use it later, as to handle a command
  * with tio_handler_handle_command() from another task, copy its
  * message_length bytes before returning.
@@ -308,52 +308,17 @@ void tio_handler_set_http(tio_handler_t* handler, ebisu_http_t* http);
 void tio_handler_set_http_buff(tio_handler_t* handler, char* buff, size_t buff_size);
 
 /**
- * \brief Set the socket tio_handler connects to the MQTT broker on.
+ * \brief Set the MQTT client tio_handler's task connects to the broker with.
  *
- * It must be blocking, with a send timeout, and with a receive timeout the same
- * as given to tio_handler_set_mqtt_to_sock_recv(): tio_handler sends PINGREQ
- * when the keep-alive interval requires between receives that time out.
- *
- * Its recv returns EBISU_SOCK_FAIL when the receive timeout runs out with
- * nothing received: tio_handler takes EBISU_SOCK_OK with 0 bytes for the end of
- * the stream, and connects again.
- *
- * While tio_handler waits for the next command, an EBISU_SOCK_FAIL from recv
- * comes routinely from the timeout on an idle connection, and also from a lost
- * connection. Only the socket can tell which, so tio_handler asks its
- * recv_timed_out. If that returns false, tio_handler closes the socket and
- * connects again. If it returns true, tio_handler goes on waiting, and sends
- * PINGREQ when the keep-alive interval requires. If the socket has no
- * recv_timed_out, every such EBISU_SOCK_FAIL is taken for a timeout. A lost
- * connection is then noticed only when a PINGREQ cannot be sent or goes
- * unanswered, so with a keep-alive interval of 0 it is not noticed at all.
- *
- * recv_timed_out is asked only in that wait. A receive that fails partway
- * through a message, or while waiting for the broker to answer CONNECT or
- * SUBSCRIBE, makes tio_handler connect again whatever the cause.
+ * As kii_set_mqtt() describes: kmqtt's, the base of a kmqtt_t set up with
+ * kmqtt_init(kmqtt_t*) and given its socket, with its receive timeout, and its
+ * buffer with kmqtt_set_socket(kmqtt_t*, ebisu_socket_t*, uint32_t) and
+ * kmqtt_set_buff(kmqtt_t*, char*, size_t), or another ebisu_mqtt_t.
  *
  * \param [out] handler tio_handler_t instance.
- * \param [in] socket The socket. It has to outlive the handler's task.
+ * \param [in] mqtt The client. It has to outlive the handler's task.
  */
-void tio_handler_set_mqtt_socket(tio_handler_t* handler, ebisu_socket_t* socket);
-/**
- * \brief Set timeout of receiving data from socket user for MQTT(S)
- *
- * tio_handler sends PINGREQ between receives, early enough that a receive
- * running into this timeout still ends within the keep-alive. So with a
- * keep-alive, the timeout has to be above 0 and below it: tio_handler_start()
- * fails with TIO_ERR_FAIL otherwise. 0, the default, would have a receive on
- * an idle connection wait until the broker closed it. Without a monotonic_ms
- * in the system set by tio_handler_set_system(), the time since the last
- * packet is also estimated from it. Set it before starting the task.
- * The recv of the socket set by tio_handler_set_mqtt_socket()
- * must have same timeout specified by to_sock_recv_sec.
- *
- * \param [out] handler tio_handler_t instance.
- * \param [in] to_sock_recv_sec Socket recv timeout in seconds.
- */
-void tio_handler_set_mqtt_to_sock_recv(tio_handler_t* handler, uint32_t to_sock_recv_sec);
-
+void tio_handler_set_mqtt(tio_handler_t* handler, ebisu_mqtt_t* mqtt);
 /**
  * \brief Set the longest wait between attempts to reach the cloud.
  *
@@ -370,9 +335,9 @@ tio_code_t tio_handler_set_mqtt_retry_wait_max(tio_handler_t* handler, uint32_t 
  * \brief Set the system: tasks, delays and a monotonic clock.
  *
  * The handler's task is created with its task_create, and waits with its
- * delay_ms. If it has a monotonic_ms, the task times the MQTT keep-alive by it.
- * Otherwise it estimates the time by adding up its waits and receive timeouts,
- * which misses the time spent elsewhere, such as in the action callback.
+ * delay_ms, as kii_set_system() describes. The MQTT client set by
+ * tio_handler_set_mqtt() has its own system, which kmqtt times the keep-alive
+ * by, as kmqtt_set_system() sets.
  *
  * \param [out] handler tio_handler_t instance.
  * \param [in] system The system. It has to outlive the handler.
@@ -421,15 +386,14 @@ void tio_handler_set_cb_task_continue(tio_handler_t* handler, KII_CB_TASK_CONTIN
 
  * Task exits when the task is discontinued by KII_CB_TASK_CONTINUE callback or
  * un-recoverble error occurs.
- * If it has a connection to the MQTT broker open, it closes it first with the
- * close of the socket set by tio_handler_set_mqtt_socket(), so exit_cb is
- * called with no MQTT connection open. On a connection the broker accepted, it
- * sends DISCONNECT before closing it.
- * In exit_cb, you'll need to free memory used for buffers set by following APIs
- * - tio_handler_set_http_buff(),
- * - tio_handler_set_mqtt_buff(),
- * the HTTP client set by tio_handler_set_http(), with what it holds, the
- * socket set by tio_handler_set_mqtt_socket(), and memory used for the userdata passed to
+ * If it has a connection to the MQTT broker open, it ends it first with the
+ * MQTT client's disconnect, so exit_cb is called with no MQTT connection open:
+ * on a connection the broker accepted, kmqtt sends DISCONNECT before closing
+ * it.
+ * In exit_cb, you'll need to free memory used for the buffer set by
+ * tio_handler_set_http_buff(), the HTTP client set by tio_handler_set_http()
+ * and the MQTT client set by tio_handler_set_mqtt(), with what they hold, and
+ * memory used for the userdata passed to
  * following callbacks in case not yet freed.
  * - tio_handler_set_cb_task_continue()
  * - tio_handler_set_cb_task_exit()
@@ -495,27 +459,6 @@ void tio_handler_set_logger(tio_handler_t* handler, ebisu_logger_t* logger);
 void tio_handler_set_cb_push(tio_handler_t* handler, TIO_CB_PUSH cb_push, void* userdata);
 
 /**
- * \brief Set buffer used to parse MQTT message.
-
- * This method must be called and set valid buffer before calling method
- * tio_handler_start()
- * The buffer is used to parse MQTT message.
-
- * You can change the size of buffer depending on the request/ response size.
- * It must be enough large to store whole message send by MQTT.
- * Typically, 1024 bytes is enough.
- * However it varies depending on your data schema used to define Commands.
- * Avoid defining large Commands.
-
- * Memory used by the buffer can be safely freed after you've terminated tio_handler task.
-
- * \param [out] handler tio_handler_t instance.
- * \param [in] buff pointer to the buffer.
- * \param [in] buff_size size of the buffer.
- */
-void tio_handler_set_mqtt_buff(tio_handler_t* handler, char* buff, size_t buff_size);
-
-/**
  * \brief Set the quality of service the handler subscribes with.
  *
  * See kii_set_mqtt_qos(): QoS 0 by default, and with QoS 1 a command sent at
@@ -554,11 +497,11 @@ void tio_handler_set_mqtt_clean_session(tio_handler_t* handler, bool clean_sessi
 /**
  * \brief Set MQTT Keep-Alive interval.
  *
- * 300 unless set. If 0, Keep-Alive is disabled. Otherwise it has to be longer
- * than the receive timeout set by tio_handler_set_mqtt_to_sock_recv(), which
- * then has to be above 0, so at least 2. A few minutes avoids congestion. At
- * most 65535, the largest MQTT can carry. tio_handler_start() fails with
- * TIO_ERR_FAIL for any other value. It is taken as a uint32_t rather than a
+ * 300 unless set. If 0, Keep-Alive is disabled. Otherwise kmqtt has it longer
+ * than the receive timeout set by kmqtt_set_socket(), which then has to be
+ * above 0, so at least 2: the task ends with KII_MQTT_ERR_CLIENT otherwise. A
+ * few minutes avoids congestion. At most 65535, the largest MQTT can carry.
+ * tio_handler_start() fails with TIO_ERR_FAIL for a larger value. It is taken as a uint32_t rather than a
  * uint16_t so that a larger value is turned away there rather than cut down to
  * its low 16 bits where this is called.
  *
@@ -769,9 +712,9 @@ ebisu_sock_error_t tio_handler_get_sock_error(tio_handler_t* handler, long* out_
  * \param [in] userdata Context object pointer passed to cb_action.
  * \return tio_code_t. TIO_ERR_FAIL, with no task started, if the Keep-Alive
  * interval set by tio_handler_set_keep_alive_interval() is larger than 65535,
- * or above 0 with the receive timeout set by
- * tio_handler_set_mqtt_to_sock_recv() 0 or not below it, if author is NULL and no session is set, if cb_action, the system's delay_ms,
- * a socket or an operation of one, or a buffer it needs is not set, or if the task of an earlier start is still running. That task runs
+ * if author is NULL and no session is set, if cb_action, the system's delay_ms,
+ * the HTTP or the MQTT client or an operation of one, or the buffer it needs
+ * is not set, or if the task of an earlier start is still running. That task runs
  * until the callback set by tio_handler_set_cb_task_continue() ends it, or an
  * error does, and has finished by the time the callback set by
  * tio_handler_set_cb_task_exit() is called, which may start it again. A task

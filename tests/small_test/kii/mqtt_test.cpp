@@ -3,11 +3,13 @@
 #include "kii_mqtt_task.h"
 #include "http_script.h"
 #include "task_needs.h"
+#include "mqtt_ctx.h"
 
 #include <stdint.h>
 #include <string.h>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <sstream>
 #include <set>
 #include <string>
@@ -70,18 +72,21 @@ TEST_CASE( "MQTT state test" ) {
 
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, kii_buff_size);
-    kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
+    mqtt_ctx.set_buff(mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
 
     khct::cb::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
 
     khct::cb::PushCtx push_ctx;
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
@@ -236,6 +241,8 @@ TEST_CASE( "MQTT state test" ) {
     REQUIRE( call_recv >= 1 );
     REQUIRE( call_close == 1 );
 
+    // Connecting, CONNECT and CONNACK are one step, the MQTT client's
+    // connect.
     call_connect = 0;
     mqtt_ctx.on_connect = [=, &call_connect](void* socket_context, const char* host, uint16_t port) {
         const char* exp_host = "jp-mqtt-dummy.kii.com";
@@ -245,12 +252,6 @@ TEST_CASE( "MQTT state test" ) {
         REQUIRE( port == 8883 );
         return EBISU_SOCK_OK;
     };
-
-    _mqtt_state_sock_connect(&state);
-    REQUIRE( state.info.task_state == KII_MQTT_ST_SEND_CONNECT );
-    REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-    REQUIRE( call_connect == 1 );
-
     call_send = 0;
     mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
         if (call_send == 0) {
@@ -269,12 +270,6 @@ TEST_CASE( "MQTT state test" ) {
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-
-    _mqtt_state_send_connect(&state);
-    REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
-    REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-    REQUIRE( call_send == 1 );
-
     call_recv = 0;
     mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
         switch (call_recv) {
@@ -301,12 +296,20 @@ TEST_CASE( "MQTT state test" ) {
         ++call_recv;
         return EBISU_SOCK_OK;
     };
+    int call_mqtt_close = 0;
+    mqtt_ctx.on_close = [&call_mqtt_close](void*) {
+        ++call_mqtt_close;
+        return EBISU_SOCK_OK;
+    };
 
-    _mqtt_state_recv_connack(&state);
-    REQUIRE( state.info.task_state == KII_MQTT_ST_SEND_SUBSCRIBE );
+    _mqtt_state_sock_connect(&state);
+    REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
     REQUIRE( state.info.error == KII_MQTT_ERR_OK );
+    REQUIRE( call_connect == 1 );
+    REQUIRE( call_send == 1 );
     REQUIRE( call_recv == 3 );
 
+    // SUBSCRIBE and SUBACK, the client's subscribe.
     call_send = 0;
     mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
         if (call_send == 0) {
@@ -323,12 +326,6 @@ TEST_CASE( "MQTT state test" ) {
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-
-    _mqtt_state_send_subscribe(&state);
-    REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
-    REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-    REQUIRE( call_send == 1 );
-
     call_recv = 0;
     mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
         switch (call_recv) {
@@ -360,42 +357,11 @@ TEST_CASE( "MQTT state test" ) {
     _mqtt_state_recv_suback(&state);
     REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
     REQUIRE( state.info.error == KII_MQTT_ERR_OK );
+    REQUIRE( call_send == 1 );
     REQUIRE( call_recv == 3 );
 
-    call_recv = 0;
-    mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
-        switch (call_recv) {
-            case 0: // fixed header - Publish
-                REQUIRE( length_to_read == 1);
-                buffer[0] = 0x30;
-                *out_actual_length = 1;
-                break;
-            case 1: // fixed header - remaining length[0] (= 306)
-                REQUIRE( length_to_read == 1);
-                buffer[0] = (char)0xb2;
-                *out_actual_length = 1;
-                break;
-            case 2: // fixed header - remaining length[1] (= 306)
-                REQUIRE( length_to_read == 1);
-                buffer[0] = 0x02;
-                *out_actual_length = 1;
-                break;
-            default:
-                FAIL();
-                break;
-        }
-        ++call_recv;
-        return EBISU_SOCK_OK;
-    };
-
-    _mqtt_state_recv_ready(&state);
-    REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-    REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-    REQUIRE( call_recv == 3 );
-
-    call_recv = 0;
-    ss.clear();
-    ss << (char)0x00 << (char)0x0a << "dummyTopic";
+    // A message: its fixed header and the rest of it are read in one step,
+    // the client's wait.
     std::string push_message =
         "{"
         "  \"schema\" : \"\","
@@ -417,10 +383,35 @@ TEST_CASE( "MQTT state test" ) {
         "  \"title\" : \"dummyTitle\","
         "  \"description\" : \"\""
         "}";
-    ss << push_message;
-    mqtt_ctx.on_recv = [=, &call_recv, &ss](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+    const std::string message_rest = std::string("\x00\x0a", 2) + "dummyTopic" + push_message;
+    call_recv = 0;
+    mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        switch (call_recv) {
+            case 0: // fixed header - Publish
+                REQUIRE( length_to_read == 1);
+                buffer[0] = 0x30;
+                *out_actual_length = 1;
+                break;
+            case 1: // fixed header - remaining length[0] (= 306)
+                REQUIRE( length_to_read == 1);
+                buffer[0] = (char)0xb2;
+                *out_actual_length = 1;
+                break;
+            case 2: // fixed header - remaining length[1] (= 306)
+                REQUIRE( length_to_read == 1);
+                buffer[0] = 0x02;
+                *out_actual_length = 1;
+                break;
+            case 3: // the rest of it, asked for whole
+                REQUIRE( length_to_read == 306 );
+                REQUIRE( message_rest.size() == 306 );
+                *out_actual_length = message_rest.copy(buffer, length_to_read);
+                break;
+            default:
+                FAIL();
+                break;
+        }
         ++call_recv;
-        *out_actual_length = ss.read(buffer, length_to_read).gcount();
         return EBISU_SOCK_OK;
     };
 
@@ -431,17 +422,14 @@ TEST_CASE( "MQTT state test" ) {
         REQUIRE( strncmp(message->payload, push_message.c_str(), message->payload_length) == 0 );
     };
 
-    _mqtt_state_recv_msg(&state);
+    _mqtt_state_recv_ready(&state);
     REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
     REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-    REQUIRE( call_recv == 1 );
+    REQUIRE( call_recv == 4 );
     REQUIRE( call_push );
 
-    state.elapsed_time_ms = (kii._keep_alive_interval + 1) * 1000;
-    _mqtt_state_recv_ready(&state);
-    REQUIRE( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
-    REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-
+    // With the keep-alive over, the wait sends PINGREQ, and returns.
+    mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
     call_send = 0;
     mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
         if (call_send == 0) {
@@ -453,11 +441,11 @@ TEST_CASE( "MQTT state test" ) {
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    _mqtt_state_send_pingreq(&state);
+    _mqtt_state_recv_ready(&state);
     REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
     REQUIRE( state.info.error == KII_MQTT_ERR_OK );
     REQUIRE( call_send == 1 );
-    REQUIRE( state.elapsed_time_ms < kii._keep_alive_interval * 1000 );
+    REQUIRE( mqtt_ctx.kmqtt._elapsed_ms < kii._keep_alive_interval * 1000 );
 
     call_recv = 0;
     mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
@@ -507,10 +495,13 @@ TEST_CASE( "MQTT state test" ) {
         return EBISU_SOCK_OK;
     };
 
+    // The client closes the connection it refuses the packet on.
+    REQUIRE( call_mqtt_close == 0 );
     _mqtt_state_recv_ready(&state);
     REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
     REQUIRE( state.info.error == KII_MQTT_ERR_OK );
     REQUIRE( call_recv == 2 );
+    REQUIRE( call_mqtt_close == 1 );
 }
 
 // Serves data, then reports the end of the stream as ebisu_socket.h
@@ -530,6 +521,150 @@ static void recv_then_end_of_stream(khct::cb::SockCtx& ctx, const std::string& d
         served += *out_actual_length;
         return EBISU_SOCK_OK;
     };
+}
+
+// The fixed header of a QoS 0 PUBLISH whose remaining length is length.
+static std::string publish_header(size_t length)
+{
+    std::string header("\x30", 1);
+    do {
+        char byte = length % 128;
+        length /= 128;
+        if (length > 0) {
+            byte |= 0x80;
+        }
+        header += byte;
+    } while (length > 0);
+    return header;
+}
+
+// Serves header as recv on a stream socket does, then hands each receive
+// after it to rest: what reading the rest of the packet gets.
+static void serve_header_then(khct::cb::SockCtx& ctx, const std::string& header,
+        std::function<ebisu_sock_code_t(char* buffer, size_t length_to_read, size_t* out_actual_length)> rest)
+{
+    std::shared_ptr<size_t> served = std::make_shared<size_t>(0);
+    ctx.on_recv = [header, rest, served](void*, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        if (*served < header.size()) {
+            *out_actual_length = header.copy(buffer, length_to_read, *served);
+            *served += *out_actual_length;
+            return EBISU_SOCK_OK;
+        }
+        return rest(buffer, length_to_read, out_actual_length);
+    };
+}
+
+// The endpoint the task connects with, where a test has set none of its own.
+static void set_endpoint(mqtt_state_t* state)
+{
+    kii_mqtt_endpoint_t* e = &state->endpoint;
+    if (e->host[0] == '\0') {
+        strcpy(e->host, "jp-mqtt-dummy.kii.com");
+    }
+    if (e->port_ssl == 0) {
+        e->port_ssl = 8883;
+    }
+    if (e->port_tcp == 0) {
+        e->port_tcp = 1883;
+    }
+    if (e->topic[0] == '\0') {
+        strcpy(e->topic, "dummyTopic");
+    }
+    if (e->username[0] == '\0') {
+        strcpy(e->username, "dummyUser");
+    }
+    if (e->password[0] == '\0') {
+        strcpy(e->password, "dummyPassword");
+    }
+}
+
+// What a test needs of the MQTT socket and hasn't set: a connect that
+// succeeds, sends that take everything, and a close, which the MQTT client
+// calls itself on a connection it loses or refuses.
+static void socket_defaults(khct::cb::SockCtx& ctx)
+{
+    if (!ctx.on_connect) {
+        ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
+    }
+    if (!ctx.on_send) {
+        ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
+            *out_sent_length = length;
+            return EBISU_SOCK_OK;
+        };
+    }
+    if (!ctx.on_close) {
+        ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
+    }
+}
+
+// Readies the task to connect, as GET_ENDPOINT leaves it: connecting, CONNECT
+// and CONNACK are one step, the MQTT client's connect, in SOCK_CONNECT.
+static void ready_to_connect(mqtt_state_t* state, khct::cb::SockCtx& ctx)
+{
+    set_endpoint(state);
+    socket_defaults(ctx);
+    state->info.task_state = KII_MQTT_ST_SOCK_CONNECT;
+}
+
+// The kmqtt given to kii_set_mqtt(), as every test here gives.
+static kmqtt_t* kmqtt_of(kii_t* kii)
+{
+    return EBISU_CONTAINER_OF(kii->_mqtt, kmqtt_t, base);
+}
+
+// As the MQTT client's connect leaves it once the broker accepted CONNECT,
+// for a test that starts there without the exchange, in task_state:
+// RECV_SUBACK to subscribe, RECV_READY to wait.
+static void as_connected(mqtt_state_t* state, khct::cb::SockCtx& ctx,
+        kii_mqtt_task_state_t task_state)
+{
+    set_endpoint(state);
+    socket_defaults(ctx);
+    kii_t* kii = state->kii;
+    kmqtt_of(kii)->_sock_connected = true;
+    kmqtt_of(kii)->_mqtt_connected = true;
+    kmqtt_of(kii)->_keep_alive_sec = (uint16_t)kii->_keep_alive_interval;
+    kmqtt_of(kii)->_clean_session = kii->_mqtt_clean_session;
+    kmqtt_of(kii)->_version = kii->_mqtt_version == KII_MQTT_VERSION_3_1 ?
+        EBISU_MQTT_VERSION_3_1 : EBISU_MQTT_VERSION_3_1_1;
+    // The keep-alive counts from CONNECT, with no PINGREQ in flight.
+    kmqtt_of(kii)->_elapsed_ms = 0;
+    const ebisu_system_t* sys = kii->_system;
+    if (sys != NULL && sys->ops != NULL && sys->ops->monotonic_ms != NULL) {
+        kmqtt_of(kii)->_elapsed_since_ms = sys->ops->monotonic_ms(kii->_system);
+    }
+    kmqtt_of(kii)->_pingresp_received = true;
+    kmqtt_of(kii)->_pingresp_sought = false;
+    state->connected = true;
+    state->info.task_state = task_state;
+}
+
+// Serves data as serve_stream() does, keeping count of what it served itself.
+static void serve_bytes(khct::cb::SockCtx& ctx, const std::string& data)
+{
+    std::shared_ptr<size_t> served = std::make_shared<size_t>(0);
+    ctx.on_recv = [data, served](void*, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        if (*served == data.length()) {
+            return EBISU_SOCK_FAIL;
+        }
+        *out_actual_length = data.copy(buffer, length_to_read, *served);
+        *served += *out_actual_length;
+        return EBISU_SOCK_OK;
+    };
+}
+
+// CONNACK accepting the connection, without a session kept.
+static const std::string connack_accepted("\x20\x02\x00\x00", 4);
+// SUBACK granting QoS 0 to SUBSCRIBE's packet identifier, 1.
+static const std::string suback_qos0("\x90\x03\x00\x01\x00", 5);
+
+// Connects as the task does, from the socket's connect to CONNACK, which is
+// one step, with the broker accepting CONNECT.
+static void connect_accepted(mqtt_state_t* state, khct::cb::SockCtx& ctx)
+{
+    ready_to_connect(state, ctx);
+    serve_bytes(ctx, connack_accepted);
+    _mqtt_state_sock_connect(state);
 }
 
 // Stands in for a platform socket's recv_timed_out: answers as told, and
@@ -556,18 +691,21 @@ TEST_CASE( "MQTT state abnormal tests" ) {
 
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, kii_buff_size);
-    kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
+    mqtt_ctx.set_buff(mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
 
     khct::cb::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
 
     khct::cb::PushCtx push_ctx;
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
@@ -864,64 +1002,52 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         REQUIRE( call_connect == 1 );
     }
 
-    SECTION("send connect no buffer") {
-        kii_set_mqtt_buff(&kii, NULL, 0);
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        strcpy(state.endpoint.topic, "dummyTopic");
-        strcpy(state.endpoint.username, "dummyUser");
-        strcpy(state.endpoint.password, "dummyPassword");
-        _mqtt_state_send_connect(&state);
+    SECTION("connect, sending CONNECT: no buffer") {
+        mqtt_ctx.set_buff(NULL, 0);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
         REQUIRE( state.info.error == KII_MQTT_ERR_INSUFFICIENT_BUFF );
     }
 
-    SECTION("send connect small buffer") {
+    SECTION("connect, sending CONNECT: small buffer") {
         char sbuff[27];
-        kii_set_mqtt_buff(&kii, sbuff, 27);
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        strcpy(state.endpoint.topic, "dummyTopic");
-        strcpy(state.endpoint.username, "dummyUser");
-        strcpy(state.endpoint.password, "dummyPassword");
-        _mqtt_state_send_connect(&state);
+        mqtt_ctx.set_buff(sbuff, 27);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
         REQUIRE( state.info.error == KII_MQTT_ERR_INSUFFICIENT_BUFF );
     }
 
-    SECTION("send connect got EBISU_SOCK_AGAIN") {
+    SECTION("connect, sending CONNECT: got EBISU_SOCK_AGAIN") {
         int call_send = 0;
         mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
             ++call_send;
             return EBISU_SOCK_AGAIN;
         };
 
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        strcpy(state.endpoint.topic, "dummyTopic");
-        strcpy(state.endpoint.username, "dummyUser");
-        strcpy(state.endpoint.password, "dummyPassword");
-        _mqtt_state_send_connect(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_send == 1 );
     }
 
-    SECTION("send connect got EBISU_SOCK_FAIL") {
+    SECTION("connect, sending CONNECT: got EBISU_SOCK_FAIL") {
         int call_send = 0;
         mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
             ++call_send;
             return EBISU_SOCK_FAIL;
         };
 
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        strcpy(state.endpoint.topic, "dummyTopic");
-        strcpy(state.endpoint.username, "dummyUser");
-        strcpy(state.endpoint.password, "dummyPassword");
-        _mqtt_state_send_connect(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_send == 1 );
     }
 
-    SECTION("recv connack got EBISU_SOCK_AGAIN 1") {
+    SECTION("connect, receiving CONNACK: got EBISU_SOCK_AGAIN 1") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -935,14 +1061,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 0 );
     }
 
-    SECTION("recv connack got EBISU_SOCK_FAIL 1") {
+    SECTION("connect, receiving CONNACK: got EBISU_SOCK_FAIL 1") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -956,14 +1082,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 0 );
     }
 
-    SECTION("recv connack got EBISU_SOCK_AGAIN 2") {
+    SECTION("connect, receiving CONNACK: got EBISU_SOCK_AGAIN 2") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -982,14 +1108,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv connack got EBISU_SOCK_FAIL 2") {
+    SECTION("connect, receiving CONNACK: got EBISU_SOCK_FAIL 2") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1008,14 +1134,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv connack got EBISU_SOCK_AGAIN 3") {
+    SECTION("connect, receiving CONNACK: got EBISU_SOCK_AGAIN 3") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1039,14 +1165,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 2 );
     }
 
-    SECTION("recv connack got EBISU_SOCK_FAIL 3") {
+    SECTION("connect, receiving CONNACK: got EBISU_SOCK_FAIL 3") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1070,14 +1196,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 2 );
     }
 
-    SECTION("recv connack no CONNACK type") {
+    SECTION("connect, receiving CONNACK: no CONNACK type") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1099,14 +1225,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 2 );
     }
 
-    SECTION("recv connack receive Failure.") {
+    SECTION("connect, receiving CONNACK: receive Failure.") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1134,8 +1260,8 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 3 );
@@ -1143,7 +1269,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
 
     // Return codes 4 and 5 refuse the credentials GET_ENDPOINT fetched.
     // RECONNECT would present the same ones again and be refused forever.
-    SECTION("recv connack bad user name or password gets a new endpoint") {
+    SECTION("connect, receiving CONNACK: bad user name or password gets a new endpoint") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1176,15 +1302,18 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_GET_ENDPOINT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 3 );
         REQUIRE( call_close == 1 );
+        // After a wait, as after any attempt that failed, so that credentials
+        // refused each time aren't fetched again and again.
+        REQUIRE( state.wait_left_ms > 0 );
     }
 
-    SECTION("recv connack not authorized gets a new endpoint") {
+    SECTION("connect, receiving CONNACK: not authorized gets a new endpoint") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1217,17 +1346,21 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_GET_ENDPOINT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 3 );
         REQUIRE( call_close == 1 );
+        // After a wait, as after any attempt that failed, so that credentials
+        // refused each time aren't fetched again and again.
+        REQUIRE( state.wait_left_ms > 0 );
     }
 
     // Any other refusal says nothing against the credentials, so they are
-    // kept and RECONNECT closes the socket.
-    SECTION("recv connack server unavailable reconnects") {
+    // kept and the task reconnects. The client's connect closes the socket
+    // of a connection it was refused, whatever the refusal.
+    SECTION("connect, receiving CONNACK: server unavailable reconnects") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1260,43 +1393,43 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 3 );
-        REQUIRE( call_close == 0 );
+        REQUIRE( call_close == 1 );
     }
 
-    SECTION("send subscribe got EBISU_SOCK_AGAIN") {
+    SECTION("subscribe, sending SUBSCRIBE: got EBISU_SOCK_AGAIN") {
         int call_send = 0;
         mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
             ++call_send;
             return EBISU_SOCK_AGAIN;
         };
 
-        state.info.task_state = KII_MQTT_ST_SEND_SUBSCRIBE;
-        _mqtt_state_send_subscribe(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
+        _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_send == 1 );
     }
 
-    SECTION("send subscribe got EBISU_SOCK_FAIL") {
+    SECTION("subscribe, sending SUBSCRIBE: got EBISU_SOCK_FAIL") {
         int call_send = 0;
         mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
             ++call_send;
             return EBISU_SOCK_FAIL;
         };
 
-        state.info.task_state = KII_MQTT_ST_SEND_SUBSCRIBE;
-        _mqtt_state_send_subscribe(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
+        _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_send == 1 );
     }
 
-    SECTION("recv suback got EBISU_SOCK_AGAIN 1") {
+    SECTION("subscribe, receiving SUBACK: got EBISU_SOCK_AGAIN 1") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1311,14 +1444,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 0 );
     }
 
-    SECTION("recv suback got EBISU_SOCK_FAIL 1") {
+    SECTION("subscribe, receiving SUBACK: got EBISU_SOCK_FAIL 1") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1333,14 +1466,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 0 );
     }
 
-    SECTION("recv suback got EBISU_SOCK_AGAIN 2") {
+    SECTION("subscribe, receiving SUBACK: got EBISU_SOCK_AGAIN 2") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1360,14 +1493,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv suback got EBISU_SOCK_FAIL 2") {
+    SECTION("subscribe, receiving SUBACK: got EBISU_SOCK_FAIL 2") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1387,14 +1520,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv suback got EBISU_SOCK_AGAIN 3") {
+    SECTION("subscribe, receiving SUBACK: got EBISU_SOCK_AGAIN 3") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1419,14 +1552,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 2 );
     }
 
-    SECTION("recv suback got EBISU_SOCK_FAIL 3") {
+    SECTION("subscribe, receiving SUBACK: got EBISU_SOCK_FAIL 3") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1451,14 +1584,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 2 );
     }
 
-    SECTION("recv suback no SUBACK type") {
+    SECTION("subscribe, receiving SUBACK: no SUBACK type") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1480,14 +1613,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 2 );
     }
 
-    SECTION("recv suback receive Failure") {
+    SECTION("subscribe, receiving SUBACK: receive Failure") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1516,14 +1649,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 3 );
     }
 
-    SECTION("recv ready got EBISU_SOCK_AGAIN 1") {
+    SECTION("wait: got EBISU_SOCK_AGAIN 1") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1537,7 +1670,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
@@ -1547,7 +1680,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // With a socket that has no recv_timed_out, a receive
     // that fails before any of a packet has arrived is taken for the receive
     // timeout running out, as it always was.
-    SECTION("recv ready got EBISU_SOCK_FAIL 1") {
+    SECTION("wait: got EBISU_SOCK_FAIL 1") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1561,7 +1694,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
@@ -1571,7 +1704,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // In this section and the next, part of the fixed header has been read.
     // Waiting on used to take the rest of the packet for the next one's fixed
     // header.
-    SECTION("recv ready got EBISU_SOCK_AGAIN 2") {
+    SECTION("wait: got EBISU_SOCK_AGAIN 2") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1590,14 +1723,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv ready got EBISU_SOCK_FAIL 2") {
+    SECTION("wait: got EBISU_SOCK_FAIL 2") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             switch (call_recv) {
@@ -1616,7 +1749,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
@@ -1627,7 +1760,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // as EBISU_SOCK_FAIL. Without the timed-out callback, recv ready can only
     // take it for a timeout, so with keep-alive 0, which sends no PINGREQ to
     // find out, it waits on a lost connection forever.
-    SECTION("recv ready without the timed-out callback waits on a failed receive, even with keep-alive 0") {
+    SECTION("wait: without the timed-out callback waits on a failed receive, even with keep-alive 0") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [&call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             ++call_recv;
@@ -1635,17 +1768,17 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         };
 
         kii._keep_alive_interval = 0;
-        kii_set_mqtt_to_sock_recv(&kii, 15);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
-        state.elapsed_time_ms = 1000;
+        mqtt_ctx.set_to_recv(15);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = 1000;
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-        REQUIRE( state.elapsed_time_ms == 1000 + 15000 + 1000 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 1000 + 15000 + 1000 );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv ready waits on when the timed-out callback says the receive timed out") {
+    SECTION("wait: waits on when the timed-out callback says the receive timed out") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [&call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             ++call_recv;
@@ -1656,18 +1789,18 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         };
         recv_timed_out_mock.timed_out = true;
 
-        kii_set_mqtt_to_sock_recv(&kii, 15);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
-        state.elapsed_time_ms = 1000;
+        mqtt_ctx.set_to_recv(15);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = 1000;
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-        REQUIRE( state.elapsed_time_ms == 1000 + 15000 + 1000 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 1000 + 15000 + 1000 );
         REQUIRE( call_recv == 1 );
         REQUIRE( recv_timed_out_mock.calls == 1 );
     }
 
-    SECTION("recv ready reconnects when the timed-out callback says the receive did not time out") {
+    SECTION("wait: reconnects when the timed-out callback says the receive did not time out") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [&call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             ++call_recv;
@@ -1684,18 +1817,18 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             kii._keep_alive_interval = keep_alive;
             call_recv = 0;
             recv_timed_out_mock.calls = 0;
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
-            state.elapsed_time_ms = 1000;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+            mqtt_ctx.kmqtt._elapsed_ms = 1000;
             _mqtt_state_recv_ready(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
             CHECK( state.info.error == KII_MQTT_ERR_OK );
-            CHECK( state.elapsed_time_ms == 0 );
+            CHECK( mqtt_ctx.kmqtt._elapsed_ms == 0 );
             CHECK( call_recv == 1 );
             CHECK( recv_timed_out_mock.calls == 1 );
         }
     }
 
-    SECTION("recv ready asks the timed-out callback with the context it was given") {
+    SECTION("wait: asks the timed-out callback with the context it was given") {
         mqtt_ctx.on_recv = [](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             return EBISU_SOCK_FAIL;
         };
@@ -1704,7 +1837,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         };
         recv_timed_out_mock.timed_out = true;
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         REQUIRE( recv_timed_out_mock.calls == 1 );
         REQUIRE( recv_timed_out_mock.sock_ctx == &mqtt_ctx );
@@ -1738,7 +1871,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
 
     // Waiting for CONNACK, as for SUBACK, a receive that fails or times out
     // means the broker did not answer, and either way the task reconnects.
-    SECTION("recv connack reconnects on a failed receive without asking the timed-out callback") {
+    SECTION("connect, receiving CONNACK: reconnects on a failed receive without asking the timed-out callback") {
         int call_recv = 0;
         mqtt_ctx.on_recv = [&call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             ++call_recv;
@@ -1749,8 +1882,8 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         };
         recv_timed_out_mock.timed_out = true;
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( call_recv == 1 );
         REQUIRE( recv_timed_out_mock.calls == 0 );
@@ -1758,7 +1891,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
 
     // Non-blocking sockets are not supported, but EBISU_SOCK_AGAIN says only that
     // nothing has arrived yet, so recv ready waits on as it always did.
-    SECTION("recv ready waits on EBISU_SOCK_AGAIN without asking the timed-out callback") {
+    SECTION("wait: waits on EBISU_SOCK_AGAIN without asking the timed-out callback") {
         mqtt_ctx.on_recv = [](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             return EBISU_SOCK_AGAIN;
         };
@@ -1767,7 +1900,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         };
         recv_timed_out_mock.timed_out = false;
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( recv_timed_out_mock.calls == 0 );
@@ -1775,7 +1908,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
 
     // Once part of a packet has been read, the next read would start inside
     // it, so the task reconnects whether the receive timed out or not.
-    SECTION("recv ready reconnects without asking the timed-out callback when the fixed header is cut off") {
+    SECTION("wait: reconnects without asking the timed-out callback when the fixed header is cut off") {
         const ebisu_sock_code_t codes[] = { EBISU_SOCK_FAIL, EBISU_SOCK_AGAIN };
         for (ebisu_sock_code_t code : codes) {
             INFO("recv returns " << code << " for the remaining length");
@@ -1794,19 +1927,19 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             recv_timed_out_mock.timed_out = true;
             recv_timed_out_mock.calls = 0;
 
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
-            state.elapsed_time_ms = 1000;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+            mqtt_ctx.kmqtt._elapsed_ms = 1000;
             _mqtt_state_recv_ready(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
             CHECK( state.info.error == KII_MQTT_ERR_OK );
-            CHECK( state.elapsed_time_ms == 0 );
+            CHECK( mqtt_ctx.kmqtt._elapsed_ms == 0 );
             CHECK( call_recv == 2 );
             CHECK( recv_timed_out_mock.calls == 0 );
         }
     }
 
     // The end of the stream is no failure the callback could call a timeout.
-    SECTION("recv ready reconnects at the end of the stream without asking the timed-out callback") {
+    SECTION("wait: reconnects at the end of the stream without asking the timed-out callback") {
         int call_recv = 0;
         recv_then_end_of_stream(mqtt_ctx, "", call_recv);
         mqtt_ctx.on_recv_timed_out = [](void* sock_ctx) {
@@ -1814,70 +1947,72 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         };
         recv_timed_out_mock.timed_out = true;
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
-        state.elapsed_time_ms = 1000;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = 1000;
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-        REQUIRE( state.elapsed_time_ms == 0 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 0 );
         REQUIRE( recv_timed_out_mock.calls == 0 );
     }
 
-    SECTION("recv msg got EBISU_SOCK_AGAIN from _mqtt_recv_remaining_trash") {
+    // The rest of a message too large for the buffer, read and dropped, and
+    // of one that fits, read into it, after its fixed header, in one wait.
+    SECTION("wait, receiving a message: got EBISU_SOCK_AGAIN discarding it") {
         int call_recv = 0;
-        mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(kmqtt_of(state.kii)->_buff_size + 1),
+                [&call_recv](char*, size_t, size_t*) {
             ++call_recv;
             return EBISU_SOCK_AGAIN;
-        };
+        });
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = state.kii->_mqtt_buffer_size + 1;
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv msg got EBISU_SOCK_FAIL from _mqtt_recv_remaining_trash") {
+    SECTION("wait, receiving a message: got EBISU_SOCK_FAIL discarding it") {
         int call_recv = 0;
-        mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(kmqtt_of(state.kii)->_buff_size + 1),
+                [&call_recv](char*, size_t, size_t*) {
             ++call_recv;
             return EBISU_SOCK_FAIL;
-        };
+        });
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = state.kii->_mqtt_buffer_size + 1;
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv msg got EBISU_SOCK_AGAIN from _mqtt_recv_remaining") {
+    SECTION("wait, receiving a message: got EBISU_SOCK_AGAIN reading it") {
         int call_recv = 0;
-        mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(kmqtt_of(state.kii)->_buff_size - 1),
+                [&call_recv](char*, size_t, size_t*) {
             ++call_recv;
             return EBISU_SOCK_AGAIN;
-        };
+        });
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = state.kii->_mqtt_buffer_size - 1;
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
     }
 
-    SECTION("recv msg got EBISU_SOCK_FAIL from _mqtt_recv_remaining") {
+    SECTION("wait, receiving a message: got EBISU_SOCK_FAIL reading it") {
         int call_recv = 0;
-        mqtt_ctx.on_recv = [=, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(kmqtt_of(state.kii)->_buff_size - 1),
+                [&call_recv](char*, size_t, size_t*) {
             ++call_recv;
             return EBISU_SOCK_FAIL;
-        };
+        });
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = state.kii->_mqtt_buffer_size - 1;
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_recv == 1 );
@@ -1887,14 +2022,15 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // more than the message holds. Subtracting it from the message size then
     // wrapped around and the callback was handed a length near SIZE_MAX.
     // It is malformed, which MQTT has the client close the connection for.
-    SECTION("recv msg reconnects on a message whose topic is longer than the message") {
+    SECTION("wait, receiving a message: reconnects on a message whose topic is longer than the message") {
         const std::string packet("\x00\x10" "abc", 5); // topic length 16
         size_t served = 0;
-        mqtt_ctx.on_recv = [=, &served](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(packet.length()),
+                [=, &served](char* buffer, size_t length_to_read, size_t* out_actual_length) {
             *out_actual_length = packet.copy(buffer, length_to_read, served);
             served += *out_actual_length;
             return EBISU_SOCK_OK;
-        };
+        });
         bool call_push = false;
         size_t push_length = 0;
         push_ctx.on_push = [&call_push, &push_length](const kii_mqtt_message_t* message) {
@@ -1902,9 +2038,8 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             push_length = message->payload_length;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = packet.length();
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         CAPTURE( push_length );
         REQUIRE( call_push == false );
         REQUIRE( served == packet.length() );
@@ -1912,14 +2047,15 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
     }
 
-    SECTION("recv msg reconnects on a one-byte message, too short for a topic length") {
+    SECTION("wait, receiving a message: reconnects on a one-byte message, too short for a topic length") {
         const std::string packet("\x00", 1);
         size_t served = 0;
-        mqtt_ctx.on_recv = [=, &served](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(packet.length()),
+                [=, &served](char* buffer, size_t length_to_read, size_t* out_actual_length) {
             *out_actual_length = packet.copy(buffer, length_to_read, served);
             served += *out_actual_length;
             return EBISU_SOCK_OK;
-        };
+        });
         bool call_push = false;
         size_t push_length = 0;
         push_ctx.on_push = [&call_push, &push_length](const kii_mqtt_message_t* message) {
@@ -1927,9 +2063,8 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             push_length = message->payload_length;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = packet.length();
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         CAPTURE( push_length );
         REQUIRE( call_push == false );
         REQUIRE( served == packet.length() );
@@ -1937,21 +2072,21 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
     }
 
-    // Nothing to read, which _mqtt_recv_remaining() reports as a failure.
-    SECTION("recv msg reconnects on an empty message") {
+    // Nothing to read after the fixed header, which is no failed receive but
+    // a message without the topic MQTT requires.
+    SECTION("wait, receiving a message: reconnects on an empty message") {
         int call_recv = 0;
-        mqtt_ctx.on_recv = [&call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(0), [&call_recv](char*, size_t, size_t*) {
             ++call_recv;
             return EBISU_SOCK_FAIL;
-        };
+        });
         bool call_push = false;
         push_ctx.on_push = [&call_push](const kii_mqtt_message_t* message) {
             call_push = true;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = 0;
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         REQUIRE( call_push == false );
         REQUIRE( call_recv == 0 );
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
@@ -1959,25 +2094,25 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     }
 
     // The boundary: a topic that exactly fills the message is valid.
-    SECTION("recv msg passes an empty payload when the topic fills the message") {
+    SECTION("wait, receiving a message: passes an empty payload when the topic fills the message") {
         const std::string packet("\x00\x03" "abc", 5);
         size_t served = 0;
-        mqtt_ctx.on_recv = [=, &served](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(packet.length()),
+                [=, &served](char* buffer, size_t length_to_read, size_t* out_actual_length) {
             *out_actual_length = packet.copy(buffer, length_to_read, served);
             served += *out_actual_length;
             return EBISU_SOCK_OK;
-        };
+        });
         bool call_push = false;
-        const char* mqtt_buffer = state.kii->_mqtt_buffer;
+        const char* mqtt_buffer = kmqtt_of(state.kii)->_buff;
         push_ctx.on_push = [=, &call_push](const kii_mqtt_message_t* message) {
             call_push = true;
             REQUIRE( message->payload - mqtt_buffer == 5 );
             REQUIRE( message->payload_length == 0 );
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = packet.length();
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         REQUIRE( call_push );
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
     }
@@ -1985,18 +2120,19 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // char is signed on x86, among others: reading the length bytes as char
     // turned 0xC8 into 0xFFFFFFC8, so a topic of 128 bytes or more got the
     // wrong length.
-    SECTION("recv msg reads a topic length byte of 0x80 or more as unsigned") {
+    SECTION("wait, receiving a message: reads a topic length byte of 0x80 or more as unsigned") {
         std::string packet("\x00\xC8", 2); // topic length 200
         packet.append(200, 't');
         packet.append("{}");
         size_t served = 0;
-        mqtt_ctx.on_recv = [=, &served](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        serve_header_then(mqtt_ctx, publish_header(packet.length()),
+                [=, &served](char* buffer, size_t length_to_read, size_t* out_actual_length) {
             *out_actual_length = packet.copy(buffer, length_to_read, served);
             served += *out_actual_length;
             return EBISU_SOCK_OK;
-        };
+        });
         bool call_push = false;
-        const char* mqtt_buffer = state.kii->_mqtt_buffer;
+        const char* mqtt_buffer = kmqtt_of(state.kii)->_buff;
         push_ctx.on_push = [=, &call_push](const kii_mqtt_message_t* message) {
             call_push = true;
             // As an offset: Catch would print a char* by reading through it.
@@ -2005,9 +2141,8 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             REQUIRE( strncmp(message->payload, "{}", 2) == 0 );
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = packet.length();
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
         REQUIRE( call_push );
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
     }
@@ -2015,7 +2150,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // Packets the task can't take used to be read and dropped: a PUBACK of
     // nothing it sent, or one of a reserved type. MQTT has the client close
     // the connection on them, as on any packet it doesn't allow.
-    SECTION("recv ready reconnects on a packet it doesn't take, reading only its fixed header") {
+    SECTION("wait: reconnects on a packet it doesn't take, reading only its fixed header") {
         const std::string packets[] = {
             std::string("\x40\x02\x00\x01", 4),
             std::string("\xf0\x00", 2),
@@ -2027,7 +2162,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             int call_push = 0;
             push_ctx.on_push = [&call_push](const kii_mqtt_message_t*) { ++call_push; };
 
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
             _mqtt_state_recv_ready(&state);
             CHECK( served == 2 );
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
@@ -2042,8 +2177,8 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // start of that one too, and then read the middle of it as a fixed header.
     // A PUBLISH too large for the MQTT buffer is discarded: its last part is
     // shorter than 256 bytes.
-    SECTION("recv msg discards a message larger than the buffer without reading into the next") {
-        const std::string large = publish_packet("topic", std::string(state.kii->_mqtt_buffer_size, 'x'));
+    SECTION("wait, receiving a message: discards a message larger than the buffer without reading into the next") {
+        const std::string large = publish_packet("topic", std::string(kmqtt_of(state.kii)->_buff_size, 'x'));
         const std::string payload(300, 'p');
         const std::string stream = large + publish_packet("topic", payload);
         size_t served = 0;
@@ -2054,55 +2189,63 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             REQUIRE( std::string(message->payload, message->payload_length) == payload );
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
-        _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        REQUIRE( state.remaining_message_size > state.kii->_mqtt_buffer_size );
+        // The size of a message dropped is told as the event's detail.
+        std::vector<uint32_t> too_large;
+        kii_set_cb_mqtt_event(&kii, [](kii_mqtt_event_t event, uint32_t detail, void* userdata) {
+            if (event == KII_MQTT_EVENT_MESSAGE_TOO_LARGE) {
+                static_cast<std::vector<uint32_t>*>(userdata)->push_back(detail);
+            }
+        }, &too_large);
 
-        _mqtt_state_recv_msg(&state);
+        // Each wait reads a message whole, its fixed header and the rest: the
+        // large one dropped, and the next one taken.
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        _mqtt_state_recv_ready(&state);
+        REQUIRE( too_large.size() == 1 );
+        REQUIRE( too_large[0] > kmqtt_of(state.kii)->_buff_size );
         CHECK( served == large.length() );
         REQUIRE( call_push == 0 );
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
 
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        REQUIRE( state.remaining_message_size == 2 + 5 + payload.length() );
-
-        _mqtt_state_recv_msg(&state);
+        REQUIRE( too_large.size() == 1 );
         REQUIRE( call_push == 1 );
         REQUIRE( served == stream.length() );
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
     }
 
-    SECTION("send pingreq got EBISU_SOCK_AGAIN") {
+    // PINGREQ is sent by the client's wait, once the keep-alive asks for it.
+    SECTION("wait, sending PINGREQ: got EBISU_SOCK_AGAIN") {
         int call_send = 0;
         mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
             ++call_send;
             return EBISU_SOCK_AGAIN;
         };
 
-        state.info.task_state = KII_MQTT_ST_SEND_PINGREQ;
-        _mqtt_state_send_pingreq(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_send == 1 );
-        REQUIRE( state.elapsed_time_ms == 0 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 0 );
     }
 
-    SECTION("send pingreq got EBISU_SOCK_FAIL") {
+    SECTION("wait, sending PINGREQ: got EBISU_SOCK_FAIL") {
         int call_send = 0;
         mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
             ++call_send;
             return EBISU_SOCK_FAIL;
         };
 
-        state.info.task_state = KII_MQTT_ST_SEND_PINGREQ;
-        _mqtt_state_send_pingreq(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_send == 1 );
-        REQUIRE( state.elapsed_time_ms == 0 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 0 );
     }
 
     SECTION("sending pingreq marks the pingresp outstanding") {
@@ -2111,11 +2254,12 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        REQUIRE( state.pingresp_received == true );
-        state.info.task_state = KII_MQTT_ST_SEND_PINGREQ;
-        _mqtt_state_send_pingreq(&state);
+        REQUIRE( mqtt_ctx.kmqtt._pingresp_received == true );
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
-        REQUIRE( state.pingresp_received == false );
+        REQUIRE( mqtt_ctx.kmqtt._pingresp_received == false );
     }
 
     SECTION("receiving pingresp clears the outstanding pingresp") {
@@ -2135,11 +2279,11 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK;
         };
 
-        state.pingresp_received = false;
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._pingresp_received = false;
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
-        REQUIRE( state.pingresp_received == true );
+        REQUIRE( mqtt_ctx.kmqtt._pingresp_received == true );
     }
 
     // The point of the flag: a half-open connection can keep accepting sends
@@ -2153,13 +2297,18 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             return EBISU_SOCK_OK; // the socket still looks healthy
         };
 
-        state.pingresp_received = false;
-        state.info.task_state = KII_MQTT_ST_SEND_PINGREQ;
-        _mqtt_state_send_pingreq(&state);
+        // The next PINGREQ due, with the last one's PINGRESP not come, after
+        // the client received once more for it, as it does on a socket that
+        // can't tell whether something has come.
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._pingresp_received = false;
+        mqtt_ctx.kmqtt._pingresp_sought = true;
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         REQUIRE( call_send == 0 );
-        REQUIRE( state.elapsed_time_ms == 0 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 0 );
     }
 
     // _init_mqtt_state() runs once, before the state loop, and RECONNECT goes
@@ -2189,11 +2338,11 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         };
 
         // As left behind by the connection that died with a PINGREQ in flight.
-        state.pingresp_received = false;
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_SEND_SUBSCRIBE );
-        REQUIRE( state.pingresp_received == true );
+        mqtt_ctx.kmqtt._pingresp_received = false;
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
+        REQUIRE( mqtt_ctx.kmqtt._pingresp_received == true );
 
         int call_send = 0;
         mqtt_ctx.on_send = [=, &call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
@@ -2201,8 +2350,10 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             *out_sent_length = length;
             return EBISU_SOCK_OK;
         };
-        state.info.task_state = KII_MQTT_ST_SEND_PINGREQ;
-        _mqtt_state_send_pingreq(&state);
+        // Subscribed, as the next step leaves it, with a PINGREQ due.
+        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( call_send == 1 );
     }
@@ -2211,12 +2362,12 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // the rest of it took each 0-byte read for no progress yet and called recv
     // again, forever: the task spun without a delay, never reconnecting and
     // never asking the continue callback whether to stop.
-    SECTION("recv connack reconnects when the stream ends in the fixed header") {
+    SECTION("connect, receiving CONNACK: reconnects when the stream ends in the fixed header") {
         int call_recv = 0;
         recv_then_end_of_stream(mqtt_ctx, "\x20", call_recv);
 
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
         // The type, then the remaining length, which is where the end is
@@ -2224,40 +2375,45 @@ TEST_CASE( "MQTT state abnormal tests" ) {
         REQUIRE( call_recv == 2 );
     }
 
-    SECTION("recv msg reconnects when the stream ends partway through a message") {
+    SECTION("wait, receiving a message: reconnects when the stream ends partway through a message") {
         int call_recv = 0;
-        // Topic length 5, the topic, and 3 of the 10 bytes of the body.
-        recv_then_end_of_stream(mqtt_ctx, std::string("\x00\x05" "topic" "abc", 10), call_recv);
+        // The fixed header, of a remaining length of 17, then the topic's
+        // length 5, the topic, and 3 of the 10 bytes of the body.
+        recv_then_end_of_stream(mqtt_ctx,
+                publish_header(17) + std::string("\x00\x05" "topic" "abc", 10), call_recv);
         bool call_push = false;
         push_ctx.on_push = [&call_push](const kii_mqtt_message_t* message) {
             call_push = true;
         };
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = 17;
-        state.elapsed_time_ms = 1000;
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = 1000;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-        REQUIRE( state.elapsed_time_ms == 0 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 0 );
         REQUIRE( call_push == false );
-        REQUIRE( call_recv == 2 );
+        // Two for the fixed header, then the rest, which ends.
+        REQUIRE( call_recv == 2 + 2 );
     }
 
-    SECTION("recv msg reconnects when the stream ends partway through a message it discards") {
+    SECTION("wait, receiving a message: reconnects when the stream ends partway through a message it discards") {
         int call_recv = 0;
-        // The topic's length and the topic, then the rest 256 bytes at a
-        // time, so two reads of it, then the end.
-        recv_then_end_of_stream(mqtt_ctx, std::string("\x00\x05" "topic", 7) + std::string(293, 'x'), call_recv);
+        // The fixed header, of three bytes, the topic's length and the topic,
+        // then the rest 256 bytes at a time, so two reads of it, then the
+        // end.
+        const std::string header = publish_header(kmqtt_of(state.kii)->_buff_size + 1);
+        REQUIRE( header.length() == 3 );
+        recv_then_end_of_stream(mqtt_ctx,
+                header + std::string("\x00\x05" "topic", 7) + std::string(293, 'x'), call_recv);
 
-        state.info.task_state = KII_MQTT_ST_RECV_MSG;
-        state.remaining_message_size = state.kii->_mqtt_buffer_size + 1;
-        state.elapsed_time_ms = 1000;
-        _mqtt_state_recv_msg(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = 1000;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-        REQUIRE( state.elapsed_time_ms == 0 );
-        REQUIRE( call_recv == 5 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 0 );
+        REQUIRE( call_recv == 3 + 5 );
     }
 
     // The end of the stream used to read as a header of type 0 and length 0,
@@ -2266,27 +2422,27 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // without reading on. Reporting the end as a failure instead would make
     // recv ready take it for a receive timeout and wait on until the
     // keep-alive interval ran out.
-    SECTION("recv ready reconnects when the stream ends between packets") {
+    SECTION("wait: reconnects when the stream ends between packets") {
         int call_recv = 0;
         recv_then_end_of_stream(mqtt_ctx, "", call_recv);
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
-        state.elapsed_time_ms = 1000;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = 1000;
         _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECONNECT );
         REQUIRE( state.info.error == KII_MQTT_ERR_OK );
-        REQUIRE( state.elapsed_time_ms == 0 );
+        REQUIRE( mqtt_ctx.kmqtt._elapsed_ms == 0 );
         REQUIRE( call_recv == 1 );
     }
 
     // MQTT's remaining length is at most four bytes, the last without the
     // continuation bit.
-    SECTION("recv ready reconnects on a remaining length that does not end") {
+    SECTION("wait: reconnects on a remaining length that does not end") {
         int call_recv = 0;
         recv_then_end_of_stream(mqtt_ctx, "\x30\xff\xff\xff\xff\x00", call_recv);
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
-        state.elapsed_time_ms = 1000;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = 1000;
         _mqtt_state_recv_ready(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( state.info.error == KII_MQTT_ERR_OK );
@@ -2296,7 +2452,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // The end of the stream right after a packet's first byte used to read as
     // a remaining length of 0, so a PINGRESP's type byte counted as the
     // PINGRESP and a PUBLISH's moved on to reading the message.
-    SECTION("recv ready reconnects when the stream ends after a packet's type") {
+    SECTION("wait: reconnects when the stream ends after a packet's type") {
         const struct {
             const char* name;
             char type;
@@ -2310,14 +2466,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
             int call_recv = 0;
             recv_then_end_of_stream(mqtt_ctx, std::string(1, packet.type), call_recv);
 
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
-            state.pingresp_received = false;
-            state.elapsed_time_ms = 1000;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+            mqtt_ctx.kmqtt._pingresp_received = false;
+            mqtt_ctx.kmqtt._elapsed_ms = 1000;
             _mqtt_state_recv_ready(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
             CHECK( state.info.error == KII_MQTT_ERR_OK );
-            CHECK( state.elapsed_time_ms == 0 );
-            CHECK( state.pingresp_received == false );
+            CHECK( mqtt_ctx.kmqtt._elapsed_ms == 0 );
+            CHECK( mqtt_ctx.kmqtt._pingresp_received == false );
             CHECK( call_recv == 2 );
         }
     }
@@ -2329,16 +2485,18 @@ TEST_CASE( "The version of MQTT CONNECT names" ) {
     char mqtt_buff[1024];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
     std::string sent;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -2352,18 +2510,16 @@ TEST_CASE( "The version of MQTT CONNECT names" ) {
 
     SECTION("3.1.1 by default") {
         CHECK( kii._mqtt_version == KII_MQTT_VERSION_3_1_1 );
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+        connect_accepted(&state, mqtt_ctx);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
         CHECK( sent == std::string("\x10\x30" "\x00\x04" "MQTT" "\x04", 9) +
                 flags_keep_alive + payload );
     }
 
     SECTION("3.1 set") {
         kii_set_mqtt_version(&kii, KII_MQTT_VERSION_3_1);
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+        connect_accepted(&state, mqtt_ctx);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
         CHECK( sent == std::string("\x10\x32" "\x00\x06" "MQIsdp" "\x03", 11) +
                 flags_keep_alive + payload );
     }
@@ -2371,8 +2527,7 @@ TEST_CASE( "The version of MQTT CONNECT names" ) {
     SECTION("3.1.1 set again") {
         kii_set_mqtt_version(&kii, KII_MQTT_VERSION_3_1);
         kii_set_mqtt_version(&kii, KII_MQTT_VERSION_3_1_1);
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
+        connect_accepted(&state, mqtt_ctx);
         CHECK( sent.compare(0, 9, std::string("\x10\x30" "\x00\x04" "MQTT" "\x04", 9)) == 0 );
     }
 
@@ -2385,11 +2540,10 @@ TEST_CASE( "The version of MQTT CONNECT names" ) {
         const bool fits = GENERATE(true, false);
         INFO("version " << version << ", buffer " << (fits ? needed : needed - 1));
         kii_set_mqtt_version(&kii, version);
-        kii_set_mqtt_buff(&kii, mqtt_buff, fits ? needed : needed - 1);
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
+        mqtt_ctx.set_buff(mqtt_buff, fits ? needed : needed - 1);
+        connect_accepted(&state, mqtt_ctx);
         if (fits) {
-            CHECK( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+            CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
             CHECK( sent.size() == needed - 8 - 1 + 2 );
         } else {
             CHECK( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
@@ -2406,15 +2560,17 @@ TEST_CASE( "The version of MQTT CONNECT names" ) {
 TEST_CASE( "The buffer SUBSCRIBE needs" ) {
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
     std::string sent;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     REQUIRE( kii_set_mqtt_client_id(&kii, "c") == KII_ERR_OK );
 
     mqtt_state_t state;
@@ -2434,10 +2590,9 @@ TEST_CASE( "The buffer SUBSCRIBE needs" ) {
     SECTION("CONNECT fits in what it needs") {
         // On the heap, so that a write past it is one under ASan.
         std::vector<char> buff(connect_needs);
-        kii_set_mqtt_buff(&kii, buff.data(), buff.size());
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+        mqtt_ctx.set_buff(buff.data(), buff.size());
+        connect_accepted(&state, mqtt_ctx);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
         CHECK( sent.size() == connect_needs - 8 - 1 + 2 );
     }
 
@@ -2445,10 +2600,10 @@ TEST_CASE( "The buffer SUBSCRIBE needs" ) {
         for (size_t size : { connect_needs, needed - 1 }) {
             INFO("buffer " << size);
             std::vector<char> buff(size);
-            kii_set_mqtt_buff(&kii, buff.data(), buff.size());
-            state.info.task_state = KII_MQTT_ST_SEND_SUBSCRIBE;
+            mqtt_ctx.set_buff(buff.data(), buff.size());
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
             state.info.error = KII_MQTT_ERR_OK;
-            _mqtt_state_send_subscribe(&state);
+            _mqtt_state_recv_suback(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
             CHECK( state.info.error == KII_MQTT_ERR_INSUFFICIENT_BUFF );
             CHECK( sent.empty() );
@@ -2457,10 +2612,12 @@ TEST_CASE( "The buffer SUBSCRIBE needs" ) {
 
     SECTION("SUBSCRIBE fits in what it needs") {
         std::vector<char> buff(needed);
-        kii_set_mqtt_buff(&kii, buff.data(), buff.size());
-        state.info.task_state = KII_MQTT_ST_SEND_SUBSCRIBE;
-        _mqtt_state_send_subscribe(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
+        mqtt_ctx.set_buff(buff.data(), buff.size());
+        // SUBACK is read in the same step.
+        serve_bytes(mqtt_ctx, suback_qos0);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
+        _mqtt_state_recv_suback(&state);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         // The fixed header, of 2 bytes, then the rest.
         CHECK( sent == std::string("\x82\x44" "\x00\x01" "\x00\x3f", 6) + topic + std::string(1, '\0') );
     }
@@ -2473,12 +2630,16 @@ TEST_CASE( "CONNECT's password is cleared from the buffer once sent" ) {
     char mqtt_buff[256] = { 0 };
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     std::string sent;
     bool fail = false;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_send = [&sent, &fail](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         if (fail) {
             return EBISU_SOCK_FAIL;
@@ -2487,7 +2648,6 @@ TEST_CASE( "CONNECT's password is cleared from the buffer once sent" ) {
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -2497,17 +2657,15 @@ TEST_CASE( "CONNECT's password is cleared from the buffer once sent" ) {
     const std::string password("MQTT-PASSWORD-SECRET");
 
     SECTION("sent") {
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+        connect_accepted(&state, mqtt_ctx);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
         CHECK( sent.find(password) != std::string::npos );
         CHECK( std::string(mqtt_buff, sizeof(mqtt_buff)).find(password) == std::string::npos );
     }
 
     SECTION("not sent") {
         fail = true;
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
+        connect_accepted(&state, mqtt_ctx);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( std::string(mqtt_buff, sizeof(mqtt_buff)).find(password) == std::string::npos );
     }
@@ -2519,16 +2677,18 @@ TEST_CASE( "CONNECT carries the last will" ) {
     char mqtt_buff[1024];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
     std::string sent;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -2538,16 +2698,18 @@ TEST_CASE( "CONNECT carries the last will" ) {
     const char message[] = { 'g', 'o', 'n', 'e', '\0', '!' };
     kii_mqtt_will_t will = { "th/1/status", message, sizeof(message), KII_MQTT_QOS_1, true };
 
-    auto connect = [&state, &sent]() {
+    auto connect = [&state, &sent, &mqtt_ctx]() {
+        // A connection the last call left up ends first, as RECONNECT ends
+        // it.
+        _mqtt_state_reconnect(&state);
         sent.clear();
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
+        connect_accepted(&state, mqtt_ctx);
     };
 
     SECTION("byte for byte, after the client identifier") {
         REQUIRE( kii_set_mqtt_will(&kii, &will) == KII_ERR_OK );
         connect();
-        CHECK( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
         const std::string payload = std::string("\x00\x0a" "dummyTopic", 12) +
             std::string("\x00\x0b" "th/1/status", 13) +
             std::string("\x00\x06" "gone\0!", 8) +
@@ -2598,10 +2760,10 @@ TEST_CASE( "CONNECT carries the last will" ) {
     SECTION("in the buffer CONNECT needs") {
         REQUIRE( kii_set_mqtt_will(&kii, &will) == KII_ERR_OK );
         const size_t needed = 57 + 4 + strlen(will.topic) + will.message_length;
-        kii_set_mqtt_buff(&kii, mqtt_buff, needed);
+        mqtt_ctx.set_buff(mqtt_buff, needed);
         connect();
-        CHECK( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
-        kii_set_mqtt_buff(&kii, mqtt_buff, needed - 1);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
+        mqtt_ctx.set_buff(mqtt_buff, needed - 1);
         connect();
         CHECK( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
         CHECK( state.info.error == KII_MQTT_ERR_INSUFFICIENT_BUFF );
@@ -2626,6 +2788,13 @@ TEST_CASE( "CONNECT carries the last will" ) {
         bad = will;
         bad.qos = (kii_mqtt_qos_t)2;
         CHECK( kii_set_mqtt_will(&kii, &bad) == KII_ERR_FAIL );
+        // A topic a message can't be published on, as kii_mqtt_publish()
+        // turns away: a filter's wildcard, or none at all.
+        bad = will;
+        bad.topic = "devices/+/gone";
+        CHECK( kii_set_mqtt_will(&kii, &bad) == KII_ERR_FAIL );
+        bad.topic = "";
+        CHECK( kii_set_mqtt_will(&kii, &bad) == KII_ERR_FAIL );
         CHECK( kii._mqtt_will == &will );
     }
 }
@@ -2638,18 +2807,21 @@ TEST_CASE( "kii_enable_insecure_mqtt test" ) {
 
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, kii_buff_size);
-    kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
+    mqtt_ctx.set_buff(mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
 
     khct::cb::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
 
     khct::cb::PushCtx push_ctx;
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
@@ -2820,8 +2992,11 @@ TEST_CASE( "kii_enable_insecure_mqtt test" ) {
         return EBISU_SOCK_OK;
     };
 
+    // CONNECT, and CONNACK accepting it, in the same step.
+    socket_defaults(mqtt_ctx);
+    serve_bytes(mqtt_ctx, connack_accepted);
     _mqtt_state_sock_connect(&state);
-    REQUIRE( state.info.task_state == KII_MQTT_ST_SEND_CONNECT );
+    REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
     REQUIRE( state.info.error == KII_MQTT_ERR_OK );
     REQUIRE( call_connect == 1 );
 }
@@ -2858,14 +3033,18 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
 
     // What was sent, and what had been when the push callback was called.
     std::string sent;
     bool send_ok = true;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_send = [&sent, &send_ok](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         if (!send_ok) {
             return EBISU_SOCK_FAIL;
@@ -2874,12 +3053,13 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     std::vector<std::string> pushed;
+    std::vector<kii_mqtt_qos_t> pushed_qos;
     std::vector<std::string> sent_at_push;
     khct::cb::PushCtx push_ctx;
-    push_ctx.on_push = [&pushed, &sent_at_push, &sent](const kii_mqtt_message_t* message) {
+    push_ctx.on_push = [&pushed, &pushed_qos, &sent_at_push, &sent](const kii_mqtt_message_t* message) {
         pushed.push_back(std::string(message->payload, message->payload_length));
+        pushed_qos.push_back(message->qos);
         sent_at_push.push_back(sent);
     };
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
@@ -2904,29 +3084,29 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
 
     SECTION("CONNECT asks for a clean session by default") {
         CHECK( kii._mqtt_clean_session == true );
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
+        connect_accepted(&state, mqtt_ctx);
         CHECK( connect_flags() == 0xc2 );
     }
 
     SECTION("CONNECT asks the broker to keep the session when told to") {
         kii_set_mqtt_clean_session(&kii, false);
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
+        connect_accepted(&state, mqtt_ctx);
         CHECK( connect_flags() == 0xc0 );
     }
 
     SECTION("SUBSCRIBE asks for QoS 0 by default, and QoS 1 when set") {
         CHECK( kii._mqtt_qos == KII_MQTT_QOS_0 );
-        state.info.task_state = KII_MQTT_ST_SEND_SUBSCRIBE;
-        _mqtt_state_send_subscribe(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
+        // A SUBACK for each, read in the same step.
+        serve_bytes(mqtt_ctx, suback_qos0 + suback_qos0);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
+        _mqtt_state_recv_suback(&state);
+        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE_FALSE( sent.empty() );
         CHECK( sent.back() == 0x00 );
 
         sent.clear();
         kii_set_mqtt_qos(&kii, KII_MQTT_QOS_1);
-        _mqtt_state_send_subscribe(&state);
+        _mqtt_state_recv_suback(&state);
         REQUIRE_FALSE( sent.empty() );
         CHECK( sent.back() == 0x01 );
     }
@@ -2934,7 +3114,7 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
     SECTION("a SUBACK granting QoS 1 is a subscription") {
         kii_set_mqtt_qos(&kii, KII_MQTT_QOS_1);
         serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x01\x01", 5), served);
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
     }
@@ -2942,14 +3122,12 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
     SECTION("a QoS 1 message is handed over, then acknowledged") {
         const std::string packet = publish_qos1_packet("dummyTopic", 7, "{\"a\":1}");
         serve_stream(mqtt_ctx, packet, served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        CHECK( state.message_qos == 1 );
-        _mqtt_state_recv_msg(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         // The body alone, without the packet identifier.
         REQUIRE( pushed.size() == 1 );
+        CHECK( pushed_qos[0] == KII_MQTT_QOS_1 );
         CHECK( pushed[0] == "{\"a\":1}" );
         CHECK( sent_at_push[0].empty() );
         CHECK( sent == puback_7 );
@@ -2960,11 +3138,10 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
         const std::string packet = publish_qos1_packet("dummyTopic", 7, "{}") +
             publish_qos1_packet("dummyTopic", 7, "{}", 0x3a);
         serve_stream(mqtt_ctx, packet, served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         for (int i = 0; i < 2; ++i) {
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
             _mqtt_state_recv_ready(&state);
-            REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-            _mqtt_state_recv_msg(&state);
+            REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         }
         CHECK( pushed.size() == 2 );
         CHECK( sent == puback_7 + puback_7 );
@@ -2973,12 +3150,10 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
     SECTION("a QoS 0 message isn't acknowledged") {
         kii_set_mqtt_qos(&kii, KII_MQTT_QOS_1);
         serve_stream(mqtt_ctx, publish_packet("dummyTopic", "{}"), served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        CHECK( state.message_qos == 0 );
-        _mqtt_state_recv_msg(&state);
         REQUIRE( pushed.size() == 1 );
+        CHECK( pushed_qos[0] == KII_MQTT_QOS_0 );
         CHECK( pushed[0] == "{}" );
         CHECK( sent.empty() );
     }
@@ -2987,11 +3162,17 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
         const std::string large = publish_qos1_packet("dummyTopic", 7, std::string(sizeof(mqtt_buff), 'x'));
         const std::string next = publish_qos1_packet("dummyTopic", 8, "{}");
         serve_stream(mqtt_ctx, large + next, served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        // The size of a message dropped is told as the event's detail.
+        std::vector<uint32_t> too_large;
+        kii_set_cb_mqtt_event(&kii, [](kii_mqtt_event_t event, uint32_t detail, void* userdata) {
+            if (event == KII_MQTT_EVENT_MESSAGE_TOO_LARGE) {
+                static_cast<std::vector<uint32_t>*>(userdata)->push_back(detail);
+            }
+        }, &too_large);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        REQUIRE( state.remaining_message_size > sizeof(mqtt_buff) );
-        _mqtt_state_recv_msg(&state);
+        REQUIRE( too_large.size() == 1 );
+        REQUIRE( too_large[0] > sizeof(mqtt_buff) );
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         CHECK( pushed.empty() );
         CHECK( sent == puback_7 );
@@ -2999,7 +3180,6 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
         CHECK( served == large.size() );
 
         _mqtt_state_recv_ready(&state);
-        _mqtt_state_recv_msg(&state);
         CHECK( pushed.size() == 1 );
         CHECK( sent == puback_7 + std::string("\x40\x02\x00\x08", 4) );
         CHECK( served == large.size() + next.size() );
@@ -3010,10 +3190,8 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
         // The topic's length leaves 1 byte after it, not 2.
         const std::string packet("\x32\x07\x00\x04" "abcd" "\x07", 9);
         serve_stream(mqtt_ctx, packet, served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( pushed.empty() );
         CHECK( sent.empty() );
@@ -3029,10 +3207,8 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
         packet += (char)((remaining - 2) & 0xff);
         packet.append(remaining - 2, 't');
         serve_stream(mqtt_ctx, packet, served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( pushed.empty() );
         CHECK( sent.empty() );
@@ -3043,20 +3219,18 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
     SECTION("a PUBACK that can't be sent reconnects") {
         send_ok = false;
         serve_stream(mqtt_ctx, publish_qos1_packet("dummyTopic", 7, "{}"), served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        _mqtt_state_recv_msg(&state);
         CHECK( pushed.size() == 1 );
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
     }
 
     SECTION("a QoS 2 message reconnects, unread") {
         serve_stream(mqtt_ctx, publish_qos1_packet("dummyTopic", 7, "{}", 0x34), served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        CHECK( state.message_qos == 2 );
-        _mqtt_state_recv_msg(&state);
+        // Its fixed header, which says QoS 2, and no more.
+        CHECK( served == 2 );
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( pushed.empty() );
         CHECK( sent.empty() );
@@ -3070,37 +3244,70 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
         const std::string suback("\x90\x03\x00\x01\x01", 5);
         serve_stream(mqtt_ctx, publish_qos1_packet("dummyTopic", 7, "{\"kept\":1}") +
                 publish_packet("dummyTopic", "{\"kept\":2}") + suback, served);
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
-        std::vector<kii_mqtt_task_state_t> states;
-        for (int i = 0; i < 8 && state.info.task_state != KII_MQTT_ST_RECV_READY &&
-                state.info.task_state != KII_MQTT_ST_RECONNECT; ++i) {
-            if (state.info.task_state == KII_MQTT_ST_RECV_SUBACK) {
-                _mqtt_state_recv_suback(&state);
-            } else {
-                REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-                _mqtt_state_recv_msg(&state);
-            }
-            states.push_back(state.info.task_state);
-        }
-        CHECK( states == std::vector<kii_mqtt_task_state_t>({
-                KII_MQTT_ST_RECV_MSG, KII_MQTT_ST_RECV_SUBACK,
-                KII_MQTT_ST_RECV_MSG, KII_MQTT_ST_RECV_SUBACK,
-                KII_MQTT_ST_RECV_READY }) );
+        // One step: SUBSCRIBE, then each packet up to SUBACK.
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
+        _mqtt_state_recv_suback(&state);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         CHECK( pushed == std::vector<std::string>({ "{\"kept\":1}", "{\"kept\":2}" }) );
-        CHECK( sent == puback_7 );
-        CHECK( state.awaiting_suback == false );
+        // SUBSCRIBE at QoS 1, then the PUBACK of the message at QoS 1.
+        const std::string subscribe("\x82\x0f\x00\x01\x00\x0a" "dummyTopic" "\x01", 17);
+        CHECK( sent == subscribe + puback_7 );
     }
 
     SECTION("a message before SUBACK that is cut off reconnects") {
         const std::string packet = publish_qos1_packet("dummyTopic", 7, "{}");
         serve_stream(mqtt_ctx, packet.substr(0, packet.size() - 1), served);
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( pushed.empty() );
     }
+}
+
+// The task waits a second after a message dropped as too large for the
+// buffer, as it did when it read messages itself, and not after the next one,
+// which fits.
+TEST_CASE( "The task waits after a message it dropped, and only after it" ) {
+    char mqtt_buff[64];
+    kii_t kii;
+    kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
+    // The task's waits, apart from kmqtt's, which has a system of its own.
+    std::vector<uint32_t> delays;
+    khct::cb::SystemCtx sys;
+    sys.ops.monotonic_ms = nullptr;
+    sys.on_delay_ms = [&delays](uint32_t ms) { delays.push_back(ms); };
+    kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    std::vector<std::string> pushed;
+    khct::cb::PushCtx push_ctx;
+    push_ctx.on_push = [&pushed](const kii_mqtt_message_t* message) {
+        pushed.push_back(std::string(message->payload, message->payload_length));
+    };
+    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+
+    mqtt_state_t state;
+    _init_mqtt_state(&kii, &state);
+    size_t served = 0;
+    serve_stream(mqtt_ctx, publish_packet("dummyTopic", std::string(sizeof(mqtt_buff), 'x')) +
+            publish_packet("dummyTopic", "{}"), served);
+    as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+
+    // Without a clock, the wait counts for the time the connection has
+    // stayed subscribed, as the client's own do.
+    state.subscribed_time_ms = 0;
+    _mqtt_state_recv_ready(&state);
+    CHECK( pushed.empty() );
+    CHECK( delays == std::vector<uint32_t>{ 1000 } );
+    CHECK( state.subscribed_time_ms >= 1000 );
+    const uint32_t after_drop = state.subscribed_time_ms;
+    _mqtt_state_recv_ready(&state);
+    CHECK( pushed == std::vector<std::string>{ "{}" } );
+    CHECK( delays == std::vector<uint32_t>{ 1000 } );
+    CHECK( state.subscribed_time_ms - after_drop < 1000 );
+    CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
 }
 
 TEST_CASE( "kii_start_push_task reports a task it could not create" ) {
@@ -3145,16 +3352,17 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
     kii_t kii;
     kii_init(&kii);
     khct::set_push_needs(&kii, buff, sizeof(buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     TaskCreateCtx ctx = { EBISU_TASK_OK, 0 };
     khct::cb::SystemCtx kii_sys;
     kii_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return mock_task_create(name, entry, entry_param, &ctx);
     };
     kii_set_system(&kii, kii_sys.system());
+    mqtt_ctx.set_system(kii_sys.system());
     khct::cb::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     const struct {
         const char* left_out;
@@ -3165,19 +3373,22 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
         // the client's to check, as it does for each request.
         { "HTTP client", [&] { kii_set_http(&kii, NULL); } },
         { "HTTP client's perform", [&] { http_ctx.http_ops.perform = NULL; } },
-        { "MQTT socket", [&] { kii_set_mqtt_socket(&kii, NULL); } },
-        { "MQTT connect", [&] { mqtt_ctx.ops.connect = NULL; } },
-        { "MQTT send", [&] { mqtt_ctx.ops.send = NULL; } },
-        { "MQTT recv", [&] { mqtt_ctx.ops.recv = NULL; } },
-        { "MQTT close", [&] { mqtt_ctx.ops.close = NULL; } },
+        // Likewise what the MQTT client needs of its own, such as kmqtt's
+        // socket and buffer, as it connects.
+        { "MQTT client", [&] { kii_set_mqtt(&kii, NULL); } },
+        { "MQTT client's connect", [&] { mqtt_ctx.mqtt_ops.connect = NULL; } },
+        { "MQTT client's subscribe", [&] { mqtt_ctx.mqtt_ops.subscribe = NULL; } },
+        { "MQTT client's publish", [&] { mqtt_ctx.mqtt_ops.publish = NULL; } },
+        { "MQTT client's wait", [&] { mqtt_ctx.mqtt_ops.wait = NULL; } },
+        { "MQTT client's disconnect", [&] { mqtt_ctx.mqtt_ops.disconnect = NULL; } },
+        { "MQTT client's operations", [&] { mqtt_ctx.kmqtt.base.ops = nullptr; } },
         { "buffer", [&] { kii_set_buff(&kii, NULL, 0); } },
-        { "MQTT buffer", [&] { kii_set_mqtt_buff(&kii, NULL, 0); } },
         { "message callback", [&] { kii_set_cb_mqtt_message(&kii, NULL, NULL); } },
     };
     const kii_t complete = kii;
     const ebisu_system_ops_t sys_ops = kii_sys.ops;
     const ebisu_http_ops_t http_ops = http_ctx.http_ops;
-    const ebisu_socket_ops_t mqtt_ops = mqtt_ctx.ops;
+    const ebisu_mqtt_ops_t mqtt_ops = mqtt_ctx.mqtt_ops;
     for (const auto& c : cases) {
         INFO("left out " << c.left_out);
         c.unset();
@@ -3186,7 +3397,8 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
         kii = complete;
         kii_sys.ops = sys_ops;
         http_ctx.http_ops = http_ops;
-        mqtt_ctx.ops = mqtt_ops;
+        mqtt_ctx.mqtt_ops = mqtt_ops;
+        mqtt_ctx.kmqtt.base.ops = &mqtt_ctx.mqtt_ops;
     }
 
     CHECK( kii_start_push_task(&kii, 300) == KII_ERR_OK );
@@ -3293,15 +3505,12 @@ static std::string mqtt_endpoint_response(
 TEST_CASE( "MQTT endpoint values out of range" ) {
     const size_t kii_buff_size = 1024;
     char kii_buff[kii_buff_size];
-    const size_t mqtt_buff_size = 1024;
-    char mqtt_buff[mqtt_buff_size];
 
     kii_t kii;
     kii_init(&kii);
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, kii_buff_size);
-    kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
 
     khct::cb::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
@@ -3437,20 +3646,24 @@ static ebisu_task_code_t count_task_create(const char* name, EBISU_TASK_ENTRY en
 // check, so 70000 reached the broker as 4464 while the task pinged every 70000
 // seconds, and the broker dropped the connection in between.
 TEST_CASE( "MQTT keep-alive interval range" ) {
+    char buff[1024];
     char mqtt_buff[1024];
 
     kii_t kii;
     kii_init(&kii);
-    khct::set_push_needs(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::set_push_needs(&kii, buff, sizeof(buff));
+    // A receive timeout below any keep-alive but 1.
+    khct::cb::MqttCtx mqtt_ctx(1);
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     int call_task_create = 0;
     khct::cb::SystemCtx kii_sys;
     kii_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return count_task_create(name, entry, entry_param, &call_task_create);
     };
     kii_set_system(&kii, kii_sys.system());
+    mqtt_ctx.set_system(kii_sys.system());
 
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     std::string sent;
     mqtt_ctx.on_send = [&sent](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
@@ -3481,10 +3694,12 @@ TEST_CASE( "MQTT keep-alive interval range" ) {
             strcpy(state.endpoint.topic, "dummyTopic");
             strcpy(state.endpoint.username, "dummyUser");
             strcpy(state.endpoint.password, "dummyPassword");
-            state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
+            // A connection the last case left up ends first, as RECONNECT
+            // ends it.
+            _mqtt_state_reconnect(&state);
             sent.clear();
-            _mqtt_state_send_connect(&state);
-            REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+            connect_accepted(&state, mqtt_ctx);
+            REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
             // After the fixed header, MQTT 3.1.1's protocol name, level and
             // flags.
             REQUIRE( sent.length() > 12 );
@@ -3508,73 +3723,59 @@ TEST_CASE( "MQTT keep-alive interval range" ) {
     }
 }
 
-// The task sends PINGREQ between receives. Without a receive timeout, a
-// receive on an idle connection lasted until the broker, having heard nothing
-// for one and a half keep-alives, closed the connection, and the task
-// connected again. With one not below the keep-alive, PINGREQ came late, and
-// from one and a half keep-alives on, after the broker had closed it.
-TEST_CASE( "The push task needs a receive timeout below its keep-alive" ) {
+// The receive timeout and the socket are the MQTT client's, which kmqtt checks
+// as it connects: kmqtt's suite has the receive timeouts it refuses. The task
+// starts whatever they are, and ends when the client refuses them, as it would
+// however long the task waited, rather than trying again for ever.
+TEST_CASE( "The push task ends when its MQTT client refuses to connect" ) {
     char buff[1024];
+    char mqtt_buff[1024];
     kii_t kii;
     kii_init(&kii);
     khct::set_push_needs(&kii, buff, sizeof(buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     int call_task_create = 0;
     khct::cb::SystemCtx sys;
     sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return count_task_create(name, entry, entry_param, &call_task_create);
     };
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
+    int connects = 0;
+    mqtt_ctx.on_connect = [&connects](void*, const char*, uint16_t) {
+        ++connects;
+        return EBISU_SOCK_OK;
+    };
     kii_mqtt_endpoint_t endpoint;
     memset(&endpoint, 0, sizeof(endpoint));
     strcpy(endpoint.host, "broker.example.com");
     strcpy(endpoint.topic, "devices/1");
 
-    const struct {
-        uint32_t keep_alive;
-        uint32_t to_recv;
-        bool starts;
-    } cases[] = {
-        { 300, 1, true },
-        { 300, 299, true },
-        { 2, 1, true },
-        { 65535, 65534, true },
-        // No keep-alive, no PINGREQ, whatever the timeout.
-        { 0, 0, true },
-        { 0, 300, true },
-        { 300, 0, false },
-        { 300, 300, false },
-        { 300, 450, false },
-        { 300, UINT32_MAX, false },
-        { 65535, 65535, false },
-        // Nothing in whole seconds is above 0 and below 1.
-        { 1, 0, false },
-        { 1, 1, false },
-    };
-    for (const auto& c : cases) {
-        INFO("keep-alive " << c.keep_alive << ", receive timeout " << c.to_recv);
-        kii_set_mqtt_to_sock_recv(&kii, c.to_recv);
-        for (bool with_endpoint : { false, true }) {
-            INFO((with_endpoint ? "with an endpoint" : "push's own"));
-            kii._keep_alive_interval = 7;
-            call_task_create = 0;
-            kii_code_t res = with_endpoint ?
-                kii_start_mqtt_task_with_endpoint(&kii, &endpoint, c.keep_alive) :
-                kii_start_push_task(&kii, c.keep_alive);
-            if (c.starts) {
-                CHECK( res == KII_ERR_OK );
-                CHECK( call_task_create == 1 );
-                CHECK( kii._keep_alive_interval == c.keep_alive );
-                // The callback runs no task, which would have said so when it
-                // ended.
-                kii._push_task_running = false;
-            } else {
-                CHECK( res == KII_ERR_FAIL );
-                CHECK( call_task_create == 0 );
-                CHECK( kii._keep_alive_interval == 7 );
-                CHECK_FALSE( kii._push_task_running );
-            }
-        }
+    SECTION("a receive timeout that leaves the keep-alive no room") {
+        mqtt_ctx.set_to_recv(300);
     }
+    SECTION("no receive timeout, with a keep-alive") {
+        mqtt_ctx.set_to_recv(0);
+    }
+    SECTION("a socket without recv") {
+        mqtt_ctx.set_to_recv(15);
+        mqtt_ctx.ops.recv = NULL;
+    }
+
+    REQUIRE( kii_start_mqtt_task_with_endpoint(&kii, &endpoint, 300) == KII_ERR_OK );
+    CHECK( call_task_create == 1 );
+    // The callback runs no task, which would have said so when it ended.
+    kii._push_task_running = false;
+
+    mqtt_state_t state;
+    _init_mqtt_state(&kii, &state);
+    REQUIRE( state.info.task_state == KII_MQTT_ST_SOCK_CONNECT );
+    _mqtt_state_sock_connect(&state);
+    CHECK( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
+    CHECK( state.info.error == KII_MQTT_ERR_CLIENT );
+    CHECK( connects == 0 );
 }
 
 // PINGREQ is sent once the keep-alive less the receive timeout has elapsed.
@@ -3587,10 +3788,11 @@ TEST_CASE( "The push task needs a receive timeout below its keep-alive" ) {
 TEST_CASE( "MQTT PINGREQ timing" ) {
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
 
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     int call_send = 0;
     mqtt_ctx.on_send = [&call_send](void* socket_context, const char* buffer, size_t length, size_t* out_sent_length) {
         ++call_send;
@@ -3641,18 +3843,22 @@ TEST_CASE( "MQTT PINGREQ timing" ) {
             INFO("keep-alive " << c.keep_alive << ", receive timeout " << c.to_recv
                     << ", elapsed " << c.elapsed_ms << " ms");
             kii._keep_alive_interval = c.keep_alive;
-            kii_set_mqtt_to_sock_recv(&kii, c.to_recv);
+            mqtt_ctx.set_to_recv(c.to_recv);
             mqtt_state_t state;
             _init_mqtt_state(&kii, &state);
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
-            state.elapsed_time_ms = c.elapsed_ms;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+            mqtt_ctx.kmqtt._elapsed_ms = c.elapsed_ms;
             call_recv = 0;
+            call_send = 0;
             _mqtt_state_recv_ready(&state);
+            // The client's wait sends PINGREQ, when it is due, rather than
+            // receive.
+            CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
             if (c.pingreq) {
-                CHECK( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
+                CHECK( call_send == 1 );
                 CHECK( call_recv == 0 );
             } else {
-                CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
+                CHECK( call_send == 0 );
                 CHECK( call_recv == 1 );
             }
         }
@@ -3673,18 +3879,20 @@ TEST_CASE( "MQTT PINGREQ timing" ) {
 
         for (uint32_t to_recv : { (uint32_t)4294968, UINT32_MAX }) {
             INFO("receive timeout " << to_recv);
-            kii_set_mqtt_to_sock_recv(&kii, to_recv);
+            mqtt_ctx.set_to_recv(to_recv);
             mqtt_state_t state;
             _init_mqtt_state(&kii, &state);
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
             call_recv = 0;
+            call_send = 0;
             _mqtt_state_recv_ready(&state);
             REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
             REQUIRE( call_recv == 1 );
-            CHECK( state.elapsed_time_ms == UINT32_MAX );
+            CHECK( mqtt_ctx.kmqtt._elapsed_ms == UINT32_MAX );
 
             _mqtt_state_recv_ready(&state);
-            CHECK( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
+            CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
+            CHECK( call_send == 1 );
             CHECK( call_recv == 1 );
         }
     }
@@ -3693,23 +3901,24 @@ TEST_CASE( "MQTT PINGREQ timing" ) {
     // and reading it then adds no more rather than wrapping round.
     SECTION("with a message after a receive timeout too long to count") {
         kii._keep_alive_interval = 65535;
-        kii_set_mqtt_to_sock_recv(&kii, UINT32_MAX);
+        mqtt_ctx.set_to_recv(UINT32_MAX);
         mqtt_state_t state;
         _init_mqtt_state(&kii, &state);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
 
         size_t served = 0;
         // No MQTT buffer is set, so the message is read and dropped.
         serve_stream(mqtt_ctx, publish_packet("t", "message"), served);
+        call_send = 0;
+        // The fixed header, then the rest of the message, in one wait.
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        CHECK( state.elapsed_time_ms == UINT32_MAX );
-        _mqtt_state_recv_msg(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
-        CHECK( state.elapsed_time_ms == UINT32_MAX );
+        REQUIRE( served == publish_packet("t", "message").size() );
+        CHECK( mqtt_ctx.kmqtt._elapsed_ms == UINT32_MAX );
 
         _mqtt_state_recv_ready(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
+        CHECK( call_send == 1 );
     }
 
     // One PINGREQ after each receive that times out, which is as often as
@@ -3718,10 +3927,10 @@ TEST_CASE( "MQTT PINGREQ timing" ) {
     SECTION("with a receive timeout longer than the keep-alive") {
         size_t served = 0;
         kii._keep_alive_interval = 10;
-        kii_set_mqtt_to_sock_recv(&kii, 30);
+        mqtt_ctx.set_to_recv(30);
         mqtt_state_t state;
         _init_mqtt_state(&kii, &state);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
 
         for (int i = 1; i <= 3; ++i) {
             INFO("PINGREQ " << i);
@@ -3729,11 +3938,11 @@ TEST_CASE( "MQTT PINGREQ timing" ) {
             serve_stream(mqtt_ctx, "", served);
             _mqtt_state_recv_ready(&state);
             REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
+            REQUIRE( call_send == i - 1 );
 
-            // A receive has timed out, so the keep-alive is over.
+            // A receive has timed out, so the keep-alive is over: the wait
+            // sends PINGREQ.
             _mqtt_state_recv_ready(&state);
-            REQUIRE( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
-            _mqtt_state_send_pingreq(&state);
             REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
             REQUIRE( call_send == i );
 
@@ -3742,7 +3951,7 @@ TEST_CASE( "MQTT PINGREQ timing" ) {
             serve_stream(mqtt_ctx, std::string("\xd0\x00", 2), served);
             _mqtt_state_recv_ready(&state);
             REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
-            REQUIRE( state.pingresp_received == true );
+            REQUIRE( mqtt_ctx.kmqtt._pingresp_received == true );
             REQUIRE( served == 2 );
         }
     }
@@ -3803,11 +4012,14 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
 
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, buff, sizeof(buff));
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "tok");
 
@@ -3853,7 +4065,6 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
     // nothing more: each receive after that times out.
     int connects = 0;
     bool connect_ok = true;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_connect = [&connects, &connect_ok](void*, const char*, unsigned int) {
         ++connects;
         return connect_ok ? EBISU_SOCK_OK : EBISU_SOCK_FAIL;
@@ -3874,7 +4085,6 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
     const std::string connack_suback("\x20\x02\x00\x00" "\x90\x03\x00\x01\x00", 9);
     size_t served = 0;
     serve_stream(mqtt_ctx, connack_suback, served);
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     SECTION("discontinued while connected") {
         int timeouts = 0;
@@ -3932,10 +4142,11 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
         CHECK_FALSE( ends_with_disconnect(sent) );
     }
 
-    // The broker ends a connection it accepted, and the task reconnects. It
-    // is discontinued before sending CONNECT again: neither close follows a
-    // DISCONNECT, the first as that connection is gone, the second as the
-    // broker hasn't accepted this one.
+    // The broker ends a connection it accepted, and the task reconnects. The
+    // stream has ended, so no CONNACK comes for the second CONNECT, and the
+    // task is discontinued then: neither close follows a DISCONNECT, the
+    // first as that connection is gone, the second as the broker hasn't
+    // accepted this one. The client's connect closes that one itself.
     SECTION("closing a connection the broker ended, or hasn't accepted") {
         mqtt_ctx.on_recv = [&connack_suback, &served](void*, char* buffer, size_t length_to_read, size_t* out_actual_length) {
             // Then the end of the stream.
@@ -3944,7 +4155,7 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
             return EBISU_SOCK_OK;
         };
         ctx.keep_going = [&connects](kii_mqtt_task_state_t state) {
-            return !(connects == 2 && state == KII_MQTT_ST_SEND_CONNECT);
+            return !(connects == 2 && state == KII_MQTT_ST_RECONNECT);
         };
 
         mqtt_start_task(&kii);
@@ -3954,13 +4165,30 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
         CHECK( connects == 2 );
         REQUIRE( sent_at_closes.size() == 2 );
         CHECK_FALSE( ends_with_disconnect(sent_at_closes[0]) );
-        CHECK( sent_at_closes[1] == sent_at_closes[0] );
+        // CONNECT, whose remaining length takes a byte, sent again.
+        REQUIRE( sent.size() > 2 );
+        const std::string connect = sent.substr(0, 2 + (unsigned char)sent[1]);
+        CHECK( connect[0] == 0x10 );
+        CHECK( sent_at_closes[1] == sent_at_closes[0] + connect );
         CHECK( sent == sent_at_closes[1] );
     }
 
+    // CONNECT's buffer is checked before the socket connects, so the error
+    // that ends the task on a connection is SUBSCRIBE's: a topic too long for
+    // the buffer, with a client identifier short enough for CONNECT.
     SECTION("exiting on an error while connected") {
-        // Too small for CONNECT, which SEND_CONNECT finds once connected.
-        kii_set_mqtt_buff(&kii, mqtt_buff, 16);
+        const std::string topic(40, 't');
+        http_responses[1] = http_response("200 OK",
+                "{\"installationID\":\"ins.1\",\"username\":\"user\",\"password\":\"pass\","
+                "\"mqttTopic\":\"" + topic + "\",\"host\":\"broker\",\"portTCP\":1883,"
+                "\"portSSL\":8883,\"X-MQTT-TTL\":2147483647}");
+        REQUIRE( kii_set_mqtt_client_id(&kii, "c") == KII_ERR_OK );
+        // CONNECT takes 21 bytes, the protocol name, the client identifier,
+        // the username and the password; SUBSCRIBE 13 bytes and the topic.
+        const size_t size = 40;
+        REQUIRE( 21 + 4 + 1 + 4 + 4 <= size );
+        REQUIRE( 13 + topic.size() > size );
+        mqtt_ctx.set_buff(mqtt_buff, size);
         ctx.keep_going = [](kii_mqtt_task_state_t) { return true; };
 
         mqtt_start_task(&kii);
@@ -3970,6 +4198,25 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
         CHECK( ctx.exit_info.error == KII_MQTT_ERR_INSUFFICIENT_BUFF );
         CHECK( connects == 1 );
         CHECK( ctx.closes_at_exit == 1 );
+        // CONNECT, and DISCONNECT on the connection the broker accepted.
+        REQUIRE( sent.size() > 2 );
+        CHECK( sent[0] == 0x10 );
+        CHECK( sent.size() == (size_t)(2 + (unsigned char)sent[1] + 2) );
+        CHECK( ends_with_disconnect(sent) );
+    }
+
+    // A buffer too small for CONNECT is found before connecting.
+    SECTION("exiting on an error before connecting") {
+        mqtt_ctx.set_buff(mqtt_buff, 16);
+        ctx.keep_going = [](kii_mqtt_task_state_t) { return true; };
+
+        mqtt_start_task(&kii);
+
+        REQUIRE( ctx.exited );
+        CHECK( ctx.exit_info.task_state == KII_MQTT_ST_ERR_EXIT );
+        CHECK( ctx.exit_info.error == KII_MQTT_ERR_INSUFFICIENT_BUFF );
+        CHECK( connects == 0 );
+        CHECK( ctx.closes == 0 );
         CHECK( sent.empty() );
     }
 }
@@ -3982,11 +4229,14 @@ TEST_CASE( "The push task connects with the endpoint onboarding returned" ) {
 
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     khct::HttpScript http;
     http.attach(&kii);
 
@@ -4014,7 +4264,6 @@ TEST_CASE( "The push task connects with the endpoint onboarding returned" ) {
         CHECK( std::string(state.endpoint.topic) == "topic.1" );
         CHECK( state.endpoint.port_tcp == 1883 );
 
-        khct::cb::SockCtx mqtt_ctx;
         std::string host;
         uint16_t port = 0;
         mqtt_ctx.on_connect = [&host, &port](void*, const char* h, uint16_t p) {
@@ -4022,9 +4271,11 @@ TEST_CASE( "The push task connects with the endpoint onboarding returned" ) {
             port = p;
             return EBISU_SOCK_OK;
         };
-        kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
+        // CONNECT, and CONNACK accepting it, in the same step.
+        socket_defaults(mqtt_ctx);
+        serve_bytes(mqtt_ctx, connack_accepted);
         _mqtt_state_sock_connect(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_SEND_CONNECT );
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
         CHECK( host == "mqtt.example.com" );
         CHECK( port == 8883 );
         // Only the onboarding went to the server.
@@ -4238,9 +4489,12 @@ TEST_CASE( "The push task holds the HTTP lock for each request of its own, and n
 TEST_CASE( "The waits between attempts" ) {
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     strcpy(kii._author.author_id, "th.1");
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
+    // The client checks SUBSCRIBE fits.
+    char mqtt_buff[256];
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     mqtt_ctx.on_close = [](void* socket_ctx) { return EBISU_SOCK_OK; };
 
     mqtt_state_t state;
@@ -4256,10 +4510,11 @@ TEST_CASE( "The waits between attempts" ) {
         to_recv.erase(0, *out_actual_length);
         return EBISU_SOCK_OK;
     };
-    // A SUBACK that grants the subscription.
+    // A SUBACK that grants the subscription, on a connection the broker
+    // accepted.
     auto subscribe = [&]() {
         to_recv = std::string("\x90\x03\x00\x01\x00", 5);
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
     };
@@ -4447,6 +4702,7 @@ TEST_CASE( "The waits between attempts" ) {
         khct::cb::SystemCtx sys;
         sys.on_monotonic_ms = [&now_ms]() { return now_ms; };
         kii_set_system(&kii, sys.system());
+        mqtt_ctx.set_system(sys.system());
         _mqtt_state_reconnect(&state);
         _mqtt_state_reconnect(&state);
         REQUIRE( state.retry_wait_ms == 8000 );
@@ -4477,9 +4733,12 @@ TEST_CASE( "The waits between attempts" ) {
         khct::cb::SystemCtx sys;
         sys.ops.monotonic_ms = NULL;
         kii_set_system(&kii, sys.system());
+        mqtt_ctx.set_system(sys.system());
         kii._keep_alive_interval = 0;
-        // Each receive times out after 4 seconds, and the task waits 1 more.
-        kii_set_mqtt_to_sock_recv(&kii, 4);
+        // Each wait counts for what kmqtt says it waited: the receive
+        // timeout, 5 seconds, and the second it waits after a receive that
+        // timed out, as the socket has no recv_wait.
+        mqtt_ctx.set_to_recv(5);
         auto stay_subscribed = [&](int receives) {
             subscribe();
             for (int i = 0; i < receives; ++i) {
@@ -4492,12 +4751,12 @@ TEST_CASE( "The waits between attempts" ) {
         REQUIRE( state.retry_wait_ms == 8000 );
 
         // 30 seconds.
-        stay_subscribed(6);
+        stay_subscribed(5);
         _mqtt_state_reconnect(&state);
         CHECK( state.retry_wait_ms == 4000 );
 
-        // 25, the time of the connection before not counted.
-        stay_subscribed(5);
+        // 24, the time of the connection before not counted.
+        stay_subscribed(4);
         _mqtt_state_reconnect(&state);
         CHECK( state.retry_wait_ms == 8000 );
     }
@@ -4531,9 +4790,11 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
     char mqtt_buff[1024];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, NULL);
-    kii_set_mqtt_to_sock_recv(&kii, 15);
+    mqtt_ctx.set_to_recv(15);
     strcpy(kii._author.author_id, "th.1");
     int tasks = 0;
     khct::cb::SystemCtx sys;
@@ -4542,9 +4803,9 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         return EBISU_TASK_OK;
     };
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
     std::string sent;
     bool connect_ok = true;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_connect = [&connect_ok](void*, const char*, uint16_t) {
         return connect_ok ? EBISU_SOCK_OK : EBISU_SOCK_FAIL;
     };
@@ -4554,7 +4815,6 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         return EBISU_SOCK_OK;
     };
     mqtt_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     size_t served = 0;
 
     kii_mqtt_endpoint_t endpoint;
@@ -4622,21 +4882,24 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         REQUIRE( kii_start_mqtt_task_with_endpoint(&kii, &endpoint, 60) == KII_ERR_OK );
         mqtt_state_t state;
         _init_mqtt_state(&kii, &state);
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
+        // Each time on a new connection, as RECONNECT leaves the last one.
+        auto connect = [&state, &sent, &mqtt_ctx]() {
+            _mqtt_state_reconnect(&state);
+            sent.clear();
+            connect_accepted(&state, mqtt_ctx);
+        };
+        connect();
         CHECK( sent.find(std::string("\x00\x09" "devices/1" "\x00\x04" "user", 17)) != std::string::npos );
 
         REQUIRE( kii_set_mqtt_client_id(&kii, "client-7") == KII_ERR_OK );
-        sent.clear();
-        _mqtt_state_send_connect(&state);
+        connect();
         CHECK( sent.find(std::string("\x00\x08" "client-7" "\x00\x04" "user", 16)) != std::string::npos );
         CHECK( sent.find("devices/1") == std::string::npos );
 
         const std::string long_id(65536, 'c');
         CHECK( kii_set_mqtt_client_id(&kii, long_id.c_str()) == KII_ERR_TOO_LARGE_DATA );
         CHECK( kii_set_mqtt_client_id(&kii, NULL) == KII_ERR_OK );
-        sent.clear();
-        _mqtt_state_send_connect(&state);
+        connect();
         CHECK( sent.find("devices/1") != std::string::npos );
     }
 
@@ -4650,7 +4913,8 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
 
         SECTION("and connects with them") {
             serve_stream(mqtt_ctx, refused, served);
-            _mqtt_state_recv_connack(&state);
+            ready_to_connect(&state, mqtt_ctx);
+            _mqtt_state_sock_connect(&state);
             CHECK( creds.calls == 1 );
             CHECK( state.info.task_state == KII_MQTT_ST_SOCK_CONNECT );
             CHECK( state.wait_left_ms > 0 );
@@ -4660,7 +4924,8 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         SECTION("or ends without") {
             creds.give = false;
             serve_stream(mqtt_ctx, refused, served);
-            _mqtt_state_recv_connack(&state);
+            ready_to_connect(&state, mqtt_ctx);
+            _mqtt_state_sock_connect(&state);
             CHECK( creds.calls == 1 );
             CHECK( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
             CHECK( state.info.error == KII_MQTT_ERR_CREDENTIALS );
@@ -4669,7 +4934,8 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         SECTION("or ends with ones that aren't") {
             creds.unterminated = true;
             serve_stream(mqtt_ctx, refused, served);
-            _mqtt_state_recv_connack(&state);
+            ready_to_connect(&state, mqtt_ctx);
+            _mqtt_state_sock_connect(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
             CHECK( state.info.error == KII_MQTT_ERR_CREDENTIALS );
         }
@@ -4677,7 +4943,8 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         SECTION("or ends without a callback") {
             kii_set_cb_mqtt_credentials(&kii, NULL, NULL);
             serve_stream(mqtt_ctx, refused, served);
-            _mqtt_state_recv_connack(&state);
+            ready_to_connect(&state, mqtt_ctx);
+            _mqtt_state_sock_connect(&state);
             CHECK( creds.calls == 0 );
             CHECK( state.info.task_state == KII_MQTT_ST_ERR_EXIT );
             CHECK( state.info.error == KII_MQTT_ERR_CREDENTIALS );
@@ -4691,7 +4958,8 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         _init_mqtt_state(&kii, &state);
         state.endpoint = endpoint;
         serve_stream(mqtt_ctx, std::string("\x20\x02\x00\x05", 4), served);
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         CHECK( creds.calls == 0 );
         CHECK( state.info.task_state == KII_MQTT_ST_GET_ENDPOINT );
     }
@@ -4712,16 +4980,20 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
 TEST_CASE( "A broker that cannot be reached" ) {
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     strcpy(kii._author.author_id, "th.1");
+    // The client checks CONNECT fits before it connects.
+    char mqtt_buff[256];
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     RetryCtx ctx = {};
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_connect = [&ctx](void*, const char* host, uint16_t port) {
         return retry_connect_fail(&ctx, host, port);
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     khct::cb::SystemCtx sys;
     sys.on_delay_ms = [&ctx](uint32_t ms) { retry_delay(ms, &ctx); };
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -4745,6 +5017,8 @@ TEST_CASE( "A broker that cannot be reached" ) {
 TEST_CASE( "The task can be stopped during a wait" ) {
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_app_id(&kii, "app");
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._onboarded_thing_id, "th.1");
@@ -4754,17 +5028,19 @@ TEST_CASE( "The task can be stopped during a wait" ) {
 
     char kii_buff[512];
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
+    // The client checks CONNECT fits before it connects.
+    char mqtt_buff[256];
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
 
     RetryCtx ctx = {};
     ctx.continues_left = 1000;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_connect = [&ctx](void*, const char* host, uint16_t port) {
         return retry_connect_fail(&ctx, host, port);
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     khct::cb::SystemCtx sys;
     sys.on_delay_ms = [&ctx](uint32_t ms) { retry_delay(ms, &ctx); };
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
     kii_set_cb_task_continue(&kii, retry_continue, &ctx);
 
     // The broker is out of reach, and Kii Cloud says to try later.
@@ -4806,12 +5082,17 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, buff, sizeof(buff));
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "tok");
 
@@ -4843,14 +5124,12 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
     kii_set_http(&kii, http_ctx.http());
 
     bool send_ok = true;
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
     mqtt_ctx.on_send = [&send_ok](void*, const char*, size_t length, size_t* out_sent_length) {
         *out_sent_length = length;
         return send_ok ? EBISU_SOCK_OK : EBISU_SOCK_FAIL;
     };
     mqtt_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     size_t served = 0;
 
     khct::cb::PushCtx push_ctx;
@@ -4891,55 +5170,69 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
                 { KII_MQTT_EVENT_CONNECT_FAILED, 1 }, { KII_MQTT_EVENT_CONNECT_FAILED, 2 } }) );
     }
 
+    // A send or a receive that failed is told with the step the task was in:
+    // connecting, which sends CONNECT and reads CONNACK; subscribing, which
+    // sends SUBSCRIBE and reads SUBACK; or waiting, which sends PINGREQ, and
+    // reads a message and acknowledges it.
     SECTION("sending CONNECT failed") {
         send_ok = false;
-        _mqtt_state_send_connect(&state);
-        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_SEND_CONNECT) );
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_SOCK_CONNECT) );
     }
 
     SECTION("CONNACK accepting, and refusing, with its code") {
         serve_stream(mqtt_ctx, std::string("\x20\x02\x00\x00", 4), served);
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         CHECK( told(KII_MQTT_EVENT_CONNACK, 0) );
+        _mqtt_state_reconnect(&state);
         events.clear();
         served = 0;
         serve_stream(mqtt_ctx, std::string("\x20\x02\x00\x05", 4), served);
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         CHECK( told(KII_MQTT_EVENT_CONNACK, 5) );
     }
 
     SECTION("something else in place of CONNACK") {
         serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x01\x00", 5), served);
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         CHECK( told(KII_MQTT_EVENT_UNEXPECTED_PACKET, 0x90) );
     }
 
     SECTION("no CONNACK") {
         serve_stream(mqtt_ctx, "", served);
-        _mqtt_state_recv_connack(&state);
-        CHECK( told(KII_MQTT_EVENT_RECV_FAILED, KII_MQTT_ST_RECV_CONNACK) );
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        CHECK( told(KII_MQTT_EVENT_RECV_FAILED, KII_MQTT_ST_SOCK_CONNECT) );
     }
 
     SECTION("sending SUBSCRIBE failed") {
         send_ok = false;
-        _mqtt_state_send_subscribe(&state);
-        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_SEND_SUBSCRIBE) );
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
+        _mqtt_state_recv_suback(&state);
+        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_RECV_SUBACK) );
     }
 
     SECTION("SUBACK granting, and refusing, with its code") {
         kii_set_mqtt_qos(&kii, KII_MQTT_QOS_1);
         serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x01\x01", 5), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         CHECK( told(KII_MQTT_EVENT_SUBACK, 1) );
         events.clear();
         served = 0;
         serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x01\x80", 5), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         CHECK( told(KII_MQTT_EVENT_SUBACK, 0x80) );
     }
 
     SECTION("SUBACK for another subscription") {
         serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x02\x00", 5), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( told(KII_MQTT_EVENT_UNEXPECTED_PACKET, 0x90) );
@@ -4950,12 +5243,14 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
             *out_actual_length = 0;
             return EBISU_SOCK_OK;
         };
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         CHECK( told(KII_MQTT_EVENT_CLOSED_BY_BROKER, 0) );
     }
 
     SECTION("a packet cut off while waiting") {
         serve_stream(mqtt_ctx, std::string("\x30", 1), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         CHECK( told(KII_MQTT_EVENT_RECV_FAILED, KII_MQTT_ST_RECV_READY) );
     }
@@ -4963,42 +5258,51 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
     SECTION("the connection lost while waiting") {
         serve_stream(mqtt_ctx, "", served);
         mqtt_ctx.on_recv_timed_out = [](void*) { return false; };
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         CHECK( told(KII_MQTT_EVENT_RECV_FAILED, KII_MQTT_ST_RECV_READY) );
     }
 
     SECTION("a receive timing out while waiting is no event") {
         serve_stream(mqtt_ctx, "", served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
         CHECK( events.empty() );
     }
 
+    // The next PINGREQ due, with the last one's PINGRESP not come, after the
+    // client received once more for it, as it does on a socket that can't
+    // tell whether something has come.
     SECTION("an unanswered PINGREQ, with the keep-alive") {
-        state.pingresp_received = false;
-        _mqtt_state_send_pingreq(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._pingresp_received = false;
+        mqtt_ctx.kmqtt._pingresp_sought = true;
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
         CHECK( told(KII_MQTT_EVENT_PING_TIMEOUT, 300) );
     }
 
     SECTION("sending PINGREQ failed") {
         send_ok = false;
-        _mqtt_state_send_pingreq(&state);
-        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_SEND_PINGREQ) );
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
+        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_RECV_READY) );
     }
 
     SECTION("a message too large, with its length") {
         const std::string packet = publish_packet("dummyTopic", std::string(300, 'x'));
         serve_stream(mqtt_ctx, packet, served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         CHECK( told(KII_MQTT_EVENT_MESSAGE_TOO_LARGE, 2 + 10 + 300) );
     }
 
     SECTION("a message whose topic doesn't fit, with its length") {
         serve_stream(mqtt_ctx, std::string("\x30\x04\x00\x09" "ab", 6), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( told(KII_MQTT_EVENT_MESSAGE_MALFORMED, 4) );
     }
@@ -5008,39 +5312,40 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
     SECTION("a message too short to hold its topic's length, with its length") {
         const std::string packet = GENERATE(std::string("\x30\x00", 2), std::string("\x30\x01\x00", 3));
         serve_stream(mqtt_ctx, packet, served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( told(KII_MQTT_EVENT_MESSAGE_MALFORMED, (uint32_t)packet.size() - 2) );
     }
 
     SECTION("a message handed over is no event") {
         serve_stream(mqtt_ctx, publish_packet("dummyTopic", "{}"), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        _mqtt_state_recv_msg(&state);
         CHECK( events.empty() );
     }
 
     SECTION("a message at QoS 2") {
         serve_stream(mqtt_ctx, publish_qos1_packet("dummyTopic", 7, "{}", 0x34), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        _mqtt_state_recv_msg(&state);
         CHECK( told(KII_MQTT_EVENT_UNEXPECTED_PACKET, 0x34) );
     }
 
     SECTION("sending PUBACK failed") {
         send_ok = false;
         serve_stream(mqtt_ctx, publish_qos1_packet("dummyTopic", 7, "{}"), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        _mqtt_state_recv_msg(&state);
-        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_RECV_MSG) );
+        CHECK( told(KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_RECV_READY) );
     }
 
     SECTION("without a callback, nothing is told") {
         kii_set_cb_mqtt_event(&kii, NULL, NULL);
         send_ok = false;
-        _mqtt_state_send_pingreq(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._elapsed_ms = (kii._keep_alive_interval + 1) * 1000;
+        _mqtt_state_recv_ready(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
         CHECK( events.empty() );
     }
@@ -5059,13 +5364,16 @@ TEST_CASE( "A PINGRESP behind other packets is read before the connection is tak
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     strcpy(kii._author.author_id, "th.1");
     uint64_t now_ms = 0;
     khct::cb::SystemCtx sys;
     sys.on_monotonic_ms = [&now_ms]() { return now_ms; };
     sys.on_delay_ms = [&now_ms](uint32_t ms) { now_ms += ms; };
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
     khct::cb::PushCtx push_ctx;
     int pushed = 0;
     push_ctx.on_push = [&pushed](const kii_mqtt_message_t*) { ++pushed; };
@@ -5075,7 +5383,6 @@ TEST_CASE( "A PINGRESP behind other packets is read before the connection is tak
         ((std::vector<kii_mqtt_event_t>*)userdata)->push_back(event);
     }, &events);
 
-    khct::cb::SockCtx mqtt_ctx;
     std::string sent;
     mqtt_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
@@ -5096,7 +5403,6 @@ TEST_CASE( "A PINGRESP behind other packets is read before the connection is tak
         return EBISU_SOCK_OK;
     };
     mqtt_ctx.on_recv_timed_out = [](void*) { return true; };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     const std::string pingreq("\xc0\x00", 2);
     const std::string pingresp("\xd0\x00", 2);
@@ -5105,13 +5411,16 @@ TEST_CASE( "A PINGRESP behind other packets is read before the connection is tak
     // Connected, subscribed, and the first PINGREQ just sent, as the task does
     // once the keep-alive less the receive timeout is over.
     auto pinged = [&](uint16_t keep_alive, uint32_t to_recv) {
-        kii_set_mqtt_to_sock_recv(&kii, to_recv);
+        mqtt_ctx.set_to_recv(to_recv);
         kii._keep_alive_interval = keep_alive;
         _init_mqtt_state(&kii, &state);
-        state.sock_connected = true;
-        state.mqtt_connected = true;
-        state.info.task_state = KII_MQTT_ST_SEND_PINGREQ;
-        _mqtt_state_send_pingreq(&state);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        // PINGREQ due, by the clock or without one: the client's wait sends
+        // it.
+        const uint32_t due_ms = (to_recv < keep_alive ? keep_alive - to_recv : keep_alive) * 1000 + 1;
+        mqtt_ctx.kmqtt._elapsed_ms = due_ms;
+        mqtt_ctx.kmqtt._elapsed_since_ms = now_ms - due_ms;
+        _mqtt_state_recv_ready(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         REQUIRE( sent == pingreq );
         sent.clear();
@@ -5184,23 +5493,33 @@ TEST_CASE( "The MQTT keep-alive is timed by the system's monotonic clock" ) {
     char mqtt_buff[1024];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
-    kii_set_mqtt_to_sock_recv(&kii, 15);
+    mqtt_ctx.set_to_recv(15);
     // PINGREQ is due 285 seconds after the last packet: the keep-alive less
     // the time a receive may take.
     const uint64_t due_ms = 285 * 1000;
 
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     uint64_t now_ms = 1000;
     khct::cb::SystemCtx sys;
     sys.on_monotonic_ms = [&now_ms] { return now_ms; };
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
 
     khct::cb::PushCtx push_ctx;
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+
+    // The client's wait sends PINGREQ once it is due.
+    const std::string pingreq("\xc0\x00", 2);
+    std::string sent;
+    mqtt_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out) {
+        sent.append(buffer, length);
+        *out = length;
+        return EBISU_SOCK_OK;
+    };
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -5215,15 +5534,15 @@ TEST_CASE( "The MQTT keep-alive is timed by the system's monotonic clock" ) {
         };
         push_ctx.on_push = [&now_ms, due_ms](const kii_mqtt_message_t*) { now_ms += due_ms + 1; };
 
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
         REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
+        REQUIRE( sent.empty() );
 
         // Due now, rather than after another receive.
         _mqtt_state_recv_ready(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
+        CHECK( sent == pingreq );
     }
 
     SECTION("a receive that returns at once counts for no more than it took") {
@@ -5234,17 +5553,19 @@ TEST_CASE( "The MQTT keep-alive is timed by the system's monotonic clock" ) {
         };
         // Each counted for the receive timeout and the wait after it, 16
         // seconds, which 20 of them take past the keep-alive.
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         for (int i = 0; i < 20; ++i) {
             INFO("receive " << i);
             _mqtt_state_recv_ready(&state);
             REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_READY );
         }
         CHECK( receives == 20 );
+        CHECK( sent.empty() );
 
         now_ms += due_ms + 1;
         _mqtt_state_recv_ready(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
+        CHECK( sent == pingreq );
         CHECK( receives == 20 );
     }
 
@@ -5254,27 +5575,26 @@ TEST_CASE( "The MQTT keep-alive is timed by the system's monotonic clock" ) {
         strcpy(state.endpoint.topic, "topic");
         strcpy(state.endpoint.username, "user");
         strcpy(state.endpoint.password, "password");
-        mqtt_ctx.on_send = [](void*, const char*, size_t length, size_t* out) {
-            *out = length;
-            return EBISU_SOCK_OK;
-        };
-        state.info.task_state = KII_MQTT_ST_SEND_CONNECT;
-        _mqtt_state_send_connect(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_CONNACK );
+        connect_accepted(&state, mqtt_ctx);
+        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
+        sent.clear();
 
         int receives = 0;
         mqtt_ctx.on_recv = [&receives](void*, char*, size_t, size_t*) {
             ++receives;
             return EBISU_SOCK_AGAIN;
         };
+        // Subscribed, as the next step leaves it.
         state.info.task_state = KII_MQTT_ST_RECV_READY;
         _mqtt_state_recv_ready(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         CHECK( receives == 1 );
+        CHECK( sent.empty() );
 
         now_ms += due_ms + 1;
         _mqtt_state_recv_ready(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_SEND_PINGREQ );
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
+        CHECK( sent == pingreq );
         CHECK( receives == 1 );
     }
 }
@@ -5291,12 +5611,17 @@ TEST_CASE( "The MQTT task logs each event to kii's logger, and kii's khc logs to
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, buff, sizeof(buff));
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "the-access-token");
     khct::cb::LoggerCtx log;
@@ -5309,14 +5634,12 @@ TEST_CASE( "The MQTT task logs each event to kii's logger, and kii's khc logs to
     kii_set_http(&kii, http_ctx.http());
     // The requests are logged by khc, where the application has it log.
     khc_set_logger(&http_ctx.khc, log.get());
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_FAIL; };
     mqtt_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
     mqtt_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -5347,11 +5670,16 @@ TEST_CASE( "The MQTT task logs each event to kii's logger, and kii's khc logs to
     }
 
     SECTION("CONNACK accepting as information, and refusing as a warning") {
+        // Connecting, CONNECT and CONNACK are one step.
+        mqtt_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
         serve_stream(mqtt_ctx, std::string("\x20\x02\x00\x00", 4), served);
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        _mqtt_state_reconnect(&state);
         served = 0;
         serve_stream(mqtt_ctx, std::string("\x20\x02\x00\x05", 4), served);
-        _mqtt_state_recv_connack(&state);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
         CHECK( log.lines == Lines{
             { EBISU_LOG_INFO, "MQTT task: KII_MQTT_EVENT_CONNACK, detail 0" },
             { EBISU_LOG_WARNING, "MQTT task: KII_MQTT_EVENT_CONNACK, detail 5" } } );
@@ -5360,9 +5688,11 @@ TEST_CASE( "The MQTT task logs each event to kii's logger, and kii's khc logs to
     SECTION("SUBACK granting as information, and refusing as a warning") {
         kii_set_mqtt_qos(&kii, KII_MQTT_QOS_1);
         serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x01\x01", 5), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         served = 0;
         serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x01\x80", 5), served);
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         CHECK( log.lines == Lines{
             { EBISU_LOG_INFO, "MQTT task: KII_MQTT_EVENT_SUBACK, detail 1" },
@@ -5389,17 +5719,20 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
 
     std::vector<std::pair<kii_mqtt_event_t, uint32_t>> events;
     kii_set_cb_mqtt_event(&kii, [](kii_mqtt_event_t event, uint32_t detail, void* userdata) {
         ((std::vector<std::pair<kii_mqtt_event_t, uint32_t>>*)userdata)->emplace_back(event, detail);
     }, &events);
 
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     size_t served = 0;
 
     int pushes = 0;
@@ -5432,10 +5765,10 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
             events.clear();
             served = 0;
             serve_stream(mqtt_ctx, connack.bytes + suback, served);
-            state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-            _mqtt_state_recv_connack(&state);
+            ready_to_connect(&state, mqtt_ctx);
+            _mqtt_state_sock_connect(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
-            CHECK( state.mqtt_connected == false );
+            CHECK( mqtt_ctx.kmqtt._mqtt_connected == false );
             CHECK( served == connack.header );
             CHECK( events == std::vector<std::pair<kii_mqtt_event_t, uint32_t>>({
                     { KII_MQTT_EVENT_UNEXPECTED_PACKET, 0x20 } }) );
@@ -5444,9 +5777,9 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
         events.clear();
         served = 0;
         serve_stream(mqtt_ctx, std::string("\x20\x02\x00\x00", 4) + suback, served);
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_SEND_SUBSCRIBE );
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
         CHECK( served == 4 );
     }
 
@@ -5465,7 +5798,7 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
             served = 0;
             pushes = 0;
             serve_stream(mqtt_ctx, packet.bytes + publish, served);
-            state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
             _mqtt_state_recv_suback(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
             CHECK( served == packet.header );
@@ -5476,7 +5809,7 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
         events.clear();
         served = 0;
         serve_stream(mqtt_ctx, suback + publish, served);
-        state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
         _mqtt_state_recv_suback(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         CHECK( served == suback.length() );
@@ -5495,11 +5828,11 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
             served = 0;
             pushes = 0;
             serve_stream(mqtt_ctx, packet.bytes + publish, served);
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
-            state.pingresp_received = false;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+            mqtt_ctx.kmqtt._pingresp_received = false;
             _mqtt_state_recv_ready(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
-            CHECK( state.pingresp_received == false );
+            CHECK( mqtt_ctx.kmqtt._pingresp_received == false );
             CHECK( served == packet.header );
             CHECK( events == std::vector<std::pair<kii_mqtt_event_t, uint32_t>>({
                     { KII_MQTT_EVENT_UNEXPECTED_PACKET, 0xd0 } }) );
@@ -5509,14 +5842,13 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
         served = 0;
         pushes = 0;
         serve_stream(mqtt_ctx, std::string("\xd0\x00", 2) + publish, served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
-        state.pingresp_received = false;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+        mqtt_ctx.kmqtt._pingresp_received = false;
         _mqtt_state_recv_ready(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
-        CHECK( state.pingresp_received == true );
+        CHECK( mqtt_ctx.kmqtt._pingresp_received == true );
         _mqtt_state_recv_ready(&state);
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         CHECK( pushes == 1 );
         CHECK( served == 2 + publish.length() );
         CHECK( events.empty() );
@@ -5596,9 +5928,14 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
 
     std::vector<std::pair<kii_mqtt_event_t, uint32_t>> events;
     kii_set_cb_mqtt_event(&kii, [](kii_mqtt_event_t event, uint32_t detail, void* userdata) {
@@ -5608,14 +5945,12 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
         return events == std::vector<std::pair<kii_mqtt_event_t, uint32_t>>({ { event, detail } });
     };
 
-    khct::cb::SockCtx mqtt_ctx;
     std::string sent;
     mqtt_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     size_t served = 0;
 
     std::vector<std::string> pushed;
@@ -5633,15 +5968,21 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
         pushed.clear();
         served = 0;
     };
-    // A message as it comes while the task waits, read to its end.
+    // A message as it comes while the task waits, read to its end in the
+    // same wait.
     auto receive = [&](const std::string& packet) {
         reset();
         serve_stream(mqtt_ctx, packet, served);
-        state.info.task_state = KII_MQTT_ST_RECV_READY;
+        as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         _mqtt_state_recv_ready(&state);
-        if (state.info.task_state == KII_MQTT_ST_RECV_MSG) {
-            _mqtt_state_recv_msg(&state);
-        }
+    };
+    // CONNECT on a new connection, and what comes for CONNACK.
+    auto connect_with = [&](const std::string& packet) {
+        _mqtt_state_reconnect(&state);
+        reset();
+        serve_stream(mqtt_ctx, packet, served);
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
     };
     const std::string next = publish_packet("topic", "next");
 
@@ -5660,12 +6001,9 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
             CHECK( served == 1 + length.size() );
             CHECK( told(KII_MQTT_EVENT_RECV_FAILED, KII_MQTT_ST_RECV_READY) );
 
-            reset();
-            serve_stream(mqtt_ctx, "\x20" + length, served);
-            state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-            _mqtt_state_recv_connack(&state);
+            connect_with("\x20" + length);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
-            CHECK( told(KII_MQTT_EVENT_RECV_FAILED, KII_MQTT_ST_RECV_CONNACK) );
+            CHECK( told(KII_MQTT_EVENT_RECV_FAILED, KII_MQTT_ST_SOCK_CONNECT) );
         }
         // As short as it can be, in each number of bytes, it is taken.
         receive(publish_packet("t", std::string(125, 'x')));
@@ -5694,16 +6032,13 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
     SECTION("CONNACK and SUBACK with flags") {
         for (int flags = 1; flags < 16; ++flags) {
             INFO("flags " << flags);
-            reset();
-            serve_stream(mqtt_ctx, std::string(1, (char)(0x20 | flags)) + std::string("\x02\x00\x00", 3), served);
-            state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-            _mqtt_state_recv_connack(&state);
+            connect_with(std::string(1, (char)(0x20 | flags)) + std::string("\x02\x00\x00", 3));
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
             CHECK( told(KII_MQTT_EVENT_UNEXPECTED_PACKET, 0x20 | flags) );
 
             reset();
             serve_stream(mqtt_ctx, std::string(1, (char)(0x90 | flags)) + std::string("\x03\x00\x01\x00", 4), served);
-            state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
             _mqtt_state_recv_suback(&state);
             CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
             CHECK( told(KII_MQTT_EVENT_UNEXPECTED_PACKET, 0x90 | flags) );
@@ -5728,13 +6063,10 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
         };
         for (const auto& c : cases) {
             INFO(c.name);
-            reset();
             kii_set_mqtt_clean_session(&kii, c.clean_session);
-            serve_stream(mqtt_ctx, std::string("\x20\x02", 2) + (char)c.flags + (char)c.return_code, served);
-            state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-            _mqtt_state_recv_connack(&state);
+            connect_with(std::string("\x20\x02", 2) + (char)c.flags + (char)c.return_code);
             if (c.taken) {
-                CHECK( state.info.task_state == KII_MQTT_ST_SEND_SUBSCRIBE );
+                CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
                 CHECK( told(KII_MQTT_EVENT_CONNACK, c.return_code) );
             } else {
                 CHECK( state.info.task_state == KII_MQTT_ST_RECONNECT );
@@ -5742,13 +6074,10 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
             }
         }
         // MQTT 3.1 has a byte there that it doesn't use.
-        reset();
         kii_set_mqtt_clean_session(&kii, true);
         kii_set_mqtt_version(&kii, KII_MQTT_VERSION_3_1);
-        serve_stream(mqtt_ctx, std::string("\x20\x02\xff\x00", 4), served);
-        state.info.task_state = KII_MQTT_ST_RECV_CONNACK;
-        _mqtt_state_recv_connack(&state);
-        CHECK( state.info.task_state == KII_MQTT_ST_SEND_SUBSCRIBE );
+        connect_with(std::string("\x20\x02\xff\x00", 4));
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_SUBACK );
     }
 
     SECTION("SUBACK's return code, a QoS no higher than asked for, or a refusal") {
@@ -5758,7 +6087,7 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
                 INFO("asked " << (int)asked << ", return code " << code);
                 reset();
                 serve_stream(mqtt_ctx, std::string("\x90\x03\x00\x01", 4) + (char)code, served);
-                state.info.task_state = KII_MQTT_ST_RECV_SUBACK;
+                as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_SUBACK);
                 _mqtt_state_recv_suback(&state);
                 if (code <= (int)asked) {
                     CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
@@ -5889,18 +6218,21 @@ TEST_CASE( "The message callback gets what the PUBLISH carried" ) {
     char mqtt_buff[64];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
     kii._keep_alive_interval = 300;
+    // A receive timeout below the keep-alive, which kmqtt needs to connect.
+    mqtt_ctx.set_to_recv(15);
 
-    khct::cb::SockCtx mqtt_ctx;
     std::string sent;
     mqtt_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
         *out_sent_length = length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
     size_t served = 0;
 
     // What the callback got, copied, as it is good only until the callback
@@ -5937,22 +6269,21 @@ TEST_CASE( "The message callback gets what the PUBLISH carried" ) {
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
     // A message as it comes while the task waits, read to its end, or while it
-    // waits for SUBACK.
+    // subscribes, before SUBACK, which the same step reads after it.
     auto receive = [&](const std::string& packet, kii_mqtt_task_state_t waiting) {
         got.clear();
         sent.clear();
         served = 0;
-        serve_stream(mqtt_ctx, packet, served);
-        state.info.task_state = waiting;
+        const std::string stream = waiting == KII_MQTT_ST_RECV_SUBACK ? packet + suback_qos0 : packet;
+        serve_stream(mqtt_ctx, stream, served);
+        as_connected(&state, mqtt_ctx, waiting);
         if (waiting == KII_MQTT_ST_RECV_SUBACK) {
             _mqtt_state_recv_suback(&state);
         } else {
             _mqtt_state_recv_ready(&state);
         }
-        REQUIRE( state.info.task_state == KII_MQTT_ST_RECV_MSG );
-        _mqtt_state_recv_msg(&state);
-        CHECK( state.info.task_state == waiting );
-        CHECK( served == packet.length() );
+        CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
+        CHECK( served == stream.length() );
         REQUIRE( got.size() == 1 );
         return got[0];
     };
@@ -6071,7 +6402,9 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     strcpy(kii._author.author_id, "th.1");
     khct::cb::PushCtx push_ctx;
     std::vector<std::string> pushed;
@@ -6102,6 +6435,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     int skipped_states = 0;
     uint64_t now_ms = 0;
     int task_waits_of_a_second = 0;
+    int task_waits_of_a_turn = 0;
     // Set, a call still waiting after this many waits of its own with no task
     // running is let go, with a result no path gives, rather than wait for
     // good.
@@ -6113,6 +6447,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
         now_ms += ms;
         if (in_task) {
             task_waits_of_a_second += ms == 1000 ? 1 : 0;
+            task_waits_of_a_turn += ms == KII_MQTT_RECV_WAIT_TURN_MS ? 1 : 0;
             return;
         }
         if (!task_runs || state.info.task_state >= KII_MQTT_ST_ERR_EXIT) {
@@ -6137,8 +6472,8 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
         in_task = false;
     };
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
 
-    khct::cb::SockCtx mqtt_ctx;
     std::string sent;
     int sends = 0;
     // Whether each send that starts a PUBLISH fails, in turn, until there are
@@ -6175,7 +6510,6 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
         return EBISU_SOCK_OK;
     };
     mqtt_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     kii_mqtt_endpoint_t endpoint;
     memset(&endpoint, 0, sizeof(endpoint));
@@ -6188,9 +6522,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     REQUIRE( kii_start_mqtt_task_with_endpoint(&kii, &endpoint, 0) == KII_ERR_OK );
     _init_mqtt_state(&kii, &state);
     // Connected and subscribed.
-    state.sock_connected = true;
-    state.mqtt_connected = true;
-    state.info.task_state = KII_MQTT_ST_RECV_READY;
+    as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
 
     const std::string connack("\x20\x02\x00\x00", 4);
     const std::string suback("\x90\x03\x00\x01\x00", 5);
@@ -6238,7 +6570,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     }
 
     SECTION("identifiers go round from 2, skipping 0 and SUBSCRIBE's 1") {
-        kii._mqtt_pub_last_id = 65534;
+        mqtt_ctx.kmqtt._last_id = 65534;
         to_task.push_back(puback(65535));
         CHECK( kii_mqtt_publish(&kii, "t", "", 0, KII_MQTT_QOS_1, false, 1000) == KII_ERR_OK );
         to_task.push_back(puback(2));
@@ -6394,7 +6726,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
         CHECK( kii_mqtt_publish(&kii, "t", "x", 1, KII_MQTT_QOS_1, false, 500) == KII_ERR_TIMEOUT );
         CHECK( sent == publish_qos1_packet("t", 2, "x") );
         CHECK( kii._mqtt_pub_state == KII_MQTT_PUB_FREE );
-        CHECK( kii._mqtt_pub_unacked_from == 2 );
+        CHECK( mqtt_ctx.kmqtt._unacked_first == 2 );
         CHECK( kii._mqtt_pub.topic == nullptr );
         CHECK( kii._mqtt_pub.payload == nullptr );
         CHECK( logged(EBISU_LOG_WARNING, "no PUBACK of message 2 within 500 ms") );
@@ -6427,9 +6759,18 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
             CHECK( kii._mqtt_pub_state == KII_MQTT_PUB_FREE );
         }
 
+        SECTION("nor does it end the next's wait for its own") {
+            to_task.push_back(puback(2));
+            CHECK( kii_mqtt_publish(&kii, "t", "z", 1, KII_MQTT_QOS_1, false, 500) == KII_ERR_TIMEOUT );
+            CHECK( sent == publish_qos1_packet("t", 3, "z") );
+            CHECK( to_task.empty() );
+            CHECK( events.empty() );
+        }
+
         SECTION("several in a row leave the first to tell from") {
             CHECK( kii_mqtt_publish(&kii, "t", "z", 1, KII_MQTT_QOS_1, false, 500) == KII_ERR_TIMEOUT );
-            CHECK( kii._mqtt_pub_unacked_from == 2 );
+            CHECK( mqtt_ctx.kmqtt._unacked_first == 2 );
+            CHECK( mqtt_ctx.kmqtt._unacked_last == 3 );
             to_task.push_back(puback(3));
             to_task.push_back(puback(2));
             to_task.push_back(puback(4));
@@ -6458,7 +6799,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
             REQUIRE( to_task.empty() );
             CHECK( subscribe_sent() );
             CHECK( sent.find(publish_qos1_packet("t", 2, "x", 0x3a)) == std::string::npos );
-            CHECK( kii._mqtt_pub_unacked_from == 0 );
+            CHECK( mqtt_ctx.kmqtt._unacked_first == 0 );
             CHECK( kii_mqtt_publish(&kii, "t", "y", 1, KII_MQTT_QOS_0, false, 500) == KII_ERR_OK );
             CHECK( ends_with(sent, publish_packet("t", "y")) );
             // Its PUBACK on this one would be of nothing sent on it.
@@ -6471,10 +6812,11 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     }
 
     SECTION("a late PUBACK is told from the identifiers given, round from 65535 to 2") {
-        kii._mqtt_pub_last_id = 65533;
+        mqtt_ctx.kmqtt._last_id = 65533;
         CHECK( kii_mqtt_publish(&kii, "t", "a", 1, KII_MQTT_QOS_1, false, 500) == KII_ERR_TIMEOUT );
         CHECK( kii_mqtt_publish(&kii, "t", "b", 1, KII_MQTT_QOS_1, false, 500) == KII_ERR_TIMEOUT );
-        CHECK( kii._mqtt_pub_unacked_from == 65534 );
+        CHECK( mqtt_ctx.kmqtt._unacked_first == 65534 );
+        CHECK( mqtt_ctx.kmqtt._unacked_last == 65535 );
         // Both late ones, then its own.
         to_task.push_back(puback(65535));
         to_task.push_back(puback(65534));
@@ -6484,10 +6826,15 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
         CHECK( sent == publish_qos1_packet("t", 2, "c") );
         CHECK( events.empty() );
         // One not given yet, and the two MQTT and SUBSCRIBE keep, are none of them.
+        CHECK( mqtt_ctx.kmqtt._unacked_last == 2 );
         for (uint16_t id : { (uint16_t)3, (uint16_t)0, (uint16_t)1, (uint16_t)65533 }) {
             CAPTURE( id );
             events.clear();
-            state.info.task_state = KII_MQTT_ST_RECV_READY;
+            // On the connection they were given on, still: the last refusal
+            // ended it.
+            as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
+            mqtt_ctx.kmqtt._unacked_first = 65534;
+            mqtt_ctx.kmqtt._unacked_last = 2;
             to_task.clear();
             to_task.push_back(puback(id));
             in_task = true;
@@ -6495,14 +6842,14 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
             in_task = false;
             REQUIRE_FALSE( events.empty() );
             CHECK( events.front() == std::make_pair(KII_MQTT_EVENT_UNEXPECTED_PACKET, (uint32_t)0x40) );
-            // On the connection it was on, still.
-            kii._mqtt_pub_unacked_from = 65534;
         }
     }
 
-    // The task doesn't wait a second after a receive that timed out, as it does
-    // otherwise, when a message was given meanwhile.
-    SECTION("a message given while the task receives is sent without the task's wait") {
+    // The wait after a receive that timed out is the client's, which knows
+    // nothing of messages given meanwhile, and lasts no longer than the turn
+    // the task asks it to wait: a message given while the task receives is
+    // sent a turn after the receive, not a second.
+    SECTION("a message given while the task receives is sent a turn after it") {
         int receives = 0;
         mqtt_ctx.on_recv = [&](void*, char*, size_t, size_t*) {
             if (receives++ == 0) {
@@ -6515,8 +6862,11 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
         kii._mqtt_pub.payload = "x";
         kii._mqtt_pub.payload_length = 1;
         kii._mqtt_pub.qos = KII_MQTT_QOS_0;
+        in_task = true;
         _mqtt_state_recv_ready(&state);
+        in_task = false;
         CHECK( task_waits_of_a_second == 0 );
+        CHECK( task_waits_of_a_turn == 1 );
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         _mqtt_state_recv_ready(&state);
         CHECK( state.info.task_state == KII_MQTT_ST_SEND_PUBLISH );
@@ -6524,11 +6874,6 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
         _mqtt_state_send_publish(&state);
         CHECK( sent == publish_packet("t", "x") );
         CHECK( kii._mqtt_pub_state == KII_MQTT_PUB_DONE );
-
-        // With none, it waits.
-        kii._mqtt_pub_state = KII_MQTT_PUB_FREE;
-        _mqtt_state_recv_ready(&state);
-        CHECK( task_waits_of_a_second == 1 );
     }
 
     SECTION("a message not done when the task ends fails, and so does any call after") {
@@ -6606,8 +6951,10 @@ TEST_CASE( "With a socket that can wait, the task waits for a packet a turn at a
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
-    kii_set_mqtt_to_sock_recv(&kii, 15);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
+    mqtt_ctx.set_to_recv(15);
     kii._keep_alive_interval = 0;
     khct::cb::LockCtx lock;
     kii_set_mqtt_lock(&kii, lock.get());
@@ -6616,8 +6963,8 @@ TEST_CASE( "With a socket that can wait, the task waits for a packet a turn at a
     sys.on_delay_ms = [&task_waits](uint32_t) { ++task_waits; };
     sys.ops.monotonic_ms = NULL;
     kii_set_system(&kii, sys.system());
+    mqtt_ctx.set_system(sys.system());
 
-    khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.ops.recv_wait = khct::cb::mock_recv_wait;
     // The turns it waited, and in which one, from 1, a packet arrives, or a
     // message is given to send.
@@ -6643,47 +6990,49 @@ TEST_CASE( "With a socket that can wait, the task waits for a packet a turn at a
         served += *out_actual_length;
         return EBISU_SOCK_OK;
     };
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
-    state.info.task_state = KII_MQTT_ST_RECV_READY;
+    as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
     // As kii is built. A packet or a message comes at the fourth turn at the
     // latest, which has to be within the receive timeout.
     const uint32_t turn = KII_MQTT_RECV_WAIT_TURN_MS;
     REQUIRE( 4 * turn < 15000 );
+    REQUIRE( 15000 % turn == 0 );
+    // Each step of the task's waits a turn, the client's wait given a turn's
+    // timeout, so that a message given meanwhile is sent at the next step.
+    auto steps = [&state](size_t n) {
+        for (size_t i = 0; i < n; ++i) {
+            _mqtt_state_recv_ready(&state);
+        }
+    };
 
     SECTION("for the receive timeout, with nothing arriving, without receiving") {
-        _mqtt_state_recv_ready(&state);
-        // The last turn only as long as what is left of the timeout.
-        std::vector<uint32_t> expected(15000 / turn, turn);
-        if (15000 % turn != 0) {
-            expected.push_back(15000 % turn);
-        }
-        CHECK( turns == expected );
+        steps(15000 / turn);
+        CHECK( turns == std::vector<uint32_t>(15000 / turn, turn) );
         CHECK( receives == 0 );
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         // As a receive that timed out, with no wait after it.
-        CHECK( state.elapsed_time_ms == 15000 );
+        CHECK( mqtt_ctx.kmqtt._elapsed_ms == 15000 );
         CHECK( task_waits == 0 );
     }
 
     SECTION("until a packet arrives, which it then receives") {
         packet_at = 3;
-        state.pingresp_received = false;
-        _mqtt_state_recv_ready(&state);
+        mqtt_ctx.kmqtt._pingresp_received = false;
+        steps(3);
         CHECK( turns.size() == 3 );
         CHECK( receives == 2 );
-        CHECK( state.pingresp_received );
+        CHECK( mqtt_ctx.kmqtt._pingresp_received );
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
     }
 
     SECTION("until a message is given, which it then sends") {
         message_at = 4;
-        _mqtt_state_recv_ready(&state);
+        steps(4);
         CHECK( turns.size() == 4 );
         CHECK( receives == 0 );
-        CHECK( state.elapsed_time_ms == 4 * turn );
+        CHECK( mqtt_ctx.kmqtt._elapsed_ms == 4 * turn );
         CHECK( task_waits == 0 );
         CHECK( state.info.task_state == KII_MQTT_ST_RECV_READY );
         _mqtt_state_recv_ready(&state);
@@ -6692,21 +7041,23 @@ TEST_CASE( "With a socket that can wait, the task waits for a packet a turn at a
     }
 
     SECTION("for ever without a receive timeout") {
-        kii_set_mqtt_to_sock_recv(&kii, 0);
+        mqtt_ctx.set_to_recv(0);
         packet_at = 1000;
-        _mqtt_state_recv_ready(&state);
+        steps(1000);
         CHECK( turns == std::vector<uint32_t>(1000, turn) );
         CHECK( receives == 2 );
     }
 
-    // Where no message can be given, it receives, as a socket without
-    // recv_wait does.
+    // Where no message can be given, the step waits as long as a receive
+    // does. The client's wait, with a socket that can wait, still waits a
+    // turn at a time, then receives what has arrived.
     SECTION("not without a lock") {
         kii_set_mqtt_lock(&kii, NULL);
-        state.pingresp_received = false;
+        mqtt_ctx.kmqtt._pingresp_received = false;
+        packet_at = 3;
         _mqtt_state_recv_ready(&state);
-        CHECK( turns.empty() );
+        CHECK( turns == std::vector<uint32_t>(3, turn) );
         CHECK( receives == 2 );
-        CHECK( state.pingresp_received );
+        CHECK( mqtt_ctx.kmqtt._pingresp_received );
     }
 }

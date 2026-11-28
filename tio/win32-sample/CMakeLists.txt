@@ -5,7 +5,7 @@
 add_executable(win32app example.c)
 
 target_include_directories(win32app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(win32app PRIVATE ebisu_schannel ebisu_win32 ebisu_loggers tio khc)
+target_link_libraries(win32app PRIVATE ebisu_schannel ebisu_win32 ebisu_loggers tio khc kmqtt)
 # gnu11 without -pedantic, like the linux sample: an application, built against
 # the Windows headers, which use Microsoft extensions such as nameless unions.
 # mingw-w64's headers mark those so that -pedantic lets them pass, and with
@@ -26,7 +26,7 @@ get_target_property(tio_type tio TYPE)
 if(tio_type STREQUAL "SHARED_LIBRARY")
     add_custom_command(TARGET win32app POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:tio> $<TARGET_FILE:kii> $<TARGET_FILE:khc>
+            $<TARGET_FILE:tio> $<TARGET_FILE:kii> $<TARGET_FILE:khc> $<TARGET_FILE:kmqtt>
             $<TARGET_FILE:jkii> $<TARGET_FILE:ebisu_core>
             $<TARGET_FILE_DIR:win32app>
         VERBATIM)

@@ -372,9 +372,8 @@ void kii_set_http(kii_t* kii, ebisu_http_t* http) {
     kii->_http = http;
 }
 
-void kii_set_mqtt_buff(kii_t* kii, char* buff, size_t buff_size) {
-    kii->_mqtt_buffer = buff;
-    kii->_mqtt_buffer_size = buff_size;
+void kii_set_mqtt(kii_t* kii, ebisu_mqtt_t* mqtt) {
+    kii->_mqtt = mqtt;
 }
 
 void kii_set_mqtt_qos(kii_t* kii, kii_mqtt_qos_t qos) {
@@ -402,8 +401,14 @@ kii_code_t kii_set_mqtt_will(kii_t* kii, const kii_mqtt_will_t* will) {
             return KII_ERR_FAIL;
         }
         // CONNECT carries each with a length of 16 bits.
-        if (strlen(will->topic) > 65535 || will->message_length > 65535) {
+        const size_t topic_length = strlen(will->topic);
+        if (topic_length > 65535 || will->message_length > 65535) {
             return KII_ERR_TOO_LARGE_DATA;
+        }
+        // Published as a message is, so not on a filter, as kii_mqtt_publish()
+        // turns away too, which the MQTT client would refuse to connect with.
+        if (!ebisu_mqtt_is_topic_name(will->topic, topic_length)) {
+            return KII_ERR_FAIL;
         }
     }
     kii->_mqtt_will = will;
@@ -412,14 +417,6 @@ kii_code_t kii_set_mqtt_will(kii_t* kii, const kii_mqtt_will_t* will) {
 
 void kii_set_mqtt_clean_session(kii_t* kii, bool clean_session) {
     kii->_mqtt_clean_session = clean_session;
-}
-
-void kii_set_mqtt_socket(kii_t* kii, ebisu_socket_t* socket) {
-    kii->_mqtt_socket = socket;
-}
-
-void kii_set_mqtt_to_sock_recv(kii_t* kii, uint32_t to_sock_recv_sec) {
-    kii->_mqtt_to_recv_sec = to_sock_recv_sec;
 }
 
 kii_code_t kii_set_mqtt_retry_wait_max(kii_t* kii, uint32_t max_sec) {

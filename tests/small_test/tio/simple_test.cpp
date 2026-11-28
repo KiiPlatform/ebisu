@@ -67,25 +67,25 @@ TEST_CASE( "tio_handler sets the version of MQTT on its kii" ) {
     CHECK( handler._kii._mqtt_version == KII_MQTT_VERSION_3_1 );
 }
 
-TEST_CASE( "tio_handler sets its HTTP client, MQTT socket and system on its kii" ) {
+TEST_CASE( "tio_handler sets its HTTP client, MQTT client and system on its kii" ) {
     tio_handler_t handler;
     tio_handler_init(&handler);
     REQUIRE( handler._kii._http == nullptr );
-    REQUIRE( handler._kii._mqtt_socket == nullptr );
+    REQUIRE( handler._kii._mqtt == nullptr );
     REQUIRE( handler._kii._system == nullptr );
 
     khct::cb::HttpCtx http_ctx;
-    khct::cb::SockCtx mqtt_ctx;
+    khct::cb::MqttCtx mqtt_ctx;
     khct::cb::SystemCtx sys;
     tio_handler_set_http(&handler, http_ctx.http());
-    tio_handler_set_mqtt_socket(&handler, mqtt_ctx.socket());
+    tio_handler_set_mqtt(&handler, mqtt_ctx.mqtt());
     tio_handler_set_system(&handler, sys.system());
     REQUIRE( handler._kii._http == http_ctx.http() );
-    REQUIRE( handler._kii._mqtt_socket == mqtt_ctx.socket() );
+    REQUIRE( handler._kii._mqtt == mqtt_ctx.mqtt() );
     REQUIRE( handler._kii._system == sys.system() );
 
-    tio_handler_set_mqtt_socket(&handler, NULL);
-    REQUIRE( handler._kii._mqtt_socket == nullptr );
+    tio_handler_set_mqtt(&handler, NULL);
+    REQUIRE( handler._kii._mqtt == nullptr );
 }
 
 TEST_CASE( "tio_handler sets the longest wait between attempts on its kii" ) {
@@ -178,15 +178,16 @@ TEST_CASE( "tio_handler_start keep-alive range" ) {
     }
 }
 
-// As kii_start_push_task() does, and turned away before anything of the
-// handler is changed. The keep-alive is 300 unless set, and the receive timeout
-// 0, so a handler that never had the timeout set doesn't start.
-TEST_CASE( "tio_handler_start needs a receive timeout below the keep-alive" ) {
+// The receive timeout is the MQTT client's, which kmqtt checks against the
+// keep-alive as it connects, so the handler starts with one that leaves it no
+// room, as kii_start_push_task() does: kmqtt's suite has the cases.
+TEST_CASE( "tio_handler_start leaves the receive timeout to the MQTT client" ) {
     char buff[64];
     tio_handler_t handler;
     tio_handler_init(&handler);
     khct::set_push_needs(&handler._kii, buff, sizeof(buff));
-    tio_handler_set_mqtt_to_sock_recv(&handler, 0);
+    khct::cb::MqttCtx mqtt_ctx(300);
+    tio_handler_set_mqtt(&handler, mqtt_ctx.mqtt());
     int call_task_create = 0;
     khct::cb::SystemCtx handler_sys;
     handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
@@ -196,49 +197,10 @@ TEST_CASE( "tio_handler_start needs a receive timeout below the keep-alive" ) {
     tio_author_t author = {};
     strcpy(author.author_id, "th.1");
 
-    SECTION("unless set, it is 0") {
-        REQUIRE( handler._keep_alive_interval == 300 );
-        CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_FAIL );
-        CHECK( call_task_create == 0 );
-        CHECK( handler._cb_action == nullptr );
-        CHECK( handler._kii._author.author_id[0] == '\0' );
-    }
-
-    SECTION("set") {
-        const struct {
-            uint32_t keep_alive;
-            uint32_t to_recv;
-            bool starts;
-        } cases[] = {
-            { 300, 15, true },
-            { 2, 1, true },
-            { 0, 0, true },
-            { 300, 300, false },
-            { 300, 301, false },
-            { 1, 1, false },
-        };
-        for (const auto& c : cases) {
-            INFO("keep-alive " << c.keep_alive << ", receive timeout " << c.to_recv);
-            tio_handler_set_keep_alive_interval(&handler, c.keep_alive);
-            tio_handler_set_mqtt_to_sock_recv(&handler, c.to_recv);
-            handler._cb_action = NULL;
-            handler._kii._author.author_id[0] = '\0';
-            call_task_create = 0;
-            if (c.starts) {
-                CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_OK );
-                CHECK( call_task_create == 1 );
-                CHECK( std::string(handler._kii._author.author_id) == "th.1" );
-                // The callback runs no task, which would have said so when it
-                // ended.
-                handler._kii._push_task_running = false;
-            } else {
-                CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_FAIL );
-                CHECK( call_task_create == 0 );
-                CHECK( handler._cb_action == nullptr );
-                CHECK( handler._kii._author.author_id[0] == '\0' );
-            }
-        }
-    }
+    REQUIRE( handler._keep_alive_interval == 300 );
+    CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_OK );
+    CHECK( call_task_create == 1 );
+    CHECK( std::string(handler._kii._author.author_id) == "th.1" );
 }
 
 // Stands in for the platform's task creation: counts the calls and returns the

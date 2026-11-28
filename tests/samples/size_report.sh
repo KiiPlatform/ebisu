@@ -49,7 +49,7 @@ text() {
 configure_build "$work/release" -DCMAKE_BUILD_TYPE=Release
 configure_build "$work/minsizerel" -DCMAKE_BUILD_TYPE=MinSizeRel
 configure_build "$work/min" -DCMAKE_BUILD_TYPE=MinSizeRel -DEBISU_MIN_SIZE=ON
-for lib in core jkii khc kii tio; do
+for lib in core jkii khc kmqtt kii tio; do
     row="| libebisu_$lib.so"
     for b in release minsizerel min; do
         row="$row | $(text "$(find "$work/$b/$lib" -maxdepth 1 -name "libebisu_$lib.so.*.*.*" -type f)")"
@@ -65,6 +65,7 @@ if command -v arm-none-eabi-gcc > /dev/null; then
     # system are left out.
     cat > "$work/thing.c" <<'EOF'
 #include <khc.h>
+#include <kmqtt.h>
 #include <tio.h>
 
 static size_t state_size(void* userdata) { (void)userdata; return 2; }
@@ -97,6 +98,7 @@ static char updater_req_header_buff[1024];
 static tio_handler_t handler;
 static tio_updater_t updater;
 static khc_t handler_http;
+static kmqtt_t handler_mqtt;
 static khc_t updater_http;
 
 int main(void)
@@ -105,11 +107,13 @@ int main(void)
     tio_handler_init(&handler);
     tio_handler_set_app(&handler, "app", "api.example.com");
     tio_handler_set_http_buff(&handler, http_buff, sizeof(http_buff));
-    tio_handler_set_mqtt_buff(&handler, mqtt_buff, sizeof(mqtt_buff));
     khc_init(&handler_http);
     khc_set_stream_buff(&handler_http, stream_buff, sizeof(stream_buff));
     khc_set_resp_header_buff(&handler_http, resp_header_buff, sizeof(resp_header_buff));
     tio_handler_set_http(&handler, &handler_http.base);
+    kmqtt_init(&handler_mqtt);
+    kmqtt_set_buff(&handler_mqtt, mqtt_buff, sizeof(mqtt_buff));
+    tio_handler_set_mqtt(&handler, &handler_mqtt.base);
     tio_handler_set_req_header_buff(&handler, req_header_buff, sizeof(req_header_buff));
     tio_handler_set_keep_alive_interval(&handler, 300);
     if (tio_handler_onboard(&handler, "vid", "pass", NULL, NULL, NULL, NULL) != TIO_ERR_OK) {
@@ -161,7 +165,7 @@ EOF
             -I "$work/$name/prefix/include" -c "$work/thing.c" -o "$work/$name/thing.o"
         arm-none-eabi-gcc "${arm[@]}" -Os "${flags[@]}" --specs=nano.specs --specs=nosys.specs \
             -Wl,--gc-sections -Wl,--fatal-warnings "$work/$name/thing.o" \
-            -L "$work/$name/prefix/lib" -lebisu_tio -lebisu_kii -lebisu_khc -lebisu_jkii \
+            -L "$work/$name/prefix/lib" -lebisu_tio -lebisu_kii -lebisu_kmqtt -lebisu_khc -lebisu_jkii \
             -lebisu_core -o "$work/$name/thing.elf"
         if arm-none-eabi-objdump -h "$work/$name/thing.elf" | grep -q ' \.got '; then
             echo "$name: the program has a global offset table" >&2

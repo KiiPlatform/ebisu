@@ -9,6 +9,7 @@
 #include <ebisu_http_date.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_mqtt.h>
 #include <ebisu_system.h>
 #include "kii_task_callback.h"
 #include <ebisu_clock.h>
@@ -418,12 +419,15 @@ typedef enum kii_mqtt_event_t {
      * code: the QoS it granted, or 0x80 when it refused. */
     KII_MQTT_EVENT_SUBACK,
     /** \brief Sending to the broker failed. The detail is the task's state, a
-     * kii_mqtt_task_state_t, which says what it was sending. */
+     * kii_mqtt_task_state_t, which says what the MQTT client was doing:
+     * KII_MQTT_ST_SOCK_CONNECT for connect, KII_MQTT_ST_RECV_SUBACK for
+     * subscribe, KII_MQTT_ST_RECV_READY for wait, which sends PINGREQ and
+     * PUBACK, or KII_MQTT_ST_SEND_PUBLISH. */
     KII_MQTT_EVENT_SEND_FAILED,
     /** \brief Receiving from the broker failed, or ended partway through a
      * packet, the connection lost, or gave a remaining length MQTT doesn't
      * allow: longer than four bytes, or than it takes. The detail is the
-     * task's state. */
+     * task's state, as for KII_MQTT_EVENT_SEND_FAILED. */
     KII_MQTT_EVENT_RECV_FAILED,
     /** \brief The broker closed the connection while the task waited for a
      * message. The detail is 0. */
@@ -447,8 +451,9 @@ typedef enum kii_mqtt_event_t {
     /** \brief A PINGREQ was still unanswered when the next was due. The detail
      * is the keep-alive, in seconds. */
     KII_MQTT_EVENT_PING_TIMEOUT,
-    /** \brief A message too large for the buffer set by kii_set_mqtt_buff()
-     * was dropped. The detail is its length, after its fixed header. */
+    /** \brief A message too large for the MQTT client's room, kmqtt's buffer
+     * set by kmqtt_set_buff(kmqtt_t*, char*, size_t), was dropped. The detail
+     * is its length, after its fixed header. */
     KII_MQTT_EVENT_MESSAGE_TOO_LARGE,
     /** \brief A message whose topic, or packet identifier, didn't fit in it,
      * or that MQTT doesn't allow: an empty topic, one with a wildcard, U+0000
@@ -463,8 +468,8 @@ typedef enum kii_mqtt_event_t {
  *
  * Called in the task, as it happens, before what follows: the reconnection,
  * the wait or the exit. It must return soon, and not use the kii_t. After
- * KII_MQTT_EVENT_CONNECT_FAILED, _SEND_FAILED or _RECV_FAILED, the MQTT
- * socket's last_error, asked from here, says why.
+ * KII_MQTT_EVENT_CONNECT_FAILED, _SEND_FAILED or _RECV_FAILED, the last_error
+ * of the MQTT client's socket, asked from here, says why.
  *
  * \param [in] event What happened.
  * \param [in] detail More of it, as the event says.
@@ -485,7 +490,8 @@ typedef enum kii_mqtt_qos_t {
 /**
  * \brief A message the MQTT task received: what its PUBLISH packet carried.
  *
- * The pointers are into the buffer set by kii_set_mqtt_buff().
+ * The pointers are into the MQTT client's room: kmqtt's buffer set by
+ * kmqtt_set_buff(kmqtt_t*, char*, size_t).
  */
 typedef struct kii_mqtt_message_t {
     /** \brief The topic it was published on, terminated: the subscription's,
@@ -627,8 +633,8 @@ typedef struct kii_t {
 	char _app_id[KII_APP_ID_MAX_SIZE]; /**< \private */
 	char _app_host[KII_APP_HOST_MAX_SIZE]; /**< \private */
 
-    ebisu_socket_t* _mqtt_socket; /**< \private */
-    uint32_t _mqtt_to_recv_sec; /**< \private */
+    /** \private The MQTT client the push task drives, or NULL. */
+    ebisu_mqtt_t* _mqtt;
 
     ebisu_system_t* _system; /**< \private */
 
@@ -646,8 +652,6 @@ typedef struct kii_t {
     void* _mqtt_message_data; /**< \private */
 
 
-    char* _mqtt_buffer; /**< \private */
-    size_t _mqtt_buffer_size; /**< \private */
     kii_mqtt_qos_t _mqtt_qos; /**< \private */
     const kii_mqtt_will_t* _mqtt_will; /**< \private */
     /** \private The client identifier, or NULL for the endpoint's topic. */
@@ -685,13 +689,6 @@ typedef struct kii_t {
     kii_mqtt_message_t _mqtt_pub;
     /** \private What kii_mqtt_publish() returns for it, once it is done. */
     kii_code_t _mqtt_pub_result;
-    /** \private The packet identifier the last message at QoS 1 was given. */
-    uint16_t _mqtt_pub_last_id;
-    /** \private The packet identifier of the first message at QoS 1 whose
-     * caller stopped waiting for its PUBACK on this connection, or 0 for none:
-     * a PUBACK of it, or of one given since, may still come, and is no
-     * surprise. */
-    uint16_t _mqtt_pub_unacked_from;
 
     char* _rw_buff; /**< \private */
     size_t _rw_buff_size; /**< \private */
@@ -1468,13 +1465,15 @@ void kii_set_cb_mqtt_message(kii_t* kii, KII_CB_MQTT_MESSAGE cb, void* userdata)
  * At most 65535, the largest MQTT can carry. It is taken as a uint32_t
  * rather than a uint16_t so that a larger value is turned away here rather
  * than cut down to its low 16 bits where the function is called.
- * Unless 0, it has to be longer than the receive timeout set by
- * kii_set_mqtt_to_sock_recv(), which then has to be above 0, so at least 2.
+ * Unless 0, kmqtt has it longer than the receive timeout set by
+ * kmqtt_set_socket(kmqtt_t*, ebisu_socket_t*, uint32_t), which then has to be
+ * above 0, so at least 2: the task ends with KII_MQTT_ERR_CLIENT otherwise.
  * \return kii_code_t. KII_ERR_FAIL, with no task started, if
- * keep_alive_interval_sec is larger than 65535, or above 0 with a receive
- * timeout of 0 or not below it, if the message callback, the
- * system's delay_ms, a socket or an operation of one, or a buffer it needs is
- * not set, or if the task of an earlier start is still running. That task runs
+ * keep_alive_interval_sec is larger than 65535, if the message callback, the
+ * system's delay_ms, the MQTT client or an operation of it, the HTTP client
+ * or the buffer it needs is not set, or if the task of an earlier start is
+ * still running. What the MQTT client needs of its own, kmqtt's socket and
+ * buffer, the client checks as the task connects. That task runs
  * until the callback set by kii_set_cb_task_continue() ends it, or an error
  * does, and has finished by the time the callback set by kii_set_cb_task_exit()
  * is called, which may start it again. A task ended any other way, such as by
@@ -1550,12 +1549,13 @@ void kii_set_cb_mqtt_credentials(kii_t* kii, KII_CB_MQTT_CREDENTIALS cb, void* u
  *
  * The task sends it on its connection, as the socket can't be used by two
  * tasks at once. It does so once it is connected and subscribed, between
- * receives. With a socket that has recv_wait, the task waits for each packet
- * KII_MQTT_RECV_WAIT_TURN_MS at a time, 100 milliseconds unless defined
- * otherwise, and sends the message at the end of the turn. Without one,
- * it sends it once the receive under way returns, which with nothing arriving
- * is when the timeout set by kii_set_mqtt_to_sock_recv() runs out, so a
- * shorter timeout has it sent sooner. While the task can't reach the broker,
+ * receives. The task asks the MQTT client to wait KII_MQTT_RECV_WAIT_TURN_MS
+ * at a time, 100 milliseconds unless defined otherwise, and sends the message
+ * at the end of the turn. kmqtt waits so with a socket that has recv_wait.
+ * Without one, it waits until the receive under way returns, which with
+ * nothing arriving is when the receive timeout set by kmqtt_set_socket()
+ * runs out, and the turn more, so a shorter timeout has the message sent
+ * sooner. While the task can't reach the broker,
  * the message waits.
  *
  * At QoS 0, it is done once sent. At QoS 1, once the broker acknowledges it
@@ -2106,28 +2106,6 @@ void kii_set_buff(kii_t* kii, char* buff, size_t buff_size);
 void kii_set_http(kii_t* kii, ebisu_http_t* http);
 
 /**
- * \brief Set buffer used to parse MQTT message.
-
- * This method must be called and set valid buffer before calling method
- * kii_start_push_task()
- * The buffer is used to parse MQTT message.
-
- * You can change the size of buffer depending on the request/ response size.
- * It must be enough large to store whole message send by MQTT.
- * Typically, 1024 bytes is enough.
- * However it varies depending on your data schema used to define Commands.
- * Avoid defining large Commands.
- *
- * The messages kii_mqtt_publish() is given are sent through it too, a
- * buffer's worth at a time, so it needn't hold them whole.
-
- * \param [out] kii kii_t instance.
- * \param [in] buff Pointer to the buffer.
- * \param [in] buff_size Size of the buffer.
- */
-void kii_set_mqtt_buff(kii_t* kii, char* buff, size_t buff_size);
-
-/**
  * \brief Set the quality of service the push task subscribes with.
  *
  * QoS 0 by default. With QoS 1, a message the sender asks to be sent at QoS 1
@@ -2137,7 +2115,7 @@ void kii_set_mqtt_buff(kii_t* kii, char* buff, size_t buff_size);
  * message at QoS 1 when its "mqtt" object has "qos": 1. A message is sent at
  * the lower of the two. Set it before starting the task.
  *
- * A message too large for the buffer set by kii_set_mqtt_buff() is still
+ * A message too large for the MQTT client's room, kmqtt's buffer, is still
  * dropped, and at QoS 1 acknowledged all the same, as it would never fit.
  *
  * \param [out] kii kii_t instance.
@@ -2151,15 +2129,16 @@ void kii_set_mqtt_qos(kii_t* kii, kii_mqtt_qos_t qos);
  * The broker publishes it if the task's connection is lost, rather than ended
  * with DISCONNECT, which the task sends when it stops: other clients can tell
  * that the device went away. Each CONNECT carries it, and the buffer set by
- * kii_set_mqtt_buff() has to hold it too, its topic and message. Set it before
+ * kmqtt_set_buff(kmqtt_t*, char*, size_t) has to hold it too, its topic and message. Set it before
  * starting the task.
  *
  * \param [out] kii kii_t instance.
  * \param [in] will The will, which is kept as a pointer, so it and what it
  * points to have to outlive the task, or NULL for none, the default.
  * \return KII_ERR_TOO_LARGE_DATA for a topic or message longer than 65535
- * bytes, KII_ERR_FAIL for one without a topic, with a NULL message of some
- * length, or with a QoS that isn't one; changing nothing.
+ * bytes, KII_ERR_FAIL for one without a topic, with a topic a message can't
+ * be published on, as ebisu_mqtt_is_topic_name() says, with a NULL message of
+ * some length, or with a QoS that isn't one; changing nothing.
  */
 kii_code_t kii_set_mqtt_will(kii_t* kii, const kii_mqtt_will_t* will);
 
@@ -2179,58 +2158,25 @@ kii_code_t kii_set_mqtt_will(kii_t* kii, const kii_mqtt_will_t* will);
 void kii_set_mqtt_clean_session(kii_t* kii, bool clean_session);
 
 /**
- * \brief Set the socket the MQTT task connects to the broker on.
+ * \brief Set the MQTT client the push task drives.
  *
- * It must be blocking, with a send timeout, and with a receive timeout the same
- * as given to kii_set_mqtt_to_sock_recv(): the task sends PINGREQ when the
- * keep-alive interval requires between receives that time out.
- *
- * Its recv returns EBISU_SOCK_FAIL when the receive timeout runs out with
- * nothing received: the task takes EBISU_SOCK_OK with 0 bytes for the end of
- * the stream, and connects again.
- *
- * While the task waits for the next message, an EBISU_SOCK_FAIL from recv
- * comes routinely from the timeout on an idle connection, and also from a lost
- * connection. Only the socket can tell which, so the task asks its
- * recv_timed_out. If that returns false, the task closes the socket and
- * connects again. If it returns true, the task goes on waiting, and sends
- * PINGREQ when the keep-alive interval requires. If the socket has no
- * recv_timed_out, every such EBISU_SOCK_FAIL is taken for a timeout. A lost
- * connection is then noticed only when a PINGREQ cannot be sent or goes
- * unanswered, so with a keep-alive interval of 0 it is not noticed at all.
- *
- * recv_timed_out is asked only in that wait. A receive that fails partway
- * through a message, or while waiting for the broker to answer CONNECT or
- * SUBSCRIBE, makes the task connect again whatever the cause.
+ * An ebisu_mqtt_t, as ebisu_mqtt.h describes: kmqtt's, the base of a kmqtt_t
+ * set up with kmqtt_init(kmqtt_t*) and given its socket and buffer with
+ * kmqtt_set_socket(kmqtt_t*, ebisu_socket_t*, uint32_t) and
+ * kmqtt_set_buff(kmqtt_t*, char*, size_t), or another. The task connects,
+ * subscribes, publishes and waits with it from its own task, so what is the
+ * client's own, such as kmqtt's socket, buffer, system and logger, is set on
+ * it.
  *
  * With a lock set by kii_set_mqtt_lock(), for kii_mqtt_publish(), the task
- * waits for the next message with the socket's recv_wait, if it has one,
- * KII_MQTT_RECV_WAIT_TURN_MS at a time, and receives only once something has
- * come. A message to publish then waits no longer than a turn.
+ * asks the client to wait KII_MQTT_RECV_WAIT_TURN_MS at a time, and sends a
+ * message given meanwhile at the end of the turn. kmqtt waits so with a
+ * socket that has recv_wait, and as long as a receive does without one.
  *
  * \param [out] kii kii_t instance.
- * \param [in] socket The socket. It has to outlive the task.
+ * \param [in] mqtt The client, or NULL for none. It has to outlive the task.
  */
-void kii_set_mqtt_socket(kii_t* kii, ebisu_socket_t* socket);
-
-/**
- * \brief Set timeout of receiving data from socket user for MQTT(S)
- *
- * The MQTT task sends PINGREQ between receives, early enough that a receive
- * running into this timeout still ends within the keep-alive. So with a
- * keep-alive, the timeout has to be above 0 and below it:
- * kii_start_push_task() and kii_start_mqtt_task_with_endpoint() fail with
- * KII_ERR_FAIL otherwise. 0, the default, would have a receive on an idle
- * connection wait until the broker closed it. Without a monotonic_ms in the
- * system set by kii_set_system(), the time since the last packet is also
- * estimated from it. Set it before starting the task.
- * The recv of the socket set by kii_set_mqtt_socket()
- * must have same timeout specified by to_sock_recv_sec.
- *
- * \param [out] kii kii_t instance.
- * \param [in] to_sock_recv_sec Socket recv timeout in seconds.
- */
-void kii_set_mqtt_to_sock_recv(kii_t* kii, uint32_t to_sock_recv_sec);
+void kii_set_mqtt(kii_t* kii, ebisu_mqtt_t* mqtt);
 
 /**
  * \brief Set the longest wait between the push task's attempts to reach the
@@ -2258,12 +2204,15 @@ kii_code_t kii_set_mqtt_retry_wait_max(kii_t* kii, uint32_t max_sec);
  * \brief Set the system: tasks, delays and a monotonic clock.
  *
  * The MQTT task is created with its task_create, and waits with its delay_ms.
- * If it has a monotonic_ms, the task times the keep-alive by it. Otherwise it
- * estimates the time by adding up its waits and receive timeouts, which misses
- * the time spent elsewhere, such as in the push callback.
+ * If it has a monotonic_ms, the task times how long a connection has stayed
+ * subscribed by it, for the waits between attempts. Otherwise it estimates the
+ * time by adding up the waits it asks the MQTT client for.
  *
- * Requests don't: the HTTP client set by kii_set_http() has its own, as
- * khc_set_system(khc_t*, ebisu_system_t*) sets khc's.
+ * Requests and the MQTT connection don't: the HTTP client set by
+ * kii_set_http() and the MQTT client set by kii_set_mqtt() have their own, as
+ * khc_set_system(khc_t*, ebisu_system_t*) and
+ * kmqtt_set_system(kmqtt_t*, ebisu_system_t*) set khc's and kmqtt's, by which
+ * kmqtt times the keep-alive.
  *
  * \param [out] kii kii_t instance.
  * \param [in] system The system. It has to outlive kii.
@@ -2322,12 +2271,12 @@ void kii_set_cb_task_continue(kii_t* kii, KII_CB_TASK_CONTINUE cb_continue, void
 
  * Task exits when the task is discontinued by KII_CB_TASK_CONTINUE callback or
  * un-recoverble error occurs.
- * If it has a connection to the MQTT broker open, it closes it first with the
- * close of the socket set by kii_set_mqtt_socket(), so exit_cb is called with no
- * MQTT connection open. On a connection the broker accepted, it sends
- * DISCONNECT before closing it.
- * In exit_cb, you'll need to free memory used for MQTT buffer set by kii_set_mqtt_buff(),
- * the socket set by kii_set_mqtt_socket(), and the userdata passed to
+ * If it has a connection to the MQTT broker open, it ends it first with the
+ * MQTT client's disconnect, so exit_cb is called with no MQTT connection
+ * open: on a connection the broker accepted, kmqtt sends DISCONNECT before
+ * closing it.
+ * In exit_cb, you'll need to free the MQTT client set by kii_set_mqtt(), with
+ * what it holds, such as kmqtt's socket and buffer, and the userdata passed to
  * kii_set_cb_task_continue() and kii_set_cb_task_exit(), in case not yet freed.
 
  * In addition, you may need to call task/ thread termination API.
@@ -2373,7 +2322,10 @@ void kii_set_cb_mqtt_event(kii_t* kii, KII_CB_MQTT_EVENT cb, void* userdata);
  * What is logged of each request as it goes is the HTTP client's: khc's, set
  * by khc_set_logger(khc_t*, ebisu_logger_t*), logs at EBISU_LOG_DEBUG the
  * request's and the response's lines and headers, credentials included, and
- * at EBISU_LOG_WARNING a request that failed.
+ * at EBISU_LOG_WARNING a request that failed. Likewise each MQTT packet is
+ * the MQTT client's: kmqtt's, set by kmqtt_set_logger(kmqtt_t*,
+ * ebisu_logger_t*), logs at EBISU_LOG_DEBUG each it sends and receives, by
+ * its type, with nothing of its payload nor of CONNECT's credentials.
  *
  * \param [out] kii kii_t instance.
  * \param [in] logger The logger, or NULL for none. It has to outlive the
@@ -2519,19 +2471,30 @@ void kii_cancel_request_being_prepared(kii_t* kii);
 
 /**
  * \brief Represents MQTT task state
+ *
+ * The task drives the MQTT client set by kii_set_mqtt() a whole operation at a
+ * time, so it enters a state for each: what 1.x took in several steps, a
+ * packet at a time, is one. The states of those steps keep their values, and
+ * are never entered.
  */
 typedef enum
 {
     KII_MQTT_ST_INSTALL_PUSH, /**< \brief Installing push. */
     KII_MQTT_ST_GET_ENDPOINT, /**< \brief Getting MQTT endpoint. */
-    KII_MQTT_ST_SOCK_CONNECT, /**< \brief Establishing connection. */
-    KII_MQTT_ST_SEND_CONNECT, /**< \brief Sending CONNECT message. */
-    KII_MQTT_ST_RECV_CONNACK, /**< \brief Receiving CONNACK message. */
-    KII_MQTT_ST_SEND_SUBSCRIBE, /**< \brief Sending SUBSCRIBE message. */
-    KII_MQTT_ST_RECV_SUBACK, /**< \brief Receiving SUBACK message. */
-    KII_MQTT_ST_RECV_READY, /**< \brief Ready to recieve message published by Cloud. */
-    KII_MQTT_ST_RECV_MSG, /**< \brief Receiving message published by Cloud. */
-    KII_MQTT_ST_SEND_PINGREQ, /**< \brief Sending PINGREQ message. */
+    /** \brief Connecting to the broker, with the MQTT client's connect:
+     * the connection, CONNECT and CONNACK. */
+    KII_MQTT_ST_SOCK_CONNECT,
+    KII_MQTT_ST_SEND_CONNECT, /**< \brief Not entered: part of KII_MQTT_ST_SOCK_CONNECT. */
+    KII_MQTT_ST_RECV_CONNACK, /**< \brief Not entered: part of KII_MQTT_ST_SOCK_CONNECT. */
+    KII_MQTT_ST_SEND_SUBSCRIBE, /**< \brief Not entered: part of KII_MQTT_ST_RECV_SUBACK. */
+    /** \brief Subscribing, with the MQTT client's subscribe: SUBSCRIBE and
+     * SUBACK. */
+    KII_MQTT_ST_RECV_SUBACK,
+    /** \brief Waiting for what the broker sends, with the MQTT client's wait,
+     * which receives messages, and keeps the connection alive. */
+    KII_MQTT_ST_RECV_READY,
+    KII_MQTT_ST_RECV_MSG, /**< \brief Not entered: part of KII_MQTT_ST_RECV_READY. */
+    KII_MQTT_ST_SEND_PINGREQ, /**< \brief Not entered: part of KII_MQTT_ST_RECV_READY. */
     KII_MQTT_ST_SEND_PUBLISH, /**< \brief Sending the message kii_mqtt_publish() was given. */
     KII_MQTT_ST_RECONNECT, /**< \brief Re-establishing connection. */
     KII_MQTT_ST_ERR_EXIT, /**< \brief Exiting due to un-recoverble error. */
@@ -2546,11 +2509,17 @@ typedef enum
     KII_MQTT_ERR_OK, /**< \brief No errors so far. */
     KII_MQTT_ERR_INSTALLATION, /**< \brief Un-recoverble error in push installation. */
     KII_MQTT_ERR_GET_ENDPOINT, /**< \brief Un-recoverble error in getting MQTT endpoint. */
-    KII_MQTT_ERR_INSUFFICIENT_BUFF, /**< \brief Buffer set by kii_set_mqtt_buff() is too small. */
+    KII_MQTT_ERR_INSUFFICIENT_BUFF, /**< \brief The MQTT client's room is too small for CONNECT or SUBSCRIBE: kmqtt's buffer set by kmqtt_set_buff(), or none. */
     /** \brief The broker refused the credentials of a task started with
      * kii_start_mqtt_task_with_endpoint(), and the callback set by
      * kii_set_cb_mqtt_credentials() gave no new ones, or there is none. */
-    KII_MQTT_ERR_CREDENTIALS
+    KII_MQTT_ERR_CREDENTIALS,
+    /** \brief The MQTT client set by kii_set_mqtt() refused to connect with
+     * what the task gave it, as it would however long the task waited: kmqtt
+     * without a socket, or with a receive timeout that leaves the keep-alive
+     * no room, as kmqtt_set_socket(kmqtt_t*, ebisu_socket_t*, uint32_t)
+     * says. Added after the others, so that they keep their values. */
+    KII_MQTT_ERR_CLIENT
 } kii_mqtt_error_t;
 
 /**
