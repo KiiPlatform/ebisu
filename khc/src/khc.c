@@ -230,6 +230,8 @@ khc_code_t khc_perform(khc_t* khc) {
 }
 
 void khc_init(khc_t* khc) {
+    khc->base.ops = &_khc_http_ops;
+    khc->_handler = NULL;
     // Callbacks.
     khc->_cb_write = NULL;
     khc->_write_data = NULL;
@@ -260,6 +262,7 @@ void khc_reset_except_cb(khc_t* khc) {
     khc->_req_headers = NULL;
     khc->_req_headers_length = 0;
     khc->_host[0] = '\0';
+    khc->_port = 0;
     khc->_path[0] = '\0';
     khc->_method[0] = '\0';
     khc->_req_body_length = KHC_REQ_BODY_LENGTH_UNKNOWN;

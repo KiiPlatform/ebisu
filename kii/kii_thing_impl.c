@@ -10,19 +10,19 @@ kii_code_t _thing_auth(
         const char* vendor_thing_id,
         const char* password)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
     ebisu_strbuf_t path;
     ebisu_strbuf_init(&path, kii->_rw_buff, kii->_rw_buff_size);
     ebisu_strbuf_appendf(&path, "/api/apps/%s/oauth2/token", kii->_app_id);
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers.
@@ -61,8 +61,8 @@ kii_code_t _thing_register(
         const char* password,
         const char* thing_type)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
 
     ebisu_strbuf_t path;
     ebisu_strbuf_init(&path, kii->_rw_buff, kii->_rw_buff_size);
@@ -70,11 +70,11 @@ kii_code_t _thing_register(
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers.
@@ -114,19 +114,19 @@ kii_code_t _thing_refresh(
         kii_t* kii,
         const char* refresh_token)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
     ebisu_strbuf_t path;
     ebisu_strbuf_init(&path, kii->_rw_buff, kii->_rw_buff_size);
     ebisu_strbuf_appendf(&path, "/api/apps/%s/oauth2/token", kii->_app_id);
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers.

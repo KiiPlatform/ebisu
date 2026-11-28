@@ -4,6 +4,7 @@
 #include <mutex.h>
 
 #include "main.h"
+#include "khc.h"
 #include "tio.h"
 #include "tio_task_impl.h"
 #include "tio_socket_impl.h"
@@ -78,7 +79,13 @@ void updater_init(
 
     tio_updater_set_http_buff(updater, buffer, buffer_size);
 
-    tio_updater_set_http_socket(updater, &sock_ssl_ctx->base);
+    /* khc sends the updater's requests on its socket: one updater, so one
+       khc, kept for as long as the program runs. */
+    static khc_t http;
+    khc_init(&http);
+    khc_set_socket(&http, &sock_ssl_ctx->base);
+    khc_set_system(&http, gt202_system());
+    tio_updater_set_http(updater, &http.base);
 
     tio_updater_set_interval(updater, UPDATE_PERIOD_SEC);
 
@@ -142,7 +149,12 @@ void handler_init(
 
     tio_handler_set_system(handler, gt202_system());
 
-    tio_handler_set_http_socket(handler, &http_ssl_ctx->base);
+    /* The same for the handler. */
+    static khc_t http;
+    khc_init(&http);
+    khc_set_socket(&http, &http_ssl_ctx->base);
+    khc_set_system(&http, gt202_system());
+    tio_handler_set_http(handler, &http.base);
     tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
 
     tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);

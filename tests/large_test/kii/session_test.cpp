@@ -123,9 +123,9 @@ TEST_CASE( "The session renews a token the server refuses" ) {
     // What kii sends from here on, to tell how a renewal went about it. It
     // holds tokens and the password, so it is searched and never printed.
     std::string sent;
-    ebisu::ltest::ObservedSocket observed(http_ssl_ctx.http());
-    observed.on_sent = [&sent](const char* data, size_t length) { sent.append(data, length); };
-    kii_set_http_socket(&kii, observed.get());
+    ebisu::ltest::ObservedHttp observed(http_ssl_ctx.http());
+    observed.socket.on_sent = [&sent](const char* data, size_t length) { sent.append(data, length); };
+    kii_set_http(&kii, observed.get());
 
     SECTION("a token onboarding obtained is renewed by onboarding again") {
         // Kii's REST API: the request, whose body was built in the buffer, is

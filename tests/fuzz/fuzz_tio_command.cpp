@@ -1,5 +1,6 @@
 // A command as the handler receives it, with the actions it names run and their
 // results sent.
+#include <khc.h>
 #include <tio.h>
 #include <command_parser.h>
 #include <vector>
@@ -76,11 +77,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     kii_set_buff(&handler._kii, http_buff.data(), http_buff.size());
     kii_set_app_id(&handler._kii, "app");
     kii_set_site(&handler._kii, "api.kii.com");
-    khc_set_resp_header_buff(&handler._kii._khc, resp_header_buff.data(), resp_header_buff.size());
     strcpy(handler._kii._author.author_id, "th.1");
 
     Socket socket = { { &SOCKET_OPS }, 0 };
-    kii_set_http_socket(&handler._kii, &socket.base);
+    khc_t http;
+    khc_init(&http);
+    khc_set_socket(&http, &socket.base);
+    khc_set_resp_header_buff(&http, resp_header_buff.data(), resp_header_buff.size());
+    kii_set_http(&handler._kii, &http.base);
 
     size_t sum = 0;
     _handle_command(&handler, command.data(), command.size(), on_action, &sum);

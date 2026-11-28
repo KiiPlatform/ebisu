@@ -4,6 +4,7 @@
 #include "ebisu_server_clock.h"
 #include "ebisu_version.h"
 #include "ebisu_time.h"
+#include "http_script.h"
 #include "test_callbacks.h"
 
 #include <cstdio>
@@ -399,7 +400,7 @@ struct Client {
     std::string resp;
     size_t resp_pos;
     std::vector<std::pair<int64_t, bool> > times_at_connect;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
 
     explicit Client(ebisu_clock_t* c) : clock(c), next(0), resp_pos(0) {
         kii_init(&kii);
@@ -428,7 +429,7 @@ struct Client {
             return EBISU_SOCK_OK;
         };
         http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-        kii_set_http_socket(&kii, http_ctx.socket());
+        kii_set_http(&kii, http_ctx.http());
     }
 
     kii_code_t get() {

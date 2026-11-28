@@ -49,7 +49,7 @@ int _kii_body_append(
 static void _resource_cleanup(kii_t* kii)
 {
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
 }
 
 kii_code_t kii_api_call_start(
@@ -61,15 +61,15 @@ kii_code_t kii_api_call_start(
 {
     _resource_cleanup(kii);
     
-    khc_set_host(&kii->_khc, kii->_app_host);
-    // Both come from the application. Too long for khc, or with what would
+    _kii_req_set_host(kii, kii->_app_host);
+    // Both come from the application. Too long for kii, or with what would
     // break the request line, the request would go without them.
-    khc_code_t k_res = khc_set_method(&kii->_khc, http_method);
-    if (k_res == KHC_ERR_OK) {
-        k_res = khc_set_path(&kii->_khc, resource_path);
+    kii_code_t k_res = _kii_req_set_method(kii, http_method);
+    if (k_res == KII_ERR_OK) {
+        k_res = _kii_req_set_path(kii, resource_path);
     }
-    if (k_res != KHC_ERR_OK) {
-        return _convert_code(k_res);
+    if (k_res != KII_ERR_OK) {
+        return k_res;
     }
 
     kii_code_t res = _set_app_id_header(kii);
@@ -116,8 +116,8 @@ kii_code_t kii_api_call_set_body_reader(
         _req_headers_free_all(kii);
         return KII_ERR_FAIL;
     }
-    khc_set_cb_read(&kii->_khc, read_cb, userdata);
-    khc_set_req_body_length(&kii->_khc, length);
+    _kii_req_set_reader(kii, read_cb, userdata);
+    _kii_req_set_body_length(kii, length);
     kii->_req_streamed = true;
     return KII_ERR_OK;
 }
@@ -160,7 +160,7 @@ kii_code_t kii_api_call_append_header_or_default(
 kii_code_t kii_api_call_append_header(kii_t* kii, const char* key, const char* value)
 {
     // A line end in either would make it two headers, or the end of them.
-    // khc_perform() would refuse it; refused here, the call fails where the
+    // The HTTP client would refuse it; refused here, the call fails where the
     // header was given.
     if (strpbrk(key, "\r\n") != NULL || strpbrk(value, "\r\n") != NULL) {
         _req_headers_free_all(kii);
@@ -171,7 +171,7 @@ kii_code_t kii_api_call_append_header(kii_t* kii, const char* key, const char* v
         _req_headers_free_all(kii);
         return res;
     }
-    // After the headers before it, as khc sends them.
+    // After the headers before it, as the HTTP client sends them.
     ebisu_strbuf_t header;
     ebisu_strbuf_init(&header, &kii->_req_headers[kii->_req_headers_len],
             kii->_req_headers_size - kii->_req_headers_len);
@@ -209,19 +209,18 @@ kii_code_t _req_send(kii_t* kii)
         _req_headers_free_all(kii);
         return res;
     }
-    khc_set_req_headers(&kii->_khc, kii->_req_headers, kii->_req_headers_len);
     // A body kii holds whole in its buffer goes with its length, rather than
     // chunked, which some intermediaries handle poorly. One the application
     // streams through a callback of its own is still chunked.
-    if (kii->_khc._cb_read == _cb_read_buff) {
-        khc_set_req_body_length(&kii->_khc, kii->_rw_buff_req_size);
+    if (kii->_req.read == _cb_read_buff) {
+        _kii_req_set_body_length(kii, kii->_rw_buff_req_size);
     }
-    khc_code_t code = _kii_perform(kii);
+    ebisu_http_code_t code = _kii_perform(kii);
     _kii_clock_record(kii);
     // A response without a body wrote nothing over the request's, which is
     // done with. The same safety net as in _cb_write_buff(): whoever reads the
     // buffer as a string finds an empty one, not the request.
-    if (kii->_khc._cb_write == _cb_write_buff && kii->_rw_buff_written == 0 &&
+    if (kii->_req.write == _cb_write_buff && kii->_rw_buff_written == 0 &&
             kii->_rw_buff != NULL && kii->_rw_buff_size > 0) {
         kii->_rw_buff[0] = '\0';
     }
@@ -230,7 +229,7 @@ kii_code_t _req_send(kii_t* kii)
     // kii's own write callback fails only when the response doesn't fit in the
     // buffer. One the application gave, to download an object, fails for its
     // own reasons.
-    if (code == KHC_ERR_WRITE_CALLBACK && kii->_khc._cb_write == _cb_write_buff) {
+    if (code == EBISU_HTTP_ERR_BODY_CALLBACK && kii->_req.write == _cb_write_buff) {
         return KII_ERR_TOO_LARGE_DATA;
     }
     return _convert_code(code);

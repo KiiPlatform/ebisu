@@ -1,6 +1,7 @@
 #include "catch_amalgamated.hpp"
 #include "kii.h"
 #include "kii_mqtt_task.h"
+#include "http_script.h"
 #include "test_callbacks.h"
 
 #include <sstream>
@@ -22,8 +23,8 @@ TEST_CASE( "Simple test" ) {
     kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
 
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     khct::cb::SockCtx mqtt_ctx;
     kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
@@ -33,11 +34,11 @@ TEST_CASE( "Simple test" ) {
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
 
     SECTION("kii_enable_insecure_http test") {
-        REQUIRE(kii._khc._enable_insecure == false);
+        REQUIRE(kii._insecure_http == false);
         kii_enable_insecure_http(&kii, true);
-        REQUIRE(kii._khc._enable_insecure == true);
+        REQUIRE(kii._insecure_http == true);
         kii_enable_insecure_http(&kii, false);
-        REQUIRE(kii._khc._enable_insecure == false);
+        REQUIRE(kii._insecure_http == false);
     }
 
     SECTION("kii_set_use_m_0 test") {
@@ -97,10 +98,11 @@ static bool points_into(const char* p, const char* buff, size_t buff_size) {
     return begin <= addr && addr < begin + buff_size;
 }
 
-// kii_set_stream_buff and kii_set_resp_header_buff used to hand the buffers
-// straight to khc, but every kii API begins by resetting khc, which clears
-// them. No request ever used them: khc allocated its defaults every time.
-TEST_CASE( "Stream and response header buffers are used by every request" ) {
+// kii's setters of these buffers once handed them to khc, but every kii API
+// began by resetting khc, which cleared them, so that khc allocated its
+// defaults every time. Now they are khc's own, set on the khc given to kii,
+// which kii's requests leave as they are.
+TEST_CASE( "khc's stream and response header buffers are used by every request kii sends" ) {
     kii_t kii;
     kii_init(&kii);
     char kii_buff[1024];
@@ -112,8 +114,6 @@ TEST_CASE( "Stream and response header buffers are used by every request" ) {
 
     char stream_buff[512];
     char resp_header_buff[256];
-    kii_set_stream_buff(&kii, stream_buff, sizeof(stream_buff));
-    kii_set_resp_header_buff(&kii, resp_header_buff, sizeof(resp_header_buff));
 
     // Where khc asks the socket to read into: the response header buffer for
     // the status line and headers, the stream buffer for the body. Anywhere
@@ -124,7 +124,7 @@ TEST_CASE( "Stream and response header buffers are used by every request" ) {
     size_t resp_pos = 0;
     // No Content-Length, so that the end is read into the stream buffer too.
     const std::string resp = "HTTP/1.1 200 OK\r\n\r\n{}";
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -149,9 +149,11 @@ TEST_CASE( "Stream and response header buffers are used by every request" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khc_set_stream_buff(&http_ctx.khc, stream_buff, sizeof(stream_buff));
+    khc_set_resp_header_buff(&http_ctx.khc, resp_header_buff, sizeof(resp_header_buff));
+    kii_set_http(&kii, http_ctx.http());
 
-    // Two different APIs, each of which resets khc before its request.
+    // Two different APIs, each of which readies a request of its own.
     REQUIRE( kii_api_call_start(&kii, "POST", "/api/apps/dummyAppID/echo",
                 "application/json", true) == KII_ERR_OK );
     const char body[] = "{\"key\":\"value\"}";
@@ -171,7 +173,7 @@ TEST_CASE( "Stream and response header buffers are used by every request" ) {
     REQUIRE( recv_elsewhere == 0 );
 
     // NULL hands the stream buffer back to khc's allocated default.
-    kii_set_stream_buff(&kii, NULL, 0);
+    khc_set_stream_buff(&http_ctx.khc, NULL, 0);
     recv_into_header = 0;
     recv_into_stream = 0;
     REQUIRE( kii_get_object(&kii, &bucket, "objectID") == KII_ERR_OK );
@@ -190,11 +192,10 @@ TEST_CASE( "The ETag is read from the response, whatever the other headers" ) {
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_site(&kii, "api.kii.com");
     static char resp_header_buff[8192];
-    kii_set_resp_header_buff(&kii, resp_header_buff, sizeof(resp_header_buff));
 
     std::string resp;
     size_t resp_pos = 0;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -212,7 +213,8 @@ TEST_CASE( "The ETag is read from the response, whatever the other headers" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khc_set_resp_header_buff(&http_ctx.khc, resp_header_buff, sizeof(resp_header_buff));
+    kii_set_http(&kii, http_ctx.http());
 
     auto send = [&kii]() {
         kii_code_t res = kii_api_call_start(&kii, "GET", "/api/apps/dummyAppID", NULL, false);
@@ -260,7 +262,7 @@ TEST_CASE( "The last response's ETag can be given as it is to the next request" 
     std::string resp;
     size_t resp_pos = 0;
     std::string sent;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos, &sent](void*, const char*, unsigned int) {
         resp_pos = 0;
         sent.clear();
@@ -280,7 +282,7 @@ TEST_CASE( "The last response's ETag can be given as it is to the next request" 
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     kii_bucket_t bucket;
     bucket.scope = KII_SCOPE_THING;
@@ -382,7 +384,7 @@ TEST_CASE( "An ETag kii can't keep whole fails the object call that got it" ) {
 
     std::string resp;
     size_t resp_pos = 0;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -400,7 +402,7 @@ TEST_CASE( "An ETag kii can't keep whole fails the object call that got it" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     kii_bucket_t bucket;
     bucket.scope = KII_SCOPE_THING;

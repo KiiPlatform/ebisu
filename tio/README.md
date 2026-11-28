@@ -317,7 +317,10 @@ The full code can be checked [handler_init() in example.c](https://github.com/Ki
 
     tio_handler_set_system(handler, ebisu_posix_system());
 
-    tio_handler_set_http_socket(handler, &http_ssl_ctx->base);
+    khc_init(http);
+    khc_set_socket(http, &http_ssl_ctx->base);
+    khc_set_system(http, ebisu_posix_system());
+    tio_handler_set_http(handler, &http->base);
     tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
 
     tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);
@@ -345,20 +348,33 @@ In the example, `KII_APP_ID` and `KII_APP_HOST` is defined as Macro.
 Those are used to identify work space in the cloud and the value is determined when you Kii Cloud App has been created.
 To create your Kii Cloud App, Sign-up to [Developer console](https://developer.kii.com).
 
-### Set-up the system and sockets
+### Set-up the system, the HTTP client and the MQTT socket
 
 ```c
     tio_handler_set_system(handler, ebisu_posix_system());
 ```
 
-Different socket objects, `http_ssl_ctx` and `mqtt_ssl_ctx`, are used since the connection and it's life-cycle is different between them.
+The handler's requests go through an HTTP client, an `ebisu_http_t` as core's
+`ebisu_http.h` describes: khc's here, the `base` of a `khc_t`, which sends them
+on `http_ssl_ctx`, waiting with the system's delay for a socket that isn't
+ready. What is khc's own, its socket, system, logger and buffers, is set on
+it. MQTT has a socket of its own, `mqtt_ssl_ctx`, since the connection and its
+life-cycle are different. The handler and the updater each need an HTTP client
+of their own.
 `tio` keeps a pointer to each object, so they have to outlive the handler's task. If your application allocates memory/ resources for them,
 application is responsible to free those memory/ resources.
 
 ```c
-    tio_handler_set_http_socket(handler, &http_ssl_ctx->base);
+    khc_init(http);
+    khc_set_socket(http, &http_ssl_ctx->base);
+    khc_set_system(http, ebisu_posix_system());
+    tio_handler_set_http(handler, &http->base);
     tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
 ```
+
+The site is reached on the scheme's port, 443, or 80 with
+`tio_handler_enable_insecure_http()`, unless `tio_handler_set_http_port()`
+sets another.
 
 ### Set-up buffers
 
@@ -375,20 +391,22 @@ Note that buffer for HTTP and MQTT must be isolated. Passing overlapping memory 
     tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);
 ```
 
-Each HTTP request also takes from the heap, unless they are set, a buffer for
-what it sends and receives, of 1024 bytes, one for a response header, of 256,
-and one for its headers, of `KII_REQ_HEADER_BUFF_SIZE`. The
-[FreeRTOS](freertos-sample/main.c) and [ESP32](esp32-sample/main/app_main.c)
-samples set all three, so that ebisu takes nothing from the heap:
+Each HTTP request also takes from the heap, unless they are set, khc's buffer
+for what it sends and receives, of 1024 bytes, and its buffer for a response
+header, of 256, and tio's for the request's headers, of
+`KII_REQ_HEADER_BUFF_SIZE`. The [FreeRTOS](freertos-sample/main.c) and
+[ESP32](esp32-sample/main/app_main.c) samples set all three, so that ebisu
+takes nothing from the heap:
 
 ```c
-    tio_handler_set_stream_buff(handler, stream_buff, sizeof(stream_buff));
-    tio_handler_set_resp_header_buff(handler, resp_header_buff, sizeof(resp_header_buff));
+    khc_set_stream_buff(http, stream_buff, sizeof(stream_buff));
+    khc_set_resp_header_buff(http, resp_header_buff, sizeof(resp_header_buff));
     tio_handler_set_req_header_buff(handler, req_header_buff, sizeof(req_header_buff));
 ```
 
 1024 bytes are enough for the headers, a renewal's of the token included. The
-updater has the same setters, and needs buffers of its own.
+updater has the same setter, and its khc the same, and needs buffers of its
+own.
 
 ### Set-up MQTT socket timeout.
 
@@ -689,7 +707,10 @@ The full code can be checked [updater_init() in example.c](https://github.com/Ki
 
     tio_updater_set_http_buff(updater, buffer, buffer_size);
 
-    tio_updater_set_http_socket(updater, &sock_ssl_ctx->base);
+    khc_init(http);
+    khc_set_socket(http, &sock_ssl_ctx->base);
+    khc_set_system(http, ebisu_posix_system());
+    tio_updater_set_http(updater, &http->base);
 
     tio_updater_set_interval(updater, UPDATE_PERIOD_SEC);
 
@@ -751,7 +772,7 @@ The name of tasks executed by `tio_handler_t` and `tio_updater_t` listed bellow.
 
     This task calls the operations of the objects, and the callbacks, set by following APIs.
 
-    - `tio_handler_set_http_socket()`
+    - `tio_handler_set_http()`, the HTTP client and what it calls, such as khc's socket
     - `tio_handler_set_mqtt_socket()`
         (Its `recv_timed_out` is optional. See [Notes about socket implementation used for MQTT](#mqtt-socket-notes).)
     - `tio_handler_set_system()` (`delay_ms`)
@@ -759,7 +780,7 @@ The name of tasks executed by `tio_handler_t` and `tio_updater_t` listed bellow.
     - `tio_handler_set_cb_err()`
         (Optional. In case set the error handler for debugging, etc.)
     - `tio_handler_set_logger()`
-        (Optional. The logger the handler's requests, its MQTT task's events and the steps of a command that fail are logged to.)
+        (Optional. The logger its MQTT task's events and the steps of a command that fail are logged to. khc logs the requests to the logger set by `khc_set_logger()`.)
 
     This task uses buffers set by following APIs.
 
@@ -778,13 +799,13 @@ The name of tasks executed by `tio_handler_t` and `tio_updater_t` listed bellow.
 
     This task calls the operations of the objects, and the callbacks, set by following APIs.
 
-    - `tio_updater_set_http_socket()`
+    - `tio_updater_set_http()`, the HTTP client and what it calls, such as khc's socket
     - `tio_updater_set_system()` (`delay_ms`)
     - `tio_updater_start()` (`TIO_CB_SIZE`, `TIO_CB_READ` callbacks.)
     - `tio_updater_set_cb_err()`
         (Optional. In case set the error handler for debugging, etc.)
     - `tio_updater_set_logger()`
-        (Optional. The logger the updater's requests, and a state it couldn't upload, are logged to.)
+        (Optional. The logger a state the updater couldn't upload is logged to. khc logs the requests to the logger set by `khc_set_logger()`.)
 
     This task uses buffers set by following APIs.
 

@@ -21,8 +21,8 @@ static kii_code_t _execute_server_code(
         _server_code_auth_t auth,
         const char* access_token)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
 
     if (!_kii_is_path_segment(version) || !_kii_is_path_segment(endpoint_name)) {
         return KII_ERR_FAIL;
@@ -33,13 +33,13 @@ static kii_code_t _execute_server_code(
             kii->_app_id, version, endpoint_name);
 
     // The version and the endpoint's name come from the application. Too long
-    // for khc, the request would go without its path.
+    // for kii, the request would go without its path.
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers
@@ -58,7 +58,7 @@ static kii_code_t _execute_server_code(
             res = _set_auth_header(kii);
             break;
         case _SERVER_CODE_AS_APP:
-            // After the path, which khc has copied: the header is made in the
+            // After the path, which kii has copied: the header is made in the
             // same buffer.
             res = _set_auth_basic_app(kii);
             break;
@@ -95,7 +95,7 @@ static kii_code_t _run_server_code(
         _server_code_auth_t auth,
         const char* access_token)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
 
@@ -105,7 +105,7 @@ static kii_code_t _run_server_code(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -180,7 +180,7 @@ kii_code_t kii_get_server_code_result(
         kii_server_code_result_t* out_result)
 {
     memset(out_result, 0, sizeof(*out_result));
-    out_result->status = khc_get_status_code(&kii->_khc);
+    out_result->status = kii->_resp.status;
     out_result->step_count = kii->_resp_step_count;
     out_result->environment_version = kii->_resp_environment_version;
     if (kii->_rw_buff != NULL) {

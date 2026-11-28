@@ -76,8 +76,8 @@ TEST_CASE( "MQTT state test" ) {
     kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
 
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     khct::cb::SockCtx mqtt_ctx;
     kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
@@ -562,8 +562,8 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
 
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     khct::cb::SockCtx mqtt_ctx;
     kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
@@ -2644,8 +2644,8 @@ TEST_CASE( "kii_enable_insecure_mqtt test" ) {
     kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
 
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     khct::cb::SockCtx mqtt_ctx;
     kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
@@ -2654,10 +2654,10 @@ TEST_CASE( "kii_enable_insecure_mqtt test" ) {
     khct::cb::PushCtx push_ctx;
     kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
 
-    REQUIRE(kii._khc._enable_insecure == false);
+    REQUIRE(kii._insecure_http == false);
     REQUIRE(kii._insecure_mqtt == false);
     kii_enable_insecure_mqtt(&kii, true);
-    REQUIRE(kii._khc._enable_insecure == false);
+    REQUIRE(kii._insecure_http == false);
     REQUIRE(kii._insecure_mqtt == true);
 
     mqtt_state_t state;
@@ -3151,8 +3151,8 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
         return mock_task_create(name, entry, entry_param, &ctx);
     };
     kii_set_system(&kii, kii_sys.system());
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     khct::cb::SockCtx mqtt_ctx;
     kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
 
@@ -3161,11 +3161,10 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
         std::function<void()> unset;
     } cases[] = {
         { "delay", [&] { kii_sys.ops.delay_ms = NULL; } },
-        { "HTTP socket", [&] { kii_set_http_socket(&kii, NULL); } },
-        { "HTTP connect", [&] { http_ctx.ops.connect = NULL; } },
-        { "HTTP send", [&] { http_ctx.ops.send = NULL; } },
-        { "HTTP recv", [&] { http_ctx.ops.recv = NULL; } },
-        { "HTTP close", [&] { http_ctx.ops.close = NULL; } },
+        // What the HTTP client needs of its own, such as khc's socket, is
+        // the client's to check, as it does for each request.
+        { "HTTP client", [&] { kii_set_http(&kii, NULL); } },
+        { "HTTP client's perform", [&] { http_ctx.http_ops.perform = NULL; } },
         { "MQTT socket", [&] { kii_set_mqtt_socket(&kii, NULL); } },
         { "MQTT connect", [&] { mqtt_ctx.ops.connect = NULL; } },
         { "MQTT send", [&] { mqtt_ctx.ops.send = NULL; } },
@@ -3177,7 +3176,7 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
     };
     const kii_t complete = kii;
     const ebisu_system_ops_t sys_ops = kii_sys.ops;
-    const ebisu_socket_ops_t http_ops = http_ctx.ops;
+    const ebisu_http_ops_t http_ops = http_ctx.http_ops;
     const ebisu_socket_ops_t mqtt_ops = mqtt_ctx.ops;
     for (const auto& c : cases) {
         INFO("left out " << c.left_out);
@@ -3186,7 +3185,7 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
         CHECK( ctx.calls == 0 );
         kii = complete;
         kii_sys.ops = sys_ops;
-        http_ctx.ops = http_ops;
+        http_ctx.http_ops = http_ops;
         mqtt_ctx.ops = mqtt_ops;
     }
 
@@ -3304,8 +3303,8 @@ TEST_CASE( "MQTT endpoint values out of range" ) {
     kii_set_buff(&kii, kii_buff, kii_buff_size);
     kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
 
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     kii_set_system(&kii, khct::cb::delay_only_system());
 
     http_ctx.on_connect = [](void* socket_context, const char* host, uint16_t port) {
@@ -3376,8 +3375,8 @@ TEST_CASE( "An MQTT endpoint without the obsolete TTL is an endpoint" ) {
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     http_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
     http_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
         *out_sent_length = length;
@@ -3824,7 +3823,7 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
     };
     std::string http_resp;
     size_t http_resp_pos = 0;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&](void*, const char*, unsigned int) {
         if (http_responses.empty()) {
             return EBISU_SOCK_FAIL;
@@ -3844,7 +3843,7 @@ TEST_CASE( "The push task closes its MQTT connection when it ends" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     ExitCtx ctx;
     kii_set_cb_task_continue(&kii, exit_test_continue, &ctx);
@@ -3989,7 +3988,7 @@ TEST_CASE( "The push task connects with the endpoint onboarding returned" ) {
     kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
     kii_set_system(&kii, khct::cb::delay_only_system());
     khct::HttpScript http;
-    http.attach(&kii._khc);
+    http.attach(&kii);
 
     const std::string endpoint =
         "{\"installationID\":\"ins.1\",\"username\":\"user.1\",\"password\":\"pass.1\","
@@ -4137,9 +4136,10 @@ TEST_CASE( "A request of the push task that times out is tried again" ) {
     kii_set_system(&kii, sys.system());
     REQUIRE( kii_set_request_timeout(&kii, 1) == KII_ERR_OK );
 
-    // Kii Cloud answers a byte every 100 ms.
+    // Kii Cloud answers a byte every 100 ms, timed by khc's system.
     khct::HttpScript script;
     script.attach(&kii);
+    khc_set_system(&script.khc, sys.system());
     script.responses = { khct::http_response(201, "{\"installationID\":\"ins.1\"}") };
     auto recv = script.ctx.on_recv;
     script.ctx.on_recv = [&now, recv](void* ctx, char* buffer, size_t, size_t* out_actual_length) {
@@ -4610,8 +4610,8 @@ TEST_CASE( "The MQTT task with an endpoint of the application's" ) {
         kii._push_task_running = false;
         char buff[256];
         kii_set_buff(&kii, buff, sizeof(buff));
-        khct::cb::SockCtx http_ctx;
-        kii_set_http_socket(&kii, http_ctx.socket());
+        khct::cb::HttpCtx http_ctx;
+        kii_set_http(&kii, http_ctx.http());
         REQUIRE( kii_start_push_task(&kii, 60) == KII_ERR_OK );
         _init_mqtt_state(&kii, &state);
         CHECK( state.info.task_state == KII_MQTT_ST_INSTALL_PUSH );
@@ -4768,8 +4768,8 @@ TEST_CASE( "The task can be stopped during a wait" ) {
     kii_set_cb_task_continue(&kii, retry_continue, &ctx);
 
     // The broker is out of reach, and Kii Cloud says to try later.
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
     http_ctx.on_connect = [](void* socket_context, const char* host, uint16_t port) {
         return EBISU_SOCK_OK;
     };
@@ -4826,7 +4826,7 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
     // Kii Cloud answers with http_resp, or doesn't connect without one.
     std::string http_resp;
     size_t http_pos = 0;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&http_resp](void*, const char*, uint16_t) {
         return http_resp.empty() ? EBISU_SOCK_FAIL : EBISU_SOCK_OK;
     };
@@ -4840,7 +4840,7 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     bool send_ok = true;
     khct::cb::SockCtx mqtt_ctx;
@@ -5301,13 +5301,14 @@ TEST_CASE( "The MQTT task logs each event to kii's logger, and kii's khc logs to
     strcpy(kii._author.access_token, "the-access-token");
     khct::cb::LoggerCtx log;
     CHECK( kii._logger == nullptr );
-    CHECK( kii._khc._logger == nullptr );
     kii_set_logger(&kii, log.get());
-    CHECK( kii._khc._logger == log.get() );
+    CHECK( kii._logger == log.get() );
 
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_FAIL; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
+    // The requests are logged by khc, where the application has it log.
+    khc_set_logger(&http_ctx.khc, log.get());
     khct::cb::SockCtx mqtt_ctx;
     mqtt_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_FAIL; };
     mqtt_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
@@ -5378,7 +5379,7 @@ TEST_CASE( "The MQTT task logs each event to kii's logger, and kii's khc logs to
 
     SECTION("nothing without a logger") {
         kii_set_logger(&kii, nullptr);
-        CHECK( kii._khc._logger == nullptr );
+        CHECK( kii._logger == nullptr );
         _mqtt_state_sock_connect(&state);
         CHECK( log.lines.empty() );
     }

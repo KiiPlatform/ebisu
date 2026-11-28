@@ -1,7 +1,6 @@
 #include "tio.h"
 #include "kii.h"
 #include "kii_task_callback.h"
-#include "khc.h"
 #include "tio_impl.h"
 #include "command_parser.h"
 
@@ -51,9 +50,9 @@ void tio_handler_init(tio_handler_t* handler)
     kii_set_cb_task_exit(&handler->_kii, _task_exit, handler);
 }
 
-void tio_handler_set_http_socket(tio_handler_t* handler, ebisu_socket_t* socket)
+void tio_handler_set_http(tio_handler_t* handler, ebisu_http_t* http)
 {
-    kii_set_http_socket(&handler->_kii, socket);
+    kii_set_http(&handler->_kii, http);
 }
 
 void tio_handler_set_http_buff(
@@ -62,14 +61,6 @@ void tio_handler_set_http_buff(
         size_t buff_size)
 {
     kii_set_buff(&handler->_kii, buff, buff_size);
-}
-
-void tio_handler_set_stream_buff(tio_handler_t* handler, char* buff, size_t buff_size) {
-    kii_set_stream_buff(&handler->_kii, buff, buff_size);
-}
-
-void tio_handler_set_resp_header_buff(tio_handler_t* handler, char* buff, size_t buff_size) {
-    kii_set_resp_header_buff(&handler->_kii, buff, buff_size);
 }
 
 void tio_handler_set_mqtt_socket(tio_handler_t* handler, ebisu_socket_t* socket)
@@ -177,6 +168,11 @@ void tio_handler_set_app(
     kii_set_app_id(&handler->_kii, app_id);
 }
 
+void tio_handler_set_http_port(tio_handler_t* handler, uint16_t port)
+{
+    kii_set_http_port(&handler->_kii, port);
+}
+
 void tio_handler_enable_insecure_http(
         tio_handler_t* handler,
         bool enable_insecure_http)
@@ -196,13 +192,6 @@ void tio_handler_set_mqtt_version(
         kii_mqtt_version_t version)
 {
     kii_set_mqtt_version(&handler->_kii, version);
-}
-
-void tio_handler_enable_absolute_target(
-        tio_handler_t* handler,
-        bool enable_absolute_target)
-{
-    kii_enable_absolute_target(&handler->_kii, enable_absolute_target);
 }
 
 static void _cb_receive_push(const kii_mqtt_message_t* message, void* userdata) {
@@ -358,9 +347,9 @@ void tio_updater_init(tio_updater_t* updater)
     updater->_task_running = false;
 }
 
-void tio_updater_set_http_socket(tio_updater_t* updater, ebisu_socket_t* socket)
+void tio_updater_set_http(tio_updater_t* updater, ebisu_http_t* http)
 {
-    kii_set_http_socket(&updater->_kii, socket);
+    kii_set_http(&updater->_kii, http);
 }
 
 void tio_updater_set_system(tio_updater_t* updater, ebisu_system_t* system)
@@ -408,14 +397,6 @@ void tio_updater_set_http_buff(
     kii_set_buff(&updater->_kii, buff, buff_size);
 }
 
-void tio_updater_set_stream_buff(tio_updater_t* updater, char* buff, size_t buff_size) {
-    kii_set_stream_buff(&updater->_kii, buff, buff_size);
-}
-
-void tio_updater_set_resp_header_buff(tio_updater_t* updater, char* buff, size_t buff_size) {
-    kii_set_resp_header_buff(&updater->_kii, buff, buff_size);
-}
-
 void tio_updater_set_app(
         tio_updater_t* updater,
         const char* app_id,
@@ -432,18 +413,16 @@ void tio_updater_set_interval(
     updater->_update_interval = update_interval;
 }
 
+void tio_updater_set_http_port(tio_updater_t* updater, uint16_t port)
+{
+    kii_set_http_port(&updater->_kii, port);
+}
+
 void tio_updater_enable_insecure_http(
         tio_updater_t* updater,
         bool enable_insecure_http)
 {
     kii_enable_insecure_http(&updater->_kii, enable_insecure_http);
-}
-
-void tio_updater_enable_absolute_target(
-        tio_updater_t* updater,
-        bool enable_absolute_target)
-{
-    kii_enable_absolute_target(&updater->_kii, enable_absolute_target);
 }
 
 static kii_code_t _put_state(tio_updater_t* updater)
@@ -568,13 +547,11 @@ tio_code_t tio_updater_set_clock(tio_updater_t* updater, ebisu_clock_t* clock)
 static bool _updater_task_can_run(const tio_updater_t* updater)
 {
     const kii_t* kii = &updater->_kii;
-    const ebisu_socket_t* sock = kii->_khc._socket;
+    // What the HTTP client needs of its own, such as khc's socket, is the
+    // client's to check.
+    const ebisu_http_t* http = kii->_http;
     return (kii->_system->ops->delay_ms != NULL &&
-            sock != NULL && sock->ops != NULL &&
-            sock->ops->connect != NULL &&
-            sock->ops->send != NULL &&
-            sock->ops->recv != NULL &&
-            sock->ops->close != NULL &&
+            http != NULL && http->ops != NULL && http->ops->perform != NULL &&
             kii->_rw_buff != NULL);
 }
 

@@ -11,8 +11,8 @@ path.
 
 ## Objects, not loose callbacks
 
-A socket, the system and a lock are each a struct holding a pointer to a
-`const` table of operations. ebisu calls each operation with the object, `self`,
+A socket, an HTTP client, the system and a lock are each a struct holding a
+pointer to a `const` table of operations. ebisu calls each operation with the object, `self`,
 as its first argument. An implementation embeds the struct in one of its own,
 which holds its state, and gets that back with `EBISU_CONTAINER_OF()`
 (`ebisu_object.h`). The table is shared by every object of a kind, so on a
@@ -28,6 +28,12 @@ set on.
   a detail, which khc, kii and tio pass on.
   [Writing callbacks](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md#writing-callbacks)
   says what they have to do.
+- **HTTP clients** (`ebisu_http.h`): `ebisu_http_t` performs a request it is
+  given whole, its method, host, port, path, headers and body, and hands its
+  response to callbacks: the status as each response starts, interim ones
+  included, then the headers, then the body. What is the client's own, such as
+  its socket and buffers, is set on it. kii sends its requests through one:
+  khc is one, and a platform may give another.
 - **The system and locks** (`ebisu_system.h`): `ebisu_system_t` creates
   tasks, delays them, reads a monotonic clock, may make locks, and may give the
   time of day as a clock, and `ebisu_lock_t` is a lock. Inline calls such as

@@ -3,7 +3,6 @@
 #include <stdint.h>
 
 #include "kii.h"
-#include "khc.h"
 #include "kii_mqtt_task.h"
 #include "kii_push_impl.h"
 #include "kii_impl.h"
@@ -11,7 +10,7 @@
 
 kii_code_t kii_subscribe_bucket(kii_t* kii, const kii_bucket_t* bucket)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _subscribe_bucket(kii, bucket);
@@ -19,7 +18,7 @@ kii_code_t kii_subscribe_bucket(kii_t* kii, const kii_bucket_t* bucket)
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if (resp_code != 204 && resp_code != 409) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -31,7 +30,7 @@ exit:
 
 kii_code_t kii_unsubscribe_bucket(kii_t* kii, const kii_bucket_t* bucket)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _unsubscribe_bucket(kii, bucket);
@@ -39,7 +38,7 @@ kii_code_t kii_unsubscribe_bucket(kii_t* kii, const kii_bucket_t* bucket)
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -51,7 +50,7 @@ exit:
 
 kii_code_t kii_subscribe_topic(kii_t* kii, const kii_topic_t* topic)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _subscribe_topic(kii, topic);
@@ -59,7 +58,7 @@ kii_code_t kii_subscribe_topic(kii_t* kii, const kii_topic_t* topic)
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if (resp_code != 204 && resp_code != 409) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -71,7 +70,7 @@ exit:
 
 kii_code_t kii_unsubscribe_topic(kii_t* kii, const kii_topic_t* topic)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _unsubscribe_topic(kii, topic);
@@ -79,7 +78,7 @@ kii_code_t kii_unsubscribe_topic(kii_t* kii, const kii_topic_t* topic)
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if (resp_code != 204 && resp_code != 409) {
         res = KII_ERR_RESP_STATUS;
     }
@@ -90,7 +89,7 @@ exit:
 
 kii_code_t kii_put_topic(kii_t* kii, const kii_topic_t* topic)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _put_topic(kii, topic);
@@ -98,7 +97,7 @@ kii_code_t kii_put_topic(kii_t* kii, const kii_topic_t* topic)
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if (resp_code != 204 && resp_code != 409) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -110,7 +109,7 @@ exit:
 
 kii_code_t kii_delete_topic(kii_t* kii, const kii_topic_t* topic)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _delete_topic(kii, topic);
@@ -118,7 +117,7 @@ kii_code_t kii_delete_topic(kii_t* kii, const kii_topic_t* topic)
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -134,7 +133,7 @@ static kii_code_t _push_message_result(kii_t* kii, kii_code_t res)
         return res;
     }
     // Kii's guide documents 201, its API reference 200.
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         return KII_ERR_RESP_STATUS;
     }
@@ -146,7 +145,7 @@ kii_code_t kii_send_push_message(
         const kii_topic_t* topic,
         const char* message)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     return _push_message_result(kii, _send_push_message(kii, topic, message));
@@ -157,7 +156,7 @@ kii_code_t kii_send_push_message_to_thing(
         const char* thing_id,
         const char* message)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     return _push_message_result(kii, _send_push_message_to_thing(kii, thing_id, message));
@@ -168,7 +167,7 @@ kii_code_t kii_install_push(
         bool development,
         kii_installation_id_t* out_installation_id)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _install_push(kii, development);
@@ -176,7 +175,7 @@ kii_code_t kii_install_push(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -227,7 +226,7 @@ kii_code_t kii_get_mqtt_endpoint(
         const char* installation_id,
         kii_mqtt_endpoint_t* endpoint)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     kii_code_t res = _get_mqtt_endpoint(kii, installation_id);
@@ -235,7 +234,7 @@ kii_code_t kii_get_mqtt_endpoint(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code)
     {
         res = KII_ERR_RESP_STATUS;
@@ -326,11 +325,11 @@ static bool _socket_can_run(const ebisu_socket_t* sock)
 }
 
 /* Whether the task can run. One with an endpoint of the application's makes
- * no requests of Kii Cloud, so needs neither the HTTP socket nor the buffer. */
+ * no requests of Kii Cloud, so needs neither the HTTP client nor the buffer. */
 static bool _push_task_can_run(const kii_t* kii, bool endpoint_given)
 {
     return (kii->_system->ops->delay_ms != NULL &&
-            (endpoint_given || _socket_can_run(kii->_khc._socket)) &&
+            (endpoint_given || _kii_http_can_run(kii)) &&
             _socket_can_run(kii->_mqtt_socket) &&
             (endpoint_given || kii->_rw_buff != NULL) &&
             kii->_mqtt_buffer != NULL);

@@ -3,6 +3,7 @@
 
 #include <ebisu_server_clock.h>
 #include <ebisu_socket.h>
+#include "khc.h"
 #include "kii.h"
 #include "ltest_platform.h"
 
@@ -110,6 +111,8 @@ struct SSLData
     platform_socket_t platform;
     Link tls_link;
     Link tcp_link;
+    // khc on http(), for what takes an HTTP client.
+    khc_t khc;
 
     SSLData() {
         // No timeouts.
@@ -119,6 +122,8 @@ struct SSLData
         tls_link.owner = this;
         tcp_link.base.ops = &tcp::ops;
         tcp_link.owner = this;
+        khc_init(&khc);
+        khc_set_socket(&khc, http());
     }
     SSLData(const SSLData&) = delete;
     SSLData& operator=(const SSLData&) = delete;
@@ -140,6 +145,10 @@ struct SSLData
 #else
         return tls();
 #endif
+    }
+    // khc on http().
+    ebisu_http_t* client() {
+        return &khc.base;
     }
 };
 
@@ -192,6 +201,23 @@ struct ObservedSocket {
 
     ebisu_socket_t* get() {
         return &link.base;
+    }
+};
+
+// khc on an ObservedSocket, for what takes an HTTP client.
+struct ObservedHttp {
+    ObservedSocket socket;
+    khc_t khc;
+
+    explicit ObservedHttp(ebisu_socket_t* inner) : socket(inner) {
+        khc_init(&khc);
+        khc_set_socket(&khc, socket.get());
+    }
+    ObservedHttp(const ObservedHttp&) = delete;
+    ObservedHttp& operator=(const ObservedHttp&) = delete;
+
+    ebisu_http_t* get() {
+        return &khc.base;
     }
 };
 

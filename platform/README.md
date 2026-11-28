@@ -342,10 +342,12 @@ application's:
 ```c
 #include <ebisu_mbedtls.h>
 #include <ebisu_posix.h>
+#include <khc.h>
 
 static ebisu_mbedtls_tls_t tls;
 static ebisu_posix_tcp_socket_t tcp;
 static ebisu_mbedtls_socket_t sock;
+static khc_t http;
 
     /* ca_pem with its NUL, and its size counting it. */
     int ret = 0;
@@ -359,7 +361,10 @@ static ebisu_mbedtls_socket_t sock;
     ebisu_mbedtls_socket_set_clock(&sock, ebisu_system_clock(ebisu_posix_system()));
     /* The handshake in 30 seconds, whatever the server does. */
     ebisu_mbedtls_socket_set_handshake_timeout(&sock, ebisu_posix_system(), 30);
-    tio_handler_set_http_socket(&handler, &sock.base);
+    /* khc sends the handler's requests on it. */
+    khc_init(&http);
+    khc_set_socket(&http, &sock.base);
+    tio_handler_set_http(&handler, &http.base);
 ```
 
 The socket under the TLS one bounds each wait for the server with its receive
@@ -633,15 +638,18 @@ FreeRTOS-Plus-TCP or lwIP port's of plain TCP.
 #include <ebisu_dns_probe.h>
 #include <ebisu_openssl.h>
 #include <ebisu_posix.h>
+#include <khc.h>
 
 static ebisu_openssl_socket_t tls;
 static ebisu_dns_probe_socket_t sock;
+/* What kii sends its requests through. */
+static khc_t http;
 
     ebisu_openssl_socket_init(&tls, 30, 30);
     /* Each server has 3 seconds to answer. */
     ebisu_dns_probe_socket_init(&sock, &tls.base, ebisu_posix_dns(), 3000);
     ebisu_dns_probe_socket_set_logger(&sock, &logger.base);
-    kii_set_http_socket(&kii, &sock.base);
+    khc_set_socket(&http, &sock.base);
 ```
 
 `ebisu_syslog_udp_logger_init()` looks its server up too, once: probing the

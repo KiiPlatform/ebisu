@@ -1,5 +1,6 @@
 #include "catch_amalgamated.hpp"
 #include "kii.h"
+#include "http_script.h"
 #include "test_callbacks.h"
 
 #include <cstdio>
@@ -28,7 +29,7 @@ TEST_CASE( "kii_send_push_message posts the message to the topic" ) {
     size_t resp_pos = 0;
     int connected = 0;
     std::string sent;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&connected](void*, const char*, unsigned int) {
         ++connected;
         return EBISU_SOCK_OK;
@@ -47,7 +48,7 @@ TEST_CASE( "kii_send_push_message posts the message to the topic" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     const std::string message = "{\"data\":{\"key\":\"value\"},\"mqtt\":{\"enabled\":true}}";
     kii_topic_t topic;
@@ -59,7 +60,7 @@ TEST_CASE( "kii_send_push_message posts the message to the topic" ) {
         resp = response("201 Created", "{\"pushMessageID\":\"pm.1\"}");
 
         REQUIRE( kii_send_push_message(&kii, &topic, message.c_str()) == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 201 );
+        REQUIRE( kii_get_resp_status(&kii) == 201 );
 
         const std::string request_line = "POST "
             "/api/apps/dummyAppID/things/th.1/topics/my-topic/push/messages HTTP/1.1\r\n";
@@ -103,14 +104,14 @@ TEST_CASE( "kii_send_push_message posts the message to the topic" ) {
         resp = response("200 OK", "{\"pushMessageID\":\"pm.1\"}");
 
         REQUIRE( kii_send_push_message(&kii, &topic, message.c_str()) == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
     }
 
     SECTION("a refusal is a response status error") {
         resp = response("404 Not Found", "{\"errorCode\":\"TOPIC_NOT_FOUND\"}");
 
         REQUIRE( kii_send_push_message(&kii, &topic, message.c_str()) == KII_ERR_RESP_STATUS );
-        REQUIRE( khc_get_status_code(&kii._khc) == 404 );
+        REQUIRE( kii_get_resp_status(&kii) == 404 );
     }
 
     SECTION("a message larger than the buffer is not sent") {
@@ -126,7 +127,7 @@ TEST_CASE( "kii_send_push_message posts the message to the topic" ) {
         resp = response("201 Created", "{\"pushMessageID\":\"pm.1\"}");
 
         REQUIRE( kii_send_push_message_to_thing(&kii, "th.2", message.c_str()) == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 201 );
+        REQUIRE( kii_get_resp_status(&kii) == 201 );
 
         const std::string request_line = "POST "
             "/api/apps/dummyAppID/things/th.2/push/messages HTTP/1.1\r\n";
@@ -144,7 +145,7 @@ TEST_CASE( "kii_send_push_message posts the message to the topic" ) {
         resp = response("401 Unauthorized", "{\"errorCode\":\"UNAUTHORIZED\"}");
 
         REQUIRE( kii_send_push_message_to_thing(&kii, "th.2", message.c_str()) == KII_ERR_RESP_STATUS );
-        REQUIRE( khc_get_status_code(&kii._khc) == 401 );
+        REQUIRE( kii_get_resp_status(&kii) == 401 );
     }
 
     SECTION("straight to a thing, a message larger than the buffer is not sent") {

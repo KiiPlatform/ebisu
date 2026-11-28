@@ -12,7 +12,7 @@ kii_code_t kii_auth_thing(
         const char* password)
 {
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     kii_code_t ret = KII_ERR_FAIL;
 
     ret = _thing_auth(kii, vendor_thing_id, password);
@@ -20,7 +20,7 @@ kii_code_t kii_auth_thing(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         ret = KII_ERR_RESP_STATUS;
         goto exit;
@@ -58,7 +58,7 @@ kii_code_t kii_register_thing(
         const char* password)
 {
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     kii_code_t ret = KII_ERR_FAIL;
 
     ret = _thing_register(kii, vendor_thing_id,
@@ -67,7 +67,7 @@ kii_code_t kii_register_thing(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         ret = KII_ERR_RESP_STATUS;
         goto exit;

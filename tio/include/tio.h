@@ -9,7 +9,6 @@ extern "C" {
 #endif
 
 #include "kii.h"
-#include "khc.h"
 #include "jkii.h"
 /* The library is compiled with hidden visibility, so what this header declares
    is exactly what the shared object exports. */
@@ -270,12 +269,18 @@ typedef struct tio_updater_t {
 void tio_handler_init(tio_handler_t* handler);
 
 /**
- * \brief Set the socket HTTP(S) requests are sent on.
+ * \brief Set the HTTP client requests are sent through.
+ *
+ * As kii_set_http() describes: khc's, the base of a khc_t set up with
+ * khc_init(khc_t*) and given its socket with khc_set_socket(khc_t*,
+ * ebisu_socket_t*), and its buffers, system and logger if it needs them, or
+ * another ebisu_http_t. Not one a tio_updater_t uses too, as each performs
+ * one request at a time.
  *
  * \param [out] handler tio_handler_t instance.
- * \param [in] socket The socket. It has to outlive the handler's task.
+ * \param [in] http The client. It has to outlive the handler's task.
  */
-void tio_handler_set_http_socket(tio_handler_t* handler, ebisu_socket_t* socket);
+void tio_handler_set_http(tio_handler_t* handler, ebisu_http_t* http);
 
 /**
  * \brief Set buffer used to construct/ parse HTTP request/ response.
@@ -301,55 +306,6 @@ void tio_handler_set_http_socket(tio_handler_t* handler, ebisu_socket_t* socket)
  * \param [in] buff_size size of the buffer.
  */
 void tio_handler_set_http_buff(tio_handler_t* handler, char* buff, size_t buff_size);
-
-/**
- * \brief Set stream buffer.
- * Stream buffer is used store part of HTTP body when
- * reading/ writing it from the network.
-
- * If this method is not called or set NULL to the buffer,
- * tio_handler allocates memory of stream buffer when the HTTP session started
- * and free when the HTTP session ends.
- * The buffer allocated by tio_handler is 1024 bytes.
-
- * You can change the size of buffer depending on your request/ response size.
- * It must be enough large to store size line in chunked encoded message.
- * However, you may use much larger buffer since size line might require very small buffer
- * as it consists of HEX size and CRLF for the better performance.
-
- * If you set the buffer by the method, the method must be called before tio_handler_start().
- * The buffer is used by every HTTP session tio_handler initiates, so memory used by the buffer
- * must stay valid, and must not be used for anything else (such as a tio_updater_t),
- * until you've terminated tio_handler task.
-
- * \param [out] handler tio_handler_t instance.
- * \param [in] buff pointer to the buffer.
- * \param [in] buff_size size of the buffer.
- */
-void tio_handler_set_stream_buff(tio_handler_t* handler, char* buff, size_t buff_size);
-
-/**
- * \brief Set response header buffer.
-
- * The buffer is used to store single HTTP response header.
- * If this method is not called or set NULL to the buffer,
- * tio_handler allocates memory of response header buffer when the HTTP session started
- * and free when the HTTP session ends.
- * The buffer allocated by tio_handler is 256 bytes.
-
- * If header is larger than the buffer, the header is skipped and not parsed.
- * tio_handler needs to parse Status Line, Content-Length and Transfer-Encoding header.
- * The buffer must have enough size to store those headers. 256 bytes would be enough.
- * If you set the buffer by the method, the method must be called before calling tio_handler_start().
- * The buffer is used by every HTTP session tio_handler initiates, so memory used by the buffer
- * must stay valid, and must not be used for anything else (such as a tio_updater_t),
- * until you've terminated tio_handler task.
-
- * \param [out] handler tio_handler_t instance.
- * \param [in] buff pointer to the buffer.
- * \param [in] buff_size size of the buffer.
- */
-void tio_handler_set_resp_header_buff(tio_handler_t* handler, char* buff, size_t buff_size);
 
 /**
  * \brief Set the socket tio_handler connects to the MQTT broker on.
@@ -471,11 +427,9 @@ void tio_handler_set_cb_task_continue(tio_handler_t* handler, KII_CB_TASK_CONTIN
  * sends DISCONNECT before closing it.
  * In exit_cb, you'll need to free memory used for buffers set by following APIs
  * - tio_handler_set_http_buff(),
- * - tio_handler_set_stream_buff(),
- * - tio_handler_set_resp_header_buff()
  * - tio_handler_set_mqtt_buff(),
- * the sockets set by tio_handler_set_http_socket() and
- * tio_handler_set_mqtt_socket(), and memory used for the userdata passed to
+ * the HTTP client set by tio_handler_set_http(), with what it holds, the
+ * socket set by tio_handler_set_mqtt_socket(), and memory used for the userdata passed to
  * following callbacks in case not yet freed.
  * - tio_handler_set_cb_task_continue()
  * - tio_handler_set_cb_task_exit()
@@ -638,6 +592,16 @@ void tio_handler_set_app(tio_handler_t* handler, const char* app_id, const char*
 void tio_handler_set_req_header_buff(tio_handler_t* handler, char* buff, size_t buff_size);
 
 /**
+ * \brief Set the port of the site set by tio_handler_set_app().
+ *
+ * As kii_set_http_port() describes.
+ *
+ * \param [out] handler tio_handler_t instance.
+ * \param [in] port The port, or 0, the default, for the scheme's own.
+ */
+void tio_handler_set_http_port(tio_handler_t* handler, uint16_t port);
+
+/**
  * \brief Enable insecure HTTP connection.
  *
  * HTTP over ssl/tls is used by default.
@@ -679,20 +643,6 @@ void tio_handler_enable_insecure_mqtt(
 void tio_handler_set_mqtt_version(
         tio_handler_t* handler,
         kii_mqtt_version_t version);
-
-/**
- * \brief Send the whole URL in HTTP request lines.
- *
- * By default, requests carry the path, with the host in the Host header. A
- * forward proxy that requests go through in plain HTTP takes the URL instead,
- * and needs this method.
- * \param [out] handler tio_handler_t instance.
- * \param [in] enable_absolute_target true for the whole URL.
- */
-void tio_handler_enable_absolute_target(
-        tio_handler_t* handler,
-        bool enable_absolute_target
-);
 
 /**
  * \brief Execute onboarding
@@ -947,11 +897,14 @@ tio_code_t tio_handler_parse_command(
 void tio_updater_init(tio_updater_t* updater);
 
 /**
- * \brief Set the socket HTTP(S) requests are sent on.
+ * \brief Set the HTTP client requests are sent through.
+ *
+ * As tio_handler_set_http() describes. Not one a tio_handler_t uses too.
+ *
  * \param [out] updater tio_updater_t instance.
- * \param [in] socket The socket. It has to outlive the updater's task.
+ * \param [in] http The client. It has to outlive the updater's task.
  */
-void tio_updater_set_http_socket(tio_updater_t* updater, ebisu_socket_t* socket);
+void tio_updater_set_http(tio_updater_t* updater, ebisu_http_t* http);
 /**
  * \brief Set the system: tasks, delays and a monotonic clock.
  *
@@ -1002,9 +955,7 @@ void tio_updater_set_cb_task_continue(tio_updater_t* updater, KII_CB_TASK_CONTIN
  * Task exits when the task is discontinued by KII_CB_TASK_CONTINUE callback.
  * In exit_cb, you'll need to free memory used for buffers set by following APIs
  * - tio_updater_set_http_buff(),
- * - tio_updater_set_stream_buff(),
- * - tio_updater_set_resp_header_buff()
- * the socket set by tio_updater_set_http_socket(), and memory used for the userdata
+ * the HTTP client set by tio_updater_set_http(), with what it holds, and memory used for the userdata
  * passed to following callbacks in case not yet freed.
  * - tio_updater_set_cb_task_continue()
  * - tio_updater_set_cb_task_exit()
@@ -1067,54 +1018,6 @@ void tio_updater_set_logger(tio_updater_t* updater, ebisu_logger_t* logger);
 void tio_updater_set_http_buff(tio_updater_t* updater, char* buff, size_t buff_size);
 
 /**
- * \brief Set stream buffer.
- * Stream buffer is used store part of HTTP body when
- * reading/ writing it from the network.
-
- * If this method is not called or set NULL to the buffer,
- * tio_updater allocates memory of stream buffer when the HTTP session started
- * and free when the HTTP session ends.
- * The buffer allocated by tio_updater is 1024 bytes.
-
- * You can change the size of buffer depending on your request/ response size.
- * It must be enough large to store size line in chunked encoded message.
- * However, you may use much larger buffer since size line might require very small buffer
- * as it consists of HEX size and CRLF for the better performance.
-
- * If you set the buffer by the method, the method must be called before tio_updater_start().
- * The buffer is used by every HTTP session tio_updater initiates, so memory used by the buffer
- * must stay valid, and must not be used for anything else (such as a tio_handler_t),
- * until you've terminated tio_updater task.
-
- * \param [out] updater tio_updater_t instance.
- * \param [in] buff pointer to the buffer.
- * \param [in] buff_size size of the buffer.
- */
-void tio_updater_set_stream_buff(tio_updater_t* updater, char* buff, size_t buff_size);
-
-/**
- * \brief Set response header buffer.
-
- * The buffer is used to store single HTTP response header.
- * If this method is not called or set NULL to the buffer,
- * tio_updater allocates memory of response header buffer when the HTTP session started
- * and free when the HTTP session ends.
- * The buffer allocated by tio_updater is 256 bytes.
-
- * If header is larger than the buffer, the header is skipped and not parsed.
- * tio_handler needs to parse Status Line, Content-Length and Transfer-Encoding header.
- * The buffer must have enough size to store those headers. 256 bytes would be enough.
- * If you set the buffer by the method, the method must be called before calling tio_updater_start().
- * The buffer is used by every HTTP session tio_updater initiates, so memory used by the buffer
- * must stay valid, and must not be used for anything else (such as a tio_handler_t),
- * until you've terminated tio_updater task.
-
- * \param [out] updater tio_updater_t instance.
- * \param [in] buff pointer to the buffer.
- * \param [in] buff_size size of the buffer.
- */
-void tio_updater_set_resp_header_buff(tio_updater_t* updater, char* buff, size_t buff_size);
-/**
  * \brief Set app identifier and host.
  *
  * \param [out] updater tio_updater_t instance.
@@ -1149,6 +1052,16 @@ void tio_updater_set_interval(tio_updater_t* updater, uint32_t update_interval_s
 void tio_updater_set_req_header_buff(tio_updater_t* updater, char* buff, size_t buff_size);
 
 /**
+ * \brief Set the port of the site set by tio_updater_set_app().
+ *
+ * As kii_set_http_port() describes.
+ *
+ * \param [out] updater tio_updater_t instance.
+ * \param [in] port The port, or 0, the default, for the scheme's own.
+ */
+void tio_updater_set_http_port(tio_updater_t* updater, uint16_t port);
+
+/**
  * \brief Enable insecure HTTP connection.
  *
  * HTTP over ssl/tls is used by default.
@@ -1160,20 +1073,6 @@ void tio_updater_set_req_header_buff(tio_updater_t* updater, char* buff, size_t 
 void tio_updater_enable_insecure_http(
         tio_updater_t* updater,
         bool enable_insecure_http
-);
-
-/**
- * \brief Send the whole URL in HTTP request lines.
- *
- * By default, requests carry the path, with the host in the Host header. A
- * forward proxy that requests go through in plain HTTP takes the URL instead,
- * and needs this method.
- * \param [out] updater tio_updater_t instance.
- * \param [in] enable_absolute_target true for the whole URL.
- */
-void tio_updater_enable_absolute_target(
-        tio_updater_t* updater,
-        bool enable_absolute_target
 );
 
 /**

@@ -57,8 +57,9 @@ add_custom_target(docs COMMENT "Generating API documentation")
 #
 # DEPENDS names the components whose tag files this one should read, so that
 # types it inherits through its public headers resolve to links rather than
-# plain text. kii.h includes khc.h and <jkii.h>, and tio.h includes all three,
-# so without this most cross-component references render as dead text.
+# plain text. kii.h includes <jkii.h> and core's headers, and tio.h includes
+# kii.h, so without this most cross-component references render as dead text.
+# kii's docs name khc's calls, as what most applications give it.
 function(ebisu_add_docs name)
     cmake_parse_arguments(D "" "" "DEPENDS" ${ARGN})
 

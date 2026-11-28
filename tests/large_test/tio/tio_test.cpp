@@ -137,9 +137,9 @@ struct Device {
     char updater_buff[4096];
     ebisu::ltest::ssl::SSLData handler_http;
     ebisu::ltest::ssl::SSLData updater_http;
-    // The tasks' HTTP sockets, whose sends the device records.
-    ebisu::ltest::ObservedSocket handler_sent{handler_http.tls()};
-    ebisu::ltest::ObservedSocket updater_sent{updater_http.tls()};
+    // The tasks' HTTP clients, khc on sockets whose sends the device records.
+    ebisu::ltest::ObservedHttp handler_sent{handler_http.tls()};
+    ebisu::ltest::ObservedHttp updater_sent{updater_http.tls()};
     // What the tasks sent over HTTP, to tell where they went. It holds tokens
     // and the password, so it is searched and never printed.
     ebisu::ltest::mutex sent_mutex;
@@ -324,8 +324,8 @@ void init_device(Device& d)
         std::lock_guard<ebisu::ltest::mutex> lock(d.sent_mutex);
         d.sent.append(data, length);
     };
-    d.handler_sent.on_sent = record;
-    d.updater_sent.on_sent = record;
+    d.handler_sent.socket.on_sent = record;
+    d.updater_sent.socket.on_sent = record;
 
     tio_handler_t* h = &d.handler;
     tio_handler_init(h);
@@ -334,7 +334,7 @@ void init_device(Device& d)
     tio_handler_set_cb_task_continue(h, cb_handler_continue, &d);
     tio_handler_set_cb_task_exit(h, cb_exit, &d);
     tio_handler_set_cb_err(h, cb_err, &d);
-    tio_handler_set_http_socket(h, d.handler_sent.get());
+    tio_handler_set_http(h, d.handler_sent.get());
     tio_handler_set_mqtt_socket(h, &d.mqtt.base);
     tio_handler_set_mqtt_to_sock_recv(h, TO_RECV);
     tio_handler_set_http_buff(h, d.handler_http_buff, sizeof(d.handler_http_buff));
@@ -348,7 +348,7 @@ void init_device(Device& d)
     tio_updater_set_cb_task_continue(u, cb_updater_continue, &d);
     tio_updater_set_cb_task_exit(u, cb_exit, &d);
     tio_updater_set_cb_err(u, cb_err, &d);
-    tio_updater_set_http_socket(u, d.updater_sent.get());
+    tio_updater_set_http(u, d.updater_sent.get());
     tio_updater_set_http_buff(u, d.updater_buff, sizeof(d.updater_buff));
     tio_updater_set_interval(u, UPDATE_INTERVAL);
 

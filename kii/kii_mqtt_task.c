@@ -887,7 +887,7 @@ static bool _is_temporary_error(kii_t* kii, kii_code_t res)
         default:
             break;
     }
-    uint16_t status_code = khc_get_status_code(&kii->_khc);
+    uint16_t status_code = kii->_resp.status;
     return ((500 <= status_code && status_code < 600) || status_code == 429);
 }
 
@@ -901,7 +901,7 @@ void _mqtt_state_install_push(mqtt_state_t* state)
     ebisu_lock_acquire(kii->_http_lock);
     kii_code_t res = kii_install_push(kii, false, &state->ins_id);
     if (res != KII_ERR_OK) {
-        _event(kii, KII_MQTT_EVENT_INSTALL_FAILED, khc_get_status_code(&kii->_khc));
+        _event(kii, KII_MQTT_EVENT_INSTALL_FAILED, kii->_resp.status);
         if (_is_temporary_error(kii, res)) {
             // Temporal error. Try again.
             _schedule_retry(state);
@@ -954,7 +954,7 @@ void _mqtt_state_get_endpoint(mqtt_state_t* state)
         _onboard_for_endpoint(state) :
         kii_get_mqtt_endpoint(kii, state->ins_id.id, &state->endpoint);
     if (res != KII_ERR_OK) {
-        _event(kii, KII_MQTT_EVENT_ENDPOINT_FAILED, khc_get_status_code(&kii->_khc));
+        _event(kii, KII_MQTT_EVENT_ENDPOINT_FAILED, kii->_resp.status);
         if (_is_temporary_error(kii, res)) {
             // Temporal error. Try again.
             _schedule_retry(state);
@@ -1142,7 +1142,7 @@ void _mqtt_state_send_subscribe(mqtt_state_t* state)
         _event(kii, KII_MQTT_EVENT_SEND_FAILED, KII_MQTT_ST_SEND_SUBSCRIBE);
         _delay_ms(kii, WAIT_MS);
         task_info->task_state = KII_MQTT_ST_RECONNECT;
-    } else { // KHC_ERR_OK.
+    } else { // EBISU_SOCK_OK.
         task_info->task_state = KII_MQTT_ST_RECV_SUBACK;
     }
 }

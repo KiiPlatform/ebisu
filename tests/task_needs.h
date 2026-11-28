@@ -11,7 +11,7 @@ namespace khct {
 inline void set_updater_needs(kii_t* kii, char* buff, size_t buff_size) {
     kii_set_buff(kii, buff, buff_size);
     kii_set_system(kii, cb::delay_only_system());
-    kii_set_http_socket(kii, cb::unused_socket());
+    kii_set_http(kii, cb::unused_http());
 }
 
 // The same for the push task, which has MQTT's as well, a message callback,

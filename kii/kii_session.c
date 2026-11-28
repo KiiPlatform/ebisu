@@ -465,7 +465,7 @@ static kii_code_t _token_response(
     *rejected = false;
     kii_code_t res = sent;
     if (res == KII_ERR_OK) {
-        uint16_t status = khc_get_status_code(&kii->_khc);
+        uint16_t status = kii->_resp.status;
         if (_status_refuses(status)) {
             *rejected = true;
             res = KII_ERR_RESP_STATUS;
@@ -492,7 +492,7 @@ static kii_code_t _onboard_again(kii_t* kii, kii_author_t* author)
     }
     kii_code_t res = _onboard(kii, session->_vendor_thing_id,
             session->_password, NULL, NULL, NULL, NULL);
-    uint16_t status = khc_get_status_code(&kii->_khc);
+    uint16_t status = kii->_resp.status;
     _password_tried_locked(session, res,
             res == KII_ERR_RESP_STATUS && _status_refuses(status));
     if (res != KII_ERR_OK) {
@@ -565,7 +565,7 @@ static kii_code_t _renew_locked(kii_t* kii, bool force)
     bool rejected = true;
     if (author.refresh_token[0] != '\0') {
         _reset_buff(kii);
-        _reset_khc(kii);
+        _kii_req_reset(kii);
         res = _token_response(kii, _thing_refresh(kii, author.refresh_token),
                 &author, false, &expires_in_sec, &rejected);
     }
@@ -578,7 +578,7 @@ static kii_code_t _renew_locked(kii_t* kii, bool force)
          * server issues one. */
         ebisu_secure_zero(author.refresh_token, sizeof(author.refresh_token));
         _reset_buff(kii);
-        _reset_khc(kii);
+        _kii_req_reset(kii);
         res = _token_response(kii,
                 _thing_auth(kii, session->_vendor_thing_id, session->_password),
                 &author, true, &expires_in_sec, &rejected);
@@ -661,7 +661,7 @@ static kii_code_t _replace_auth_header(kii_t* kii)
     return KII_ERR_OK;
 }
 
-/* Renews the session's token through kii's own khc and buffer, then puts both
+/* Renews the session's token through kii's own request and buffer, then puts both
  * back as the request under way left them, its Authorization header carrying
  * the token now held.
  *
@@ -739,11 +739,12 @@ static kii_code_t _renew_and_restore(
         }
     }
 
-    /* The renewal is a request of its own through the same khc, which is
-     * copied whole to be put back afterwards. Its headers go after the
-     * request's, in the room left in the same buffer, or, without one yet, in
-     * one of their own. */
-    khc_t request = kii->_khc;
+    /* The renewal is a request of its own through the same kii_t, whose
+     * request and response are copied to be put back afterwards. Its headers
+     * go after the request's, in the room left in the same buffer, or,
+     * without one yet, in one of their own. */
+    kii_req_t request = kii->_req;
+    kii_resp_t response = kii->_resp;
     _etag_copy_t etag;
     _etag_copy(kii, &etag);
     char* header_buff = kii->_req_header_buff;
@@ -763,8 +764,8 @@ static kii_code_t _renew_and_restore(
     kii->_req_streamed = false;
     kii->_rw_buff = room;
     kii->_rw_buff_size = room_size;
-    khc_set_cb_read(&kii->_khc, _cb_read_buff, kii);
-    khc_set_cb_write(&kii->_khc, _cb_write_buff, kii);
+    _kii_req_set_reader(kii, _cb_read_buff, kii);
+    _kii_resp_set_writer(kii, _cb_write_buff, kii);
 
     _lock(kii->_session);
     /* The renewal clears what it leaves of the tokens and credentials in the
@@ -775,7 +776,8 @@ static kii_code_t _renew_and_restore(
     free(allocated);
 
     _req_headers_free_all(kii);
-    kii->_khc = request;
+    kii->_req = request;
+    kii->_resp = response;
     kii->_req_header_buff = header_buff;
     kii->_req_header_buff_size = header_buff_size;
     kii->_req_headers = headers;
@@ -792,7 +794,6 @@ static kii_code_t _renew_and_restore(
     _kii_clear_resp_headers_but_etag(kii);
     _etag_put_back(kii, &etag);
     kii_code_t header_res = _replace_auth_header(kii);
-    khc_set_req_headers(&kii->_khc, kii->_req_headers, kii->_req_headers_len);
     if (res == KII_ERR_OK) {
         res = header_res;
     }
@@ -815,7 +816,7 @@ static bool _renewal_due(kii_t* kii)
 size_t _kii_session_resp_offset(kii_t* kii)
 {
     if (!kii->_session_request || kii->_req_streamed ||
-            khc_get_status_code(&kii->_khc) != 403) {
+            kii->_resp.status != 403) {
         return 0;
     }
     size_t keep = kii->_rw_buff_req_size + 1;
@@ -840,7 +841,7 @@ void _kii_resp_to_start(kii_t* kii)
  * for other reasons, a request without credentials among them. */
 static bool _token_refused(kii_t* kii)
 {
-    if (khc_get_status_code(&kii->_khc) != 403) {
+    if (kii->_resp.status != 403) {
         return false;
     }
     char error_code[sizeof(_WRONG_TOKEN)];
@@ -858,11 +859,11 @@ static bool _token_refused(kii_t* kii)
             strcmp(error_code, _WRONG_TOKEN) == 0);
 }
 
-khc_code_t _kii_perform(kii_t* kii)
+ebisu_http_code_t _kii_perform(kii_t* kii)
 {
     kii->_session_refused = false;
     if (kii->_session == NULL || !_has_session_token(kii)) {
-        return khc_perform(&kii->_khc);
+        return _kii_http_perform(kii);
     }
 
     /* The last response's, for the request to be sent again with. */
@@ -876,9 +877,9 @@ khc_code_t _kii_perform(kii_t* kii)
     }
 
     kii->_session_request = true;
-    khc_code_t code = khc_perform(&kii->_khc);
+    ebisu_http_code_t code = _kii_http_perform(kii);
     kii->_session_request = false;
-    if (code != KHC_ERR_OK || !_token_refused(kii)) {
+    if (code != EBISU_HTTP_OK || !_token_refused(kii)) {
         _kii_resp_to_start(kii);
         return code;
     }
@@ -891,7 +892,7 @@ khc_code_t _kii_perform(kii_t* kii)
         /* No room for the renewal without losing the body: the request fails,
          * the token not renewed, and the refusal stays the response. */
         _kii_resp_to_start(kii);
-        return KHC_ERR_ALLOCATION;
+        return EBISU_HTTP_ERR_ALLOCATION;
     }
     if (res != KII_ERR_OK) {
         return code;
@@ -904,8 +905,7 @@ khc_code_t _kii_perform(kii_t* kii)
     }
     /* The refusal isn't the response the application gets. */
     _etag_put_back(kii, &etag);
-    khc_reset_except_request(&kii->_khc);
-    return khc_perform(&kii->_khc);
+    return _kii_http_perform(kii);
 }
 
 #else /* EBISU_NO_SESSION */
@@ -938,10 +938,10 @@ size_t _kii_session_resp_offset(kii_t* kii)
     return 0;
 }
 
-khc_code_t _kii_perform(kii_t* kii)
+ebisu_http_code_t _kii_perform(kii_t* kii)
 {
     kii->_session_refused = false;
-    return khc_perform(&kii->_khc);
+    return _kii_http_perform(kii);
 }
 
 #endif /* EBISU_NO_SESSION */

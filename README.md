@@ -40,9 +40,10 @@ For more details, please refer to [./kii/README.md](./kii/README.md)
 
 `khc` is a simple HTTP client library.
 
-The module is developed to implement `tio` and `kii`.
-
-In most cases, you don't have to use this module directly in you IoT device application.
+`kii` and `tio` send their requests through an HTTP client the application
+gives them, an `ebisu_http_t` of `core`, and `khc` is one: set up a `khc_t` on
+the HTTP socket and give it to them. Otherwise, in most cases, you don't have
+to use this module directly in your IoT device application.
 
 For more details, please refer to [./khc/README.md](./khc/README.md)
 
@@ -58,8 +59,8 @@ For more details, please refer to [./jkii/README.md](./jkii/README.md)
 
 ## core
 
-`core` is what the other modules are written against: socket, system and lock
-interfaces, which the device implements, a clock that keeps the time of day on
+`core` is what the other modules are written against: socket, HTTP client,
+system and lock interfaces, which the device or another module implements, a clock that keeps the time of day on
 a device without a real-time one, a logger interface, and the bounded string,
 number and memory utilities they all use. It is a library of its own,
 `libebisu_core`, which they link.
@@ -233,8 +234,11 @@ libraries it links:
 
 ```cmake
 find_package(ebisu 3 CONFIG REQUIRED)
-target_link_libraries(app PRIVATE ebisu::openssl ebisu::posix ebisu::tio)
+target_link_libraries(app PRIVATE ebisu::openssl ebisu::posix ebisu::tio ebisu::khc)
 ```
+
+`ebisu::kii` and `ebisu::tio` don't bring in khc, which the application gives
+them, so name `ebisu::khc` where it is set up.
 
 Any other build asks pkg-config, for `ebisu-core`, `ebisu-khc`, `ebisu-jkii`,
 `ebisu-kii`, `ebisu-tio`, `ebisu-posix` and `ebisu-openssl`, each of which
@@ -242,12 +246,12 @@ requires what its library links. The ports are static, so they come before the
 library:
 
 ```
-cc app.c $(pkg-config --cflags --libs ebisu-openssl ebisu-posix ebisu-tio)
+cc app.c $(pkg-config --cflags --libs ebisu-openssl ebisu-posix ebisu-tio ebisu-khc)
 ```
 
-which, for the libraries, gives `-lebisu_tio -lebisu_kii -lebisu_khc
--lebisu_jkii -lebisu_core`, the order a link by hand against the static
-libraries needs too.
+which, for the libraries, gives `-lebisu_tio -lebisu_kii -lebisu_jkii
+-lebisu_khc -lebisu_core`, an order a link by hand against the static libraries
+can take too.
 
 **Compatibility.** Every 3.x release keeps 3.0's API: code written for 3.0
 builds against 3.1. The ABI is kept by patch releases only, 3.0.1 for 3.0. An

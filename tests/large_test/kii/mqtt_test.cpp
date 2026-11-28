@@ -297,9 +297,9 @@ TEST_CASE("MQTT push from the broker")
     topic.scope_id = thing_id.c_str();
     topic.topic_name = topic_name.c_str();
     REQUIRE( kii_put_topic(&kii, &topic) == KII_ERR_OK );
-    REQUIRE( khc_get_status_code(&kii._khc) == 204 );
+    REQUIRE( kii_get_resp_status(&kii) == 204 );
     REQUIRE( kii_subscribe_topic(&kii, &topic) == KII_ERR_OK );
-    REQUIRE( khc_get_status_code(&kii._khc) == 204 );
+    REQUIRE( kii_get_resp_status(&kii) == 204 );
 
     // Sends a message carrying nonce on the task's thread: to the topic, or,
     // with to_thing, straight to the thing, the only one its own token may
@@ -310,7 +310,7 @@ TEST_CASE("MQTT push from the broker")
             kii_code_t res = to_thing ?
                 kii_send_push_message_to_thing(&kii, thing_id.c_str(), message.c_str()) :
                 kii_send_push_message(&kii, &topic, message.c_str());
-            int status = khc_get_status_code(&kii._khc);
+            int status = kii_get_resp_status(&kii);
             std::lock_guard<ebisu::ltest::mutex> lock(t.mutex);
             t.send_res = res;
             t.send_status = status;
@@ -448,7 +448,7 @@ TEST_CASE("The MQTT task renews a token the server refuses")
     const std::string message = "{\"data\":{\"nonce\":\"" + nonce + "\"},\"mqtt\":{\"enabled\":true}}";
     REQUIRE( run_on_task(t, [&kii, &t, &thing_id, &message] {
         kii_code_t res = kii_send_push_message_to_thing(&kii, thing_id.c_str(), message.c_str());
-        int status = khc_get_status_code(&kii._khc);
+        int status = kii_get_resp_status(&kii);
         std::lock_guard<ebisu::ltest::mutex> lock(t.mutex);
         t.send_res = res;
         t.send_status = status;
@@ -507,7 +507,7 @@ TEST_CASE("QoS 1 messages sent while the task is away arrive when it is back")
     const std::string present = message("present-" + run_id);
     REQUIRE( run_on_task(t, [&kii, &t, &thing_id, &present] {
         kii_code_t res = kii_send_push_message_to_thing(&kii, thing_id.c_str(), present.c_str());
-        int status = khc_get_status_code(&kii._khc);
+        int status = kii_get_resp_status(&kii);
         std::lock_guard<ebisu::ltest::mutex> lock(t.mutex);
         t.send_res = res;
         t.send_status = status;
@@ -531,7 +531,7 @@ TEST_CASE("QoS 1 messages sent while the task is away arrive when it is back")
     const std::string away = message("away-" + run_id);
     {
         kii_code_t res = kii_send_push_message_to_thing(&kii, thing_id.c_str(), away.c_str());
-        INFO( "status " << khc_get_status_code(&kii._khc) );
+        INFO( "status " << kii_get_resp_status(&kii) );
         REQUIRE( res == KII_ERR_OK );
     }
 

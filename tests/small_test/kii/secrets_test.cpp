@@ -8,9 +8,10 @@
 using khct::http_response;
 
 // kii clears what held a password, a token or MQTT credentials once done with
-// it: the buffers set by kii_set_buff(), kii_set_stream_buff() and
-// kii_set_req_header_buff() after the calls that send or receive one. They
-// were left as they were, for whatever read that memory next.
+// it: the buffers set by kii_set_buff() and kii_set_req_header_buff() after
+// the calls that send or receive one, as khc clears its stream buffer after
+// each request. They were left as they were, for whatever read that memory
+// next.
 namespace {
 
 const char PASSWORD[] = "PASSWORD-SECRET";
@@ -31,9 +32,9 @@ struct Client {
         kii_set_site(&kii, "api.kii.com");
         kii_set_app_id(&kii, "app");
         kii_set_buff(&kii, buff, sizeof(buff));
-        kii_set_stream_buff(&kii, stream, sizeof(stream));
         kii_set_req_header_buff(&kii, headers, sizeof(headers));
         http.attach(&kii);
+        khc_set_stream_buff(&http.khc, stream, sizeof(stream));
     }
 
     // Whether s is anywhere in the buffers.

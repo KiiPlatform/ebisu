@@ -14,15 +14,17 @@
 and covers what most devices need: receiving commands and uploading states.
 Use `kii` directly for the rest.
 
-`kii` does no networking of its own. It sends HTTP requests with
-[khc](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md), through socket
-callbacks the application supplies, and runs MQTT in a task the application
-creates.
+`kii` does no networking of its own. It sends HTTP requests through an HTTP
+client the application gives it, an `ebisu_http_t` as core's `ebisu_http.h`
+describes: [khc](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md), on
+a socket the application supplies, or another. It runs MQTT in a task the
+application creates.
 
 ## Set up a `kii_t`
 
 ```c
     kii_t kii;
+    khc_t http;
     char buff[4096];
 
     kii_init(&kii);
@@ -31,7 +33,10 @@ creates.
 
     kii_set_buff(&kii, buff, sizeof(buff));
 
-    kii_set_http_socket(&kii, &http_sock_ctx.base);
+    khc_init(&http);
+    khc_set_socket(&http, &http_sock_ctx.base);
+    khc_set_system(&http, system);
+    kii_set_http(&kii, &http.base);
 ```
 
 - **Site**: the host name of your application's site, as its settings give
@@ -42,30 +47,37 @@ creates.
   bodies and Thing-IF states stream through callbacks instead, whatever their
   size. With a session, leave room after a request's body for the session to
   renew the token and send the request again; see [Sessions](#kii_session).
-- **Socket**: an `ebisu_socket_t`, which kii keeps a pointer to; see
+- **HTTP client**: an `ebisu_http_t`, which kii keeps a pointer to, and gives
+  each request whole: its method, host, port, path, headers and body, and its
+  timeout. khc's is the `base` of a `khc_t`, with its socket, an
+  `ebisu_socket_t`; see
   [khc's socket callbacks](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md#socket-callbacks).
-  They are asked to connect to port 443, for TLS, or to port 80 when
-  `kii_enable_insecure_http()` is set.
+  The socket is asked to connect to port 443, for TLS, or to port 80 when
+  `kii_enable_insecure_http()` is set, or to the port set by
+  `kii_set_http_port()`.
 
-`kii` also uses the stream and response header buffers that `khc` does, and
-one for a request's headers. Set them with `kii_set_stream_buff()`,
-`kii_set_resp_header_buff()` and `kii_set_req_header_buff()`, or `kii`
-allocates them with `malloc()` for each request. 1024 bytes are enough for the
-headers, a renewal's of the token included, with the longest app ID and token
-`kii` keeps. The headers' buffer `kii` allocates is `KII_REQ_HEADER_BUFF_SIZE`
-bytes, 1024 more than `KII_TOKEN_MAX_SIZE` unless defined otherwise when `kii`
-is built.
+What is the HTTP client's own is set on it, not on kii: khc's socket, its
+system, its logger, `khc_enable_absolute_target()` for a forward proxy, and
+its stream and response header buffers, which khc allocates with `malloc()`
+for each request unless `khc_set_stream_buff()` and
+`khc_set_resp_header_buff()` set them. kii also has a buffer for a request's
+headers: set it with `kii_set_req_header_buff()`, or `kii` allocates one for
+each request. 1024 bytes are enough for the headers, a renewal's of the token
+included, with the longest app ID and token `kii` keeps. The headers' buffer
+`kii` allocates is `KII_REQ_HEADER_BUFF_SIZE` bytes, 1024 more than
+`KII_TOKEN_MAX_SIZE` unless defined otherwise when `kii` is built.
 
 A `kii_t` makes one request at a time, and APIs block until the response has
 been read. Tasks making requests at the same time each need a `kii_t` of their
-own, with buffers of their own, attached to the same [session](#kii_session).
+own, with an HTTP client and buffers of their own, attached to the same
+[session](#kii_session).
 
-With a system set by `kii_set_system()`, the push task's, requests use it too.
-A socket that returns `EBISU_SOCK_AGAIN` is called again after its `delay_ms`
-of 10 milliseconds, rather than at once. With its `monotonic_ms`,
 `kii_set_request_timeout()` bounds each request as a whole, so that a server
 answering a byte at a time can't hold one for ever: past it, the request is
-`KII_ERR_TIMEOUT`.
+`KII_ERR_TIMEOUT`. The HTTP client times it: khc by the `monotonic_ms` of the
+system set by `khc_set_system()`, which also has a socket that returns
+`EBISU_SOCK_AGAIN` called again after its `delay_ms` of 10 milliseconds,
+rather than at once. The system set by `kii_set_system()` is the push task's.
 
 ## Authenticate the thing
 
@@ -289,8 +301,9 @@ void message_cb(const kii_mqtt_message_t* message, void* userdata)
   Logging them is how to tell, in the field, a network that comes and goes from
   credentials the broker refuses.
 - **Logging**: optional, `kii_set_logger()` gives kii a logger, an
-  `ebisu_logger_t` of core. The task logs each event there, with its detail,
-  and khc each request and response, without credentials or bodies, as the
+  `ebisu_logger_t` of core. The task logs each event there, with its detail.
+  khc logs each request and response, without bodies, to the logger set on it
+  with `khc_set_logger()`, as the
   [khc README](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md#logging)
   shows.
 
@@ -431,8 +444,8 @@ has what socket callbacks have to do.
 - **The exit callback**: the task has closed its connection by then, so only
   free what the application owns. It may start the task again.
 - **The stack**: tasks making requests need room for each request header line,
-  and for a copy of `khc`, about 700 bytes on x86-64, when a
-  [session](#kii_session) renews a token.
+  and for a copy of the request and its response, about 360 bytes on x86-64,
+  when a [session](#kii_session) renews a token.
 
 ## Thing-IF
 
@@ -555,8 +568,9 @@ the buffer. `KII_ERR_TIMEOUT` is a request that took longer than
 
 `kii_auth_thing()`, `kii_register_thing()`, `kii_ti_onboard()`,
 `kii_get_mqtt_endpoint()` and a session's renewal send a password or a token,
-or receive tokens or MQTT credentials. After each, kii clears the buffers set by
-`kii_set_buff()` and `kii_set_stream_buff()` with `ebisu_secure_zero()`, so
+or receive tokens or MQTT credentials. After each, kii clears the buffer set by
+`kii_set_buff()` with `ebisu_secure_zero()`, as khc clears its stream buffer
+after every request, so
 `kii_get_resp_body_length()` is 0 after one that succeeded. A response that
 refused the request holds no secret and says why, so it stays. kii clears its
 other copies as well: those on its stack, header lines as they are freed, and
@@ -565,10 +579,10 @@ tokens and MQTT endpoint and a `kii_session_t`'s, the application clears when
 done with them.
 
 `kii_get_resp_date()` gives the server's time, from the `Date` header of the
-call's response, for a device without a real-time clock: khc's
-`khc_get_resp_date()`, which the [khc README](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md#results)
-describes. It is as trustworthy as the connection it came through, so verify
-the server's certificate in the socket callbacks.
+call's response, for a device without a real-time clock, read from the header
+lines the HTTP client hands kii as core's `ebisu_http_date.h` describes. It is
+as trustworthy as the connection it came through, so verify the server's
+certificate in the socket callbacks.
 
 ## The time
 
@@ -597,7 +611,7 @@ from a connection the server is authenticated on, and only within a range:
 never from plain HTTP, `kii_enable_insecure_http()`, where anyone on the way
 could write it, and never a date earlier than the library's source or later
 than `EBISU_DATE_CEILING_YEARS`, 15 unless the build sets another, after it,
-which khc refuses (see the [khc README](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md#results)).
+which kii refuses, as `ebisu_http_date.h` describes.
 A `kii_t` whose socket doesn't check the server's certificate should not be
 given the clock either.
 
@@ -718,5 +732,6 @@ time.
 
 `kii` is built as part of ebisu, as described in the
 [top-level README](https://github.com/KiiPlatform/ebisu/blob/master/README.md#building),
-as `libebisu_kii`, which links `libebisu_khc`, `libebisu_jkii` and
-`libebisu_core`.
+as `libebisu_kii`, which links `libebisu_jkii` and `libebisu_core`. It doesn't
+link khc, which the application gives it: link `libebisu_khc` where khc is set
+up.

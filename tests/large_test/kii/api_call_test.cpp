@@ -22,7 +22,7 @@ TEST_CASE("API call tests")
     kii_code_t auth_res = kii_auth_thing(&kii, vid, password);
 
     REQUIRE( auth_res == KII_ERR_OK );
-    REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+    REQUIRE( kii_get_resp_status(&kii) == 200 );
     REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
     REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 

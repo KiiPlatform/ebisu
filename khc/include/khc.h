@@ -12,6 +12,7 @@ extern "C"
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <ebisu_http.h>
 #include <ebisu_http_date.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
@@ -203,8 +204,25 @@ typedef enum khc_code_t {
  * Reference/ change members of khc instance must be done by APIs takes
  * pointer of the khc object instance.
  * Do not reference/ change members directly.
+ *
+ * khc is an ebisu_http_t too, as ebisu_http.h describes: base is one, which
+ * khc_init(khc_t*) sets up, to give to what sends its requests through one,
+ * such as kii_set_http(). Each request performed through it is the one
+ * ebisu_http_request_t describes: its method, host, path, headers and body
+ * length, its port, whether it goes over TLS, and its timeout replace what
+ * the setters of those set, and the callbacks set by khc_set_cb_read(khc_t*, KHC_CB_READ,
+ * void*), khc_set_cb_write(khc_t*, KHC_CB_WRITE, void*) and
+ * khc_set_cb_header(khc_t*, KHC_CB_HEADER, void*) are replaced by ones that
+ * call the ebisu_http_handler_t's. What is khc's own stays as it is set: the
+ * socket, the system, the logger, the buffers, khc_enable_absolute_target(khc_t*,
+ * bool) and the callback set by khc_set_cb_continue(khc_t*, KHC_CB_CONTINUE,
+ * void*).
  */
 typedef struct khc_t {
+    /** \brief khc as an ebisu_http_t. */
+    ebisu_http_t base;
+    /* The handler of the request performed through base, while it is. */
+    const ebisu_http_handler_t* _handler; /**< \private **/
     KHC_CB_WRITE _cb_write; /**< \private **/
     void* _write_data; /**< \private **/
     KHC_CB_READ _cb_read; /**< \private **/
@@ -235,6 +253,11 @@ typedef struct khc_t {
     size_t _req_headers_length; /**< \private **/
 
     char _host[KHC_HOST_MAX_SIZE]; /**< \private **/
+    /* The port, or 0 for the scheme's. */
+    uint16_t _port; /**< \private **/
+    /* ":" and the port, for the Host header and an absolute target, or "" for
+     * the scheme's own. */
+    char _port_text[7]; /**< \private **/
     char _path[KHC_PATH_MAX_SIZE]; /**< \private **/
     char _method[KHC_METHOD_MAX_SIZE]; /**< \private **/
 
@@ -460,6 +483,19 @@ void khc_set_cb_continue(khc_t* khc, KHC_CB_CONTINUE cb, void* userdata);
  * is then left as it was.
  */
 khc_code_t khc_set_host(khc_t* khc, const char* host);
+
+/**
+ * \brief Set the port.
+ *
+ * The socket is given it to connect to, and the Host header, and the URL of
+ * an absolute target, carry it after the host, unless it is the scheme's
+ * own: 443 over TLS, 80 for an insecure connection.
+ * khc_reset_except_cb(khc_t*) sets it back to 0, and
+ * khc_reset_except_request(khc_t*) keeps it, as part of the request.
+ * \param [out] khc instance.
+ * \param [in] port The port, or 0, as by default, for the scheme's.
+ */
+void khc_set_port(khc_t* khc, uint16_t port);
 
 /**
  * \brief Set path.
