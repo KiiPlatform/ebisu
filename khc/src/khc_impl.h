@@ -64,6 +64,10 @@ bool _is_field_text(const char* text, size_t text_length);
 /* What khc does as an ebisu_http_t, which khc_init() points its base at. */
 extern const ebisu_http_ops_t _khc_http_ops;
 
+/* What is left of the request's timeout, in milliseconds: UINT32_MAX without
+ * one, 0 once it has run out. */
+uint32_t _khc_time_left_ms(khc_t* khc);
+
 /* The ebisu_http_code_t a request performed through khc's base ends with, for
  * the khc_code_t khc_perform() returned. */
 ebisu_http_code_t _khc_http_code(khc_code_t code);

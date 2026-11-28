@@ -285,8 +285,11 @@ OpenSSL ports, `platform/posix/src/ebisu_posix_tcp.c` and
 callbacks have to do.
 
 - **Timeouts**: `khc` checks the request's timeout, if one is set, between
-  socket operations, so a callback that blocks holds the request for as long as
-  it blocks. Give sockets a send and a receive timeout. On Linux the send
+  socket operations. With a socket that has `recv_wait`, it waits for the
+  response with it, 100 milliseconds at a time, so the request ends within that
+  of its timeout. Otherwise a callback that blocks holds the request for as
+  long as it blocks, after which the request ends with `KHC_ERR_TIMEOUT` if its
+  timeout has passed. Give sockets a send and a receive timeout. On Linux the send
   timeout bounds a blocking `connect()` too, but nothing in the system bounds
   looking up the host, which takes as long as the resolver does. platform's
   OpenSSL port bounds both, with its connect timeout.

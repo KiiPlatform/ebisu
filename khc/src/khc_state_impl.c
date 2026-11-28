@@ -148,6 +148,10 @@ static void _fail(khc_t* khc, khc_code_t result) {
     khc->_result = result;
 }
 
+// The longest khc waits with the socket's recv_wait, in milliseconds, before it
+// checks the request's timeout again.
+#define RECV_WAIT_TURN_MS 100
+
 // The connection closed before the response ended.
 static void _closed_early(khc_t* khc) {
     _fail(khc, KHC_ERR_SOCK_RECV);
@@ -160,6 +164,16 @@ static void _closed_early(khc_t* khc) {
 // the request waits for, or failed, which ends it.
 static bool _recv(khc_t* khc, char* buffer, size_t size, size_t* out_size) {
     *out_size = 0;
+    // With a timeout, on a socket that can wait, a turn at a time for what
+    // is to come, rather than in a receive that can last the socket's own
+    // timeout: the request ends with its own, checked between turns.
+    const ebisu_socket_ops_t* ops = khc->_socket->ops;
+    if (ops->recv_wait != NULL && khc->_timeout_ms > 0) {
+        const uint32_t left = _khc_time_left_ms(khc);
+        if (!ops->recv_wait(khc->_socket, left < RECV_WAIT_TURN_MS ? left : RECV_WAIT_TURN_MS)) {
+            return false;
+        }
+    }
     ebisu_sock_code_t res = khc->_socket->ops->recv(khc->_socket, buffer, size, out_size);
     if (res == EBISU_SOCK_OK) {
         return true;
