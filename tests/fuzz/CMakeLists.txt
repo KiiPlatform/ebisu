@@ -16,17 +16,22 @@ endfunction()
 
 add_custom_target(ebisu_fuzzers)
 
-ebisu_add_fuzzer(fuzz_khc_response LINK ${EBISU_KHC_OBJS})
+if(TARGET ebisu_khc_objs)
+    ebisu_add_fuzzer(fuzz_khc_response LINK ${EBISU_KHC_OBJS})
+endif()
 ebisu_add_fuzzer(fuzz_jkii_parse LINK ${EBISU_JKII_OBJS})
 ebisu_add_fuzzer(fuzz_jkii_writer LINK ${EBISU_JKII_OBJS})
 ebisu_add_fuzzer(fuzz_jkii_lines LINK ${EBISU_JKII_OBJS})
 ebisu_add_fuzzer(fuzz_ebisu_str LINK ebisu_core_objs)
-ebisu_add_fuzzer(fuzz_mqtt_task
-    LINK ${EBISU_KII_OBJS}
-    INCLUDES ${PROJECT_SOURCE_DIR}/kii)
-ebisu_add_fuzzer(fuzz_tio_command
-    LINK ${EBISU_TIO_OBJS}
-    INCLUDES ${PROJECT_SOURCE_DIR}/tio)
+# They run the task and tio over khc and kmqtt.
+if(EBISU_TEST_CLIENTS)
+    ebisu_add_fuzzer(fuzz_mqtt_task
+        LINK ${EBISU_KII_OBJS}
+        INCLUDES ${PROJECT_SOURCE_DIR}/kii)
+    ebisu_add_fuzzer(fuzz_tio_command
+        LINK ${EBISU_TIO_OBJS}
+        INCLUDES ${PROJECT_SOURCE_DIR}/tio)
+endif()
 if(TARGET ebisu_dns_probe AND TARGET ebisu_posix)
     ebisu_add_fuzzer(fuzz_dns_probe
         LINK ebisu_dns_probe ebisu_posix ebisu_core_objs

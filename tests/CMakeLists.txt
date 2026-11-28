@@ -111,8 +111,15 @@ set(EBISU_JKII_OBJS ebisu_jkii_objs ebisu_core_objs)
 set(EBISU_KHC_OBJS ebisu_khc_objs ebisu_core_objs)
 # ebisu_core once, though both khc and jkii link it. kii links neither khc nor
 # kmqtt, but its tests and tio's send their requests through khc and connect to
-# the broker with kmqtt, as most applications do.
+# the broker with kmqtt, as most applications do: they are left out with either.
 set(EBISU_KMQTT_OBJS ebisu_kmqtt_objs ebisu_core_objs)
+set(EBISU_TEST_CLIENTS FALSE)
+if(TARGET ebisu_khc_objs AND TARGET ebisu_kmqtt_objs)
+    set(EBISU_TEST_CLIENTS TRUE)
+else()
+    message(STATUS "Tests of kii and tio disabled: they run over khc and kmqtt, "
+        "which EBISU_KHC or EBISU_KMQTT leaves out")
+endif()
 set(EBISU_KII_OBJS ebisu_kii_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS})
 list(REMOVE_DUPLICATES EBISU_KII_OBJS)
 set(EBISU_TIO_OBJS ebisu_tio_objs ${EBISU_KII_OBJS})
@@ -145,7 +152,9 @@ set(EBISU_APP_ID "$ENV{APP_ID}" CACHE STRING "Kii application ID used by the lar
 set(EBISU_DEFAULT_SITE "$ENV{DEFAULT_SITE}" CACHE STRING "Kii site used by the large tests")
 
 if(EBISU_APP_ID AND EBISU_DEFAULT_SITE)
-    add_subdirectory(large_test)
+    if(EBISU_TEST_CLIENTS)
+        add_subdirectory(large_test)
+    endif()
 else()
     message(STATUS
         "Large tests disabled: set APP_ID and DEFAULT_SITE in the environment, "
@@ -156,6 +165,6 @@ endif()
 # so off unless asked for: `ctest --preset all` would otherwise fail without
 # one.
 option(EBISU_TEST_BROKER "Build the tests against a Mosquitto broker" OFF)
-if(EBISU_TEST_BROKER)
+if(EBISU_TEST_BROKER AND EBISU_TEST_CLIENTS)
     add_subdirectory(broker_test)
 endif()

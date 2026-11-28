@@ -336,6 +336,15 @@ one: some 3 KB of the Cortex-M3 thing below. Built so, `kii_set_session()`,
 but `NULL`, and a token the server refuses fails the request, as it does without
 a session. A build without CMake defines `EBISU_NO_SESSION` for the same.
 
+`-DEBISU_KHC=OFF` and `-DEBISU_KMQTT=OFF` leave out khc and kmqtt, ebisu's
+HTTP and MQTT clients, their libraries, headers and packages, for an
+application that gives kii and tio clients of its own, such as its platform's:
+kii and tio take an `ebisu_http_t` and an `ebisu_mqtt_t` the application sets
+up, and link neither. The samples set both up, so `-DEBISU_BUILD_SAMPLES=ON`
+needs both, and the tests of kii and tio, which run them over khc and kmqtt,
+are left out without either. A build without CMake leaves out `khc/` or
+`kmqtt/` for the same.
+
 `-DEBISU_TLS_RESUME=ON`, off by default, lets platform's mbedTLS and PolarSSL
 ports resume TLS sessions: a socket that
 `ebisu_mbedtls_socket_set_session_resume()` or
