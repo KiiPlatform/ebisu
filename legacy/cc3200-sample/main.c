@@ -28,6 +28,7 @@
 
 #include "pinmux.h"
 
+#include "khc.h"
 #include "tio.h"
 #include "jkii.h"
 #include "ebisu_cc3200.h"
@@ -671,7 +672,13 @@ void handler_init(
     cc3200_system_init(&cc3200_system, OSI_STACK_SIZE * 4, 1);
     tio_handler_set_system(handler, &cc3200_system.base);
 
-    tio_handler_set_http_socket(handler, &http_sock_ctx->base);
+    /* khc sends the handler's requests on its socket: one handler, so one
+       khc, kept for as long as the program runs. */
+    static khc_t http;
+    khc_init(&http);
+    khc_set_socket(&http, &http_sock_ctx->base);
+    khc_set_system(&http, &cc3200_system.base);
+    tio_handler_set_http(handler, &http.base);
     tio_handler_set_mqtt_socket(handler, &mqtt_sock_ctx->base);
 
     tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);

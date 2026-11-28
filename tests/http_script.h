@@ -11,6 +11,36 @@
 
 namespace khct {
 
+namespace cb {
+
+// A SockCtx with khc on it, for what takes an ebisu_http_t, such as kii.
+// http_ops is the HttpCtx's own copy of khc's, so a test may leave one out.
+struct HttpCtx : SockCtx {
+    khc_t khc;
+    ebisu_http_ops_t http_ops;
+
+    HttpCtx() {
+        khc_init(&khc);
+        khc_set_socket(&khc, socket());
+        http_ops = *khc.base.ops;
+        khc.base.ops = &http_ops;
+    }
+
+    // khc on this socket, as an HTTP client.
+    ebisu_http_t* http() {
+        return &khc.base;
+    }
+};
+
+// An HTTP client for what only has to be set, never used: khc on a socket
+// that throws.
+inline ebisu_http_t* unused_http() {
+    static HttpCtx ctx;
+    return ctx.http();
+}
+
+}
+
 inline std::string http_response(uint16_t status, const std::string& body) {
     std::ostringstream ss;
     ss << "HTTP/1.1 " << status << " Status\r\n"
@@ -37,6 +67,9 @@ struct HttpScript {
     khct::cb::SockCtx ctx;
     std::function<void(size_t)> on_connect;
     std::function<std::string(const std::string& request)> respond;
+    // ctx is a SockCtx, as the khc tests attach it to a khc of their own; kii
+    // is given khc on it.
+    khc_t khc;
 
     HttpScript() : pos(0) {
         ctx.on_connect = [this](void*, const char*, uint16_t) {
@@ -92,7 +125,9 @@ struct HttpScript {
 
 #ifdef KII_H
     void attach(kii_t* kii) {
-        kii_set_http_socket(kii, ctx.socket());
+        khc_init(&khc);
+        khc_set_socket(&khc, ctx.socket());
+        kii_set_http(kii, &khc.base);
     }
 #endif
 };

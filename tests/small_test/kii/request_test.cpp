@@ -43,7 +43,7 @@ TEST_CASE( "Every request names the SDK and its version" ) {
     std::string resp;
     size_t resp_pos = 0;
     std::vector<std::string> requests;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&](void*, const char*, unsigned int) {
         requests.push_back("");
         resp_pos = 0;
@@ -63,7 +63,7 @@ TEST_CASE( "Every request names the SDK and its version" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     kii_bucket_t bucket = { KII_SCOPE_THING, "th.1", "b" };
     kii_topic_t topic = { KII_SCOPE_THING, "th.1", "t" };
@@ -136,8 +136,8 @@ TEST_CASE( "A request reports the socket operation that failed" ) {
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
 
-    khct::cb::SockCtx http_ctx;
-    kii_set_http_socket(&kii, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    kii_set_http(&kii, http_ctx.http());
 
     const struct {
         const char* failing;
@@ -189,7 +189,7 @@ TEST_CASE( "kii_ti_put_firmware_version escapes the version" ) {
     strcpy(kii._author.author_id, "th.1");
 
     std::string request;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [](void*, const char*, unsigned int) { return EBISU_SOCK_OK; };
     http_ctx.on_send = [&request](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         request.append(buffer, length);
@@ -204,7 +204,7 @@ TEST_CASE( "kii_ti_put_firmware_version escapes the version" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     REQUIRE( kii_ti_put_firmware_version(&kii, "1.0\"\\") == KII_ERR_OK );
     CHECK( count(request, "{\"firmwareVersion\":\"1.0\\\"\\\\\"}") == 1 );
@@ -234,7 +234,7 @@ TEST_CASE( "The byte after a response's body is a NUL, whatever fits" ) {
 
     std::string resp;
     size_t resp_pos = 0;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -249,7 +249,7 @@ TEST_CASE( "The byte after a response's body is a NUL, whatever fits" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
     auto respond = [&resp](const std::string& body) {
         resp = "HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
     };
@@ -312,7 +312,7 @@ TEST_CASE( "A response too large for the buffer is reported as such" ) {
 
     const std::string resp = "HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\n" + std::string(1024, 'x');
     size_t resp_pos = 0;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -327,7 +327,7 @@ TEST_CASE( "A response too large for the buffer is reported as such" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     REQUIRE( kii_api_call_start(&kii, "GET", "/api/x", NULL, false) == KII_ERR_OK );
     CHECK( kii_api_call_run(&kii) == KII_ERR_TOO_LARGE_DATA );
@@ -393,7 +393,7 @@ TEST_CASE( "kii_api_call_append_header takes what fits in the header buffer" ) {
 }
 
 // Each request starts by resetting khc, which has to leave this as it is.
-TEST_CASE( "kii_enable_absolute_target holds for every request" ) {
+TEST_CASE( "khc_enable_absolute_target holds for every request kii sends through it" ) {
     char kii_buff[1024];
 
     kii_t kii;
@@ -405,7 +405,7 @@ TEST_CASE( "kii_enable_absolute_target holds for every request" ) {
     std::string request;
     const std::string resp = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
     size_t resp_pos = 0;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     http_ctx.on_connect = [&](void*, const char*, unsigned int) {
         request.clear();
         resp_pos = 0;
@@ -422,7 +422,7 @@ TEST_CASE( "kii_enable_absolute_target holds for every request" ) {
         return EBISU_SOCK_OK;
     };
     http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-    kii_set_http_socket(&kii, http_ctx.socket());
+    kii_set_http(&kii, http_ctx.http());
 
     SECTION("not by default") {
         REQUIRE( kii_api_call_start(&kii, "GET", "/api/x", NULL, false) == KII_ERR_OK );
@@ -432,7 +432,7 @@ TEST_CASE( "kii_enable_absolute_target holds for every request" ) {
     }
 
     SECTION("when asked") {
-        kii_enable_absolute_target(&kii, true);
+        khc_enable_absolute_target(&http_ctx.khc, true);
         for (int i = 0; i < 2; ++i) {
             INFO("request " << i);
             REQUIRE( kii_api_call_start(&kii, "GET", "/api/x", NULL, false) == KII_ERR_OK );
@@ -597,12 +597,11 @@ TEST_CASE( "A body kii holds whole goes with its length, a streamed one chunked"
 
     SECTION("a request sent again after a renewal keeps its length") {
         // Without a session nothing is sent again: the length set for the
-        // request survives khc_reset_except_request() regardless.
+        // request stays with it regardless.
         REQUIRE( kii_api_call_start(&kii, "PUT", "/api/x", "application/json", false) == KII_ERR_OK );
         REQUIRE( kii_api_call_append_body(&kii, "{}", 2) == KII_ERR_OK );
         REQUIRE( kii_api_call_run(&kii) == KII_ERR_OK );
-        khc_reset_except_request(&kii._khc);
-        CHECK( kii._khc._req_body_length == 2 );
+        CHECK( kii._req.body_length == 2 );
     }
 }
 
@@ -628,9 +627,9 @@ TEST_CASE( "kii says why its HTTP socket failed" ) {
 }
 
 // A request called a socket operation that returned EBISU_SOCK_AGAIN again at
-// once, and nothing bounded it as a whole. The system set by kii_set_system()
-// now has it wait, and kii_set_request_timeout() bounds it.
-TEST_CASE( "kii's requests wait for their socket, and time out" ) {
+// once, and nothing bounded it as a whole. khc's system, set by
+// khc_set_system(), now has it wait, and kii_set_request_timeout() bounds it.
+TEST_CASE( "kii's requests through khc wait for their socket, and time out" ) {
     char kii_buff[1024];
     kii_t kii;
     kii_init(&kii);
@@ -660,13 +659,13 @@ TEST_CASE( "kii's requests wait for their socket, and time out" ) {
         script.ctx.on_connect = [&agains, connect](void* ctx, const char* host, uint16_t port) {
             return agains-- > 0 ? EBISU_SOCK_AGAIN : connect(ctx, host, port);
         };
-        kii_set_system(&kii, sys.system());
+        khc_set_system(&script.khc, sys.system());
         CHECK( kii_put_topic(&kii, &topic) == KII_ERR_OK );
         CHECK( delays == std::vector<uint32_t>(2, KHC_AGAIN_WAIT_MS) );
     }
 
     SECTION("a response trickling in past the timeout is KII_ERR_TIMEOUT") {
-        kii_set_system(&kii, sys.system());
+        khc_set_system(&script.khc, sys.system());
         REQUIRE( kii_set_request_timeout(&kii, 1) == KII_ERR_OK );
         auto recv = script.ctx.on_recv;
         script.ctx.on_recv = [&now, recv](void* ctx, char* buffer, size_t, size_t* out_actual_length) {
@@ -678,7 +677,7 @@ TEST_CASE( "kii's requests wait for their socket, and time out" ) {
     }
 
     SECTION("each request is timed from its own start") {
-        kii_set_system(&kii, sys.system());
+        khc_set_system(&script.khc, sys.system());
         REQUIRE( kii_set_request_timeout(&kii, 1) == KII_ERR_OK );
         CHECK( kii_put_topic(&kii, &topic) == KII_ERR_OK );
         now += 5000;
@@ -693,11 +692,11 @@ TEST_CASE( "kii's requests wait for their socket, and time out" ) {
 
     SECTION("the timeouts it takes") {
         CHECK( kii_set_request_timeout(&kii, 4294967) == KII_ERR_OK );
-        CHECK( kii._khc._timeout_ms == 4294967000U );
+        CHECK( kii._req_timeout_ms == 4294967000U );
         CHECK( kii_set_request_timeout(&kii, 4294968) == KII_ERR_FAIL );
-        CHECK( kii._khc._timeout_ms == 4294967000U );
+        CHECK( kii._req_timeout_ms == 4294967000U );
         CHECK( kii_set_request_timeout(&kii, 0) == KII_ERR_OK );
-        CHECK( kii._khc._timeout_ms == 0 );
+        CHECK( kii._req_timeout_ms == 0 );
     }
 }
 

@@ -8,59 +8,55 @@
 #include <string>
 #include <string.h>
 
-TEST_CASE( "enable absolute target test" ) {
-    tio_handler_t handler;
-    tio_handler_init(&handler);
-    REQUIRE( handler._kii._khc._absolute_target == false );
-    tio_handler_enable_absolute_target(&handler, true);
-    REQUIRE( handler._kii._khc._absolute_target == true );
-    tio_handler_enable_absolute_target(&handler, false);
-    REQUIRE( handler._kii._khc._absolute_target == false );
-
-    tio_updater_t updater;
-    tio_updater_init(&updater);
-    REQUIRE( updater._kii._khc._absolute_target == false );
-    tio_updater_enable_absolute_target(&updater, true);
-    REQUIRE( updater._kii._khc._absolute_target == true );
-    tio_updater_enable_absolute_target(&updater, false);
-    REQUIRE( updater._kii._khc._absolute_target == false );
-}
-
 TEST_CASE( "enable insecure test" ) {
     tio_handler_t handler;
 
     tio_handler_init(&handler);
-    REQUIRE( handler._kii._khc._enable_insecure == false );
+    REQUIRE( handler._kii._insecure_http == false );
     REQUIRE( handler._kii._insecure_mqtt == false );
 
     tio_handler_enable_insecure_http(&handler, true);
-    REQUIRE( handler._kii._khc._enable_insecure == true );
+    REQUIRE( handler._kii._insecure_http == true );
     REQUIRE( handler._kii._insecure_mqtt == false );
 
     tio_handler_enable_insecure_mqtt(&handler, true);
-    REQUIRE( handler._kii._khc._enable_insecure == true );
+    REQUIRE( handler._kii._insecure_http == true );
     REQUIRE( handler._kii._insecure_mqtt == true );
 
     tio_handler_enable_insecure_http(&handler, false);
-    REQUIRE( handler._kii._khc._enable_insecure == false );
+    REQUIRE( handler._kii._insecure_http == false );
     REQUIRE( handler._kii._insecure_mqtt == true );
 
     tio_handler_enable_insecure_mqtt(&handler, false);
-    REQUIRE( handler._kii._khc._enable_insecure == false );
+    REQUIRE( handler._kii._insecure_http == false );
     REQUIRE( handler._kii._insecure_mqtt == false );
 
     tio_updater_t updater;
     tio_updater_init(&updater);
-    REQUIRE( updater._kii._khc._enable_insecure == false );
+    REQUIRE( updater._kii._insecure_http == false );
     REQUIRE( updater._kii._insecure_mqtt == false );
 
     tio_updater_enable_insecure_http(&updater, true);
-    REQUIRE( updater._kii._khc._enable_insecure == true );
+    REQUIRE( updater._kii._insecure_http == true );
     REQUIRE( updater._kii._insecure_mqtt == false );
 
     tio_updater_enable_insecure_http(&updater, false);
-    REQUIRE( updater._kii._khc._enable_insecure == false );
+    REQUIRE( updater._kii._insecure_http == false );
     REQUIRE( updater._kii._insecure_mqtt == false );
+}
+
+TEST_CASE( "tio_handler and tio_updater set the site's port on their kii" ) {
+    tio_handler_t handler;
+    tio_handler_init(&handler);
+    CHECK( handler._kii._http_port == 0 );
+    tio_handler_set_http_port(&handler, 8443);
+    CHECK( handler._kii._http_port == 8443 );
+
+    tio_updater_t updater;
+    tio_updater_init(&updater);
+    CHECK( updater._kii._http_port == 0 );
+    tio_updater_set_http_port(&updater, 8080);
+    CHECK( updater._kii._http_port == 8080 );
 }
 
 TEST_CASE( "tio_handler sets the version of MQTT on its kii" ) {
@@ -71,20 +67,20 @@ TEST_CASE( "tio_handler sets the version of MQTT on its kii" ) {
     CHECK( handler._kii._mqtt_version == KII_MQTT_VERSION_3_1 );
 }
 
-TEST_CASE( "tio_handler sets its sockets and system on its kii" ) {
+TEST_CASE( "tio_handler sets its HTTP client, MQTT socket and system on its kii" ) {
     tio_handler_t handler;
     tio_handler_init(&handler);
-    REQUIRE( handler._kii._khc._socket == nullptr );
+    REQUIRE( handler._kii._http == nullptr );
     REQUIRE( handler._kii._mqtt_socket == nullptr );
     REQUIRE( handler._kii._system == nullptr );
 
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
     khct::cb::SockCtx mqtt_ctx;
     khct::cb::SystemCtx sys;
-    tio_handler_set_http_socket(&handler, http_ctx.socket());
+    tio_handler_set_http(&handler, http_ctx.http());
     tio_handler_set_mqtt_socket(&handler, mqtt_ctx.socket());
     tio_handler_set_system(&handler, sys.system());
-    REQUIRE( handler._kii._khc._socket == http_ctx.socket() );
+    REQUIRE( handler._kii._http == http_ctx.http() );
     REQUIRE( handler._kii._mqtt_socket == mqtt_ctx.socket() );
     REQUIRE( handler._kii._system == sys.system() );
 
@@ -137,23 +133,16 @@ TEST_CASE( "tio_handler and tio_updater set the request timeout on their kii" ) 
     tio_handler_t handler;
     tio_handler_init(&handler);
     CHECK( tio_handler_set_request_timeout(&handler, 30) == TIO_ERR_OK );
-    CHECK( handler._kii._khc._timeout_ms == 30000 );
+    CHECK( handler._kii._req_timeout_ms == 30000 );
     CHECK( tio_handler_set_request_timeout(&handler, 4294968) == TIO_ERR_FAIL );
-    CHECK( handler._kii._khc._timeout_ms == 30000 );
+    CHECK( handler._kii._req_timeout_ms == 30000 );
 
     tio_updater_t updater;
     tio_updater_init(&updater);
     CHECK( tio_updater_set_request_timeout(&updater, 20) == TIO_ERR_OK );
-    CHECK( updater._kii._khc._timeout_ms == 20000 );
+    CHECK( updater._kii._req_timeout_ms == 20000 );
     CHECK( tio_updater_set_request_timeout(&updater, 4294968) == TIO_ERR_FAIL );
-    CHECK( updater._kii._khc._timeout_ms == 20000 );
-
-    // Their systems are their requests' too.
-    khct::cb::SystemCtx sys;
-    tio_handler_set_system(&handler, sys.system());
-    tio_updater_set_system(&updater, sys.system());
-    CHECK( handler._kii._khc._system == sys.system() );
-    CHECK( updater._kii._khc._system == sys.system() );
+    CHECK( updater._kii._req_timeout_ms == 20000 );
 }
 
 TEST_CASE( "tio_handler_start keep-alive range" ) {
@@ -337,11 +326,11 @@ TEST_CASE( "tio_handler and tio_updater say why their socket failed" ) {
     long detail = -1;
     CHECK( tio_handler_get_sock_error(&handler, &detail) == EBISU_SOCK_ERROR_NONE );
     CHECK( detail == 0 );
-    handler._kii._khc._sock_error = EBISU_SOCK_ERROR_VERIFY;
-    handler._kii._khc._sock_error_detail = 18;
+    handler._kii._resp.sock_error = EBISU_SOCK_ERROR_VERIFY;
+    handler._kii._resp.sock_error_detail = 18;
     CHECK( tio_handler_get_sock_error(&handler, &detail) == EBISU_SOCK_ERROR_VERIFY );
     CHECK( detail == 18 );
-    updater._kii._khc._sock_error = EBISU_SOCK_ERROR_TIMEOUT;
+    updater._kii._resp.sock_error = EBISU_SOCK_ERROR_TIMEOUT;
     CHECK( tio_updater_get_sock_error(&updater, NULL) == EBISU_SOCK_ERROR_TIMEOUT );
 }
 
@@ -503,8 +492,8 @@ TEST_CASE( "tio_updater_start needs what the task uses" ) {
         return hold_task(name, entry, entry_param, &held);
     };
     tio_updater_set_system(&updater, updater_sys.system());
-    khct::cb::SockCtx http_ctx;
-    tio_updater_set_http_socket(&updater, http_ctx.socket());
+    khct::cb::HttpCtx http_ctx;
+    tio_updater_set_http(&updater, http_ctx.http());
     tio_author_t author = {};
     UpdaterTask task = {};
 
@@ -513,16 +502,15 @@ TEST_CASE( "tio_updater_start needs what the task uses" ) {
         std::function<void()> unset;
     } cases[] = {
         { "delay", [&] { updater_sys.ops.delay_ms = NULL; } },
-        { "socket", [&] { tio_updater_set_http_socket(&updater, NULL); } },
-        { "connect", [&] { http_ctx.ops.connect = NULL; } },
-        { "send", [&] { http_ctx.ops.send = NULL; } },
-        { "recv", [&] { http_ctx.ops.recv = NULL; } },
-        { "close", [&] { http_ctx.ops.close = NULL; } },
+        // What the HTTP client needs of its own, such as khc's socket, is
+        // the client's to check, as it does for each request.
+        { "HTTP client", [&] { tio_updater_set_http(&updater, NULL); } },
+        { "HTTP client's perform", [&] { http_ctx.http_ops.perform = NULL; } },
         { "buffer", [&] { kii_set_buff(&updater._kii, NULL, 0); } },
     };
     const tio_updater_t complete = updater;
     const ebisu_system_ops_t sys_ops = updater_sys.ops;
-    const ebisu_socket_ops_t http_ops = http_ctx.ops;
+    const ebisu_http_ops_t http_ops = http_ctx.http_ops;
     for (const auto& c : cases) {
         INFO("left out " << c.left_out);
         c.unset();
@@ -530,7 +518,7 @@ TEST_CASE( "tio_updater_start needs what the task uses" ) {
         CHECK( held.calls == 0 );
         updater = complete;
         updater_sys.ops = sys_ops;
-        http_ctx.ops = http_ops;
+        http_ctx.http_ops = http_ops;
     }
 
     CHECK( tio_updater_start(&updater, &author, NULL, NULL, updater_read, NULL) == TIO_ERR_FAIL );

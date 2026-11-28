@@ -3,6 +3,10 @@
 CONFIG_EXAMPLE_CONNECT_WIFI=y
 CONFIG_EXAMPLE_CONNECT_IPV6=n
 
+# app_main onboards, with a TLS handshake and a request through kii and khc on
+# the main task's stack: more than the 3584 bytes ESP-IDF gives it by default.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=4608
+
 # ebisu, mbedTLS and the network stack need more than the default 1 MB app
 # partition leaves room for.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

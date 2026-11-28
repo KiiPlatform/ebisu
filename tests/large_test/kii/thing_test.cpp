@@ -29,7 +29,7 @@ TEST_CASE("Thing tests")
         ret = kii_auth_thing(&kii, vid, password);
 
         REQUIRE( ret == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
     }
@@ -44,7 +44,7 @@ TEST_CASE("Thing tests")
         ret = kii_register_thing(&kii, vid.c_str(), thing_type, password);
 
         REQUIRE( ret == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 201 );
+        REQUIRE( kii_get_resp_status(&kii) == 201 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
     }
@@ -64,7 +64,7 @@ TEST_CASE("Thing tests")
         ret = kii_register_thing(&kii, vid.c_str(), thing_type, password);
 
         REQUIRE( ret == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 201 );
+        REQUIRE( kii_get_resp_status(&kii) == 201 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -73,14 +73,14 @@ TEST_CASE("Thing tests")
             ret = kii_auth_thing(&kii, vid.c_str(), wrong_password);
 
             REQUIRE( ret == KII_ERR_RESP_STATUS );
-            REQUIRE( khc_get_status_code(&kii._khc) == 400 );
+            REQUIRE( kii_get_resp_status(&kii) == 400 );
         }
 
         // try to auth with valid password (but failed)
         ret = kii_auth_thing(&kii, vid.c_str(), password);
 
         REQUIRE( ret == KII_ERR_RESP_STATUS );
-        REQUIRE( khc_get_status_code(&kii._khc) == 400 );
+        REQUIRE( kii_get_resp_status(&kii) == 400 );
 
         // check error description
         picojson::value v;
@@ -99,7 +99,7 @@ TEST_CASE("Thing tests")
         ret = kii_auth_thing(&kii, vid.c_str(), password);
 
         REQUIRE( ret == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
     }

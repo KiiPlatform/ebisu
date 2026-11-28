@@ -59,22 +59,177 @@ size_t _cb_read_buff(char *buffer, size_t size, void *userdata)
     return to_read;
 }
 
-size_t _cb_write_header(char *buffer, size_t size, void *userdata)
+/* What kii hands the HTTP client: the request's body comes from the reader
+ * of kii_req_t, and the response's from the writer, kii's own or the
+ * caller's. */
+
+static bool _http_read_body(char* buffer, size_t size, size_t* out_length, void* userdata)
 {
     kii_t* kii = (kii_t*)userdata;
-    // A response's status line, which khc gives first and has checked: no
-    // header starts so, a name having no '/'. kii_get_etag() gives the last
-    // response's ETag until here, so that a request that got no response can
-    // be tried again with it.
-    if (size >= 7 && memcmp(buffer, "HTTP/1.", 7) == 0) {
-        kii->_etag[0] = '\0';
-        kii->_etag_lost = false;
+    size_t length = kii->_req.read(buffer, size, kii->_req.read_data);
+    if (length > size) {
+        return false;
     }
-    if (_parse_etag(buffer, size, kii->_etag, KII_ETAG_MAX_SIZE) == -3) {
+    *out_length = length;
+    return true;
+}
+
+static bool _http_on_response(uint16_t status, void* userdata)
+{
+    kii_t* kii = (kii_t*)userdata;
+    // Kept as the response comes, for what reads the body by it: a 403 to a
+    // request carrying the session's token is read past the request's body.
+    kii->_resp.status = status;
+    // kii_get_etag() gives the last response's ETag until another response
+    // starts, so that a request that got no response can be tried again with
+    // it. An interim 1xx response's Date isn't the final one's.
+    kii->_etag[0] = '\0';
+    kii->_etag_lost = false;
+    ebisu_http_date_reset(&kii->_resp.date);
+    return true;
+}
+
+static bool _http_on_header(const char* field, size_t length, void* userdata)
+{
+    kii_t* kii = (kii_t*)userdata;
+    if (_parse_etag(field, length, kii->_etag, KII_ETAG_MAX_SIZE) == -3) {
         kii->_etag_lost = true;
     }
-    _kii_read_resp_header(kii, buffer, size);
-    return size;
+    _kii_read_resp_header(kii, field, length);
+    ebisu_http_date_header(&kii->_resp.date, field, length);
+    return true;
+}
+
+static bool _http_on_body(const char* data, size_t length, void* userdata)
+{
+    kii_t* kii = (kii_t*)userdata;
+    // KII_CB_WRITE takes a char*, as it did before the body came const: none
+    // of the writers writes to it.
+    return kii->_req.write((char*)data, length, kii->_req.write_data) == length;
+}
+
+/* Whether text can go in a request line or a Host header as it is: no space,
+ * which would end it, nor a control character, a CR or LF among them, which
+ * would end the line. */
+static bool _is_request_text(const char* text)
+{
+    for (const char* c = text; *c != '\0'; ++c) {
+        const unsigned char u = (unsigned char)*c;
+        if (u <= 0x20 || u == 0x7f) {
+            return false;
+        }
+    }
+    return true;
+}
+
+kii_code_t _kii_req_set_method(kii_t* kii, const char* method)
+{
+    size_t length = strlen(method);
+    if (length >= sizeof(kii->_req.method)) {
+        return KII_ERR_TOO_LARGE_DATA;
+    }
+    if (!_is_request_text(method)) {
+        return KII_ERR_FAIL;
+    }
+    memcpy(kii->_req.method, method, length + 1);
+    return KII_ERR_OK;
+}
+
+kii_code_t _kii_req_set_host(kii_t* kii, const char* host)
+{
+    if (strlen(host) >= KII_APP_HOST_MAX_SIZE) {
+        return KII_ERR_TOO_LARGE_DATA;
+    }
+    if (!_is_request_text(host)) {
+        return KII_ERR_FAIL;
+    }
+    kii->_req.host = host;
+    // The port set for the site goes to the site, and to no other host.
+    kii->_req.port = (host == kii->_app_host) ? kii->_http_port : 0;
+    return KII_ERR_OK;
+}
+
+kii_code_t _kii_req_set_path(kii_t* kii, const char* path)
+{
+    size_t length = strlen(path);
+    if (length >= sizeof(kii->_req.path)) {
+        return KII_ERR_TOO_LARGE_DATA;
+    }
+    if (!_is_request_text(path)) {
+        return KII_ERR_FAIL;
+    }
+    memmove(kii->_req.path, path, length + 1);
+    return KII_ERR_OK;
+}
+
+void _kii_req_set_body_length(kii_t* kii, size_t length)
+{
+    kii->_req.body_length = length;
+}
+
+void _kii_req_set_reader(kii_t* kii, KII_CB_READ read, void* userdata)
+{
+    kii->_req.read = read;
+    kii->_req.read_data = userdata;
+}
+
+void _kii_resp_set_writer(kii_t* kii, KII_CB_WRITE write, void* userdata)
+{
+    kii->_req.write = write;
+    kii->_req.write_data = userdata;
+}
+
+void _kii_resp_clear(kii_t* kii)
+{
+    kii->_resp.status = 0;
+    kii->_resp.header_skipped = false;
+    kii->_resp.sock_error = EBISU_SOCK_ERROR_NONE;
+    kii->_resp.sock_error_detail = 0;
+    ebisu_http_date_reset(&kii->_resp.date);
+}
+
+bool _kii_http_can_run(const kii_t* kii)
+{
+    const ebisu_http_t* http = kii->_http;
+    return (http != NULL && http->ops != NULL && http->ops->perform != NULL);
+}
+
+ebisu_http_code_t _kii_http_perform(kii_t* kii)
+{
+    _kii_resp_clear(kii);
+    ebisu_http_t* http = kii->_http;
+    if (!_kii_http_can_run(kii)) {
+        return EBISU_HTTP_ERR_FAIL;
+    }
+    ebisu_http_request_t* request = &kii->_http_request;
+    request->method = kii->_req.method;
+    request->host = (kii->_req.host != NULL) ? kii->_req.host : "";
+    request->path = kii->_req.path;
+    request->tls = !kii->_insecure_http;
+    request->port = kii->_req.port;
+    request->headers = kii->_req_headers;
+    request->headers_length = kii->_req_headers_len;
+    request->body_length = kii->_req.body_length;
+    request->timeout_ms = kii->_req_timeout_ms;
+    ebisu_http_handler_t* handler = &kii->_http_handler;
+    // None given, as to a state call without a reader, is no body.
+    handler->read_body = (kii->_req.read != NULL) ? _http_read_body : NULL;
+    handler->on_response = _http_on_response;
+    handler->on_header = _http_on_header;
+    handler->on_body = _http_on_body;
+    handler->userdata = kii;
+    // As nothing failed, should a client leave it as it is.
+    ebisu_http_response_t* response = &kii->_http_response;
+    response->status = 0;
+    response->header_skipped = false;
+    response->sock_error = EBISU_SOCK_ERROR_NONE;
+    response->sock_error_detail = 0;
+    ebisu_http_code_t code = http->ops->perform(http, request, handler, response);
+    // The status is kept as each response starts, by _http_on_response().
+    kii->_resp.header_skipped = response->header_skipped;
+    kii->_resp.sock_error = response->sock_error;
+    kii->_resp.sock_error_detail = response->sock_error_detail;
+    return code;
 }
 
 void _kii_clear_resp_headers_but_etag(kii_t* kii)
@@ -128,8 +283,7 @@ void _kii_read_resp_header(kii_t* kii, const char* header, size_t header_len)
 {
     ebisu_span_t rest = { header, header_len };
     ebisu_span_t name;
-    // The status line, which khc gives first, has no colon, or none after a
-    // name these are.
+    // A field without a colon isn't a header.
     if (!ebisu_span_next(&rest, ':', &name) || rest.ptr == NULL) {
         return;
     }
@@ -146,16 +300,16 @@ void _kii_read_resp_header(kii_t* kii, const char* header, size_t header_len)
 bool _kii_etag_unknown(kii_t* kii)
 {
     return kii->_etag_lost ||
-        (kii->_etag[0] == '\0' && khc_get_resp_header_skipped(&kii->_khc));
+        (kii->_etag[0] == '\0' && kii->_resp.header_skipped);
 }
 
 void kii_init(kii_t* kii)
 {
     memset(kii, 0x00, sizeof(kii_t));
-    khc_init(&kii->_khc);
-    khc_set_cb_read(&kii->_khc, _cb_read_buff, kii);
-    khc_set_cb_write(&kii->_khc, _cb_write_buff, kii);
-    khc_set_cb_header(&kii->_khc, _cb_write_header, kii);
+    kii->_req.body_length = EBISU_HTTP_BODY_LENGTH_UNKNOWN;
+    _kii_req_set_reader(kii, _cb_read_buff, kii);
+    _kii_resp_set_writer(kii, _cb_write_buff, kii);
+    ebisu_http_date_init(&kii->_resp.date);
     _kii_clear_resp_headers(kii);
     kii->_cb_task_continue = NULL;
     kii->_task_continue_data = NULL;
@@ -176,9 +330,9 @@ void kii_init(kii_t* kii)
  * host of 128 characters or more left the field unterminated, and every later
  * strlen or strcat over it ran off the end of the struct field.
  *
- * khc_set_host() rejects over-long input with KHC_ERR_TOO_LARGE_DATA instead,
- * which is the better contract, but these two are void and part of the public
- * API. */
+ * A request's host or path that doesn't fit is refused with
+ * KII_ERR_TOO_LARGE_DATA instead, which is the better contract, but these two
+ * are void and part of the public API. */
 static void _kii_copy_bounded(char* dest, size_t dest_size, const char* src)
 {
     /* Reads at most dest_size - 1 bytes of src, since strncpy stops at the
@@ -210,24 +364,12 @@ void kii_set_buff(kii_t* kii, char* buff, size_t buff_size) {
     kii->_rw_buff_size = buff_size;
     kii->_rw_buff_read = 0;
     kii->_rw_buff_written = 0;
-    khc_set_cb_read(&kii->_khc, _cb_read_buff, kii);
-    khc_set_cb_write(&kii->_khc, _cb_write_buff, kii);
+    _kii_req_set_reader(kii, _cb_read_buff, kii);
+    _kii_resp_set_writer(kii, _cb_write_buff, kii);
 }
 
-void kii_set_stream_buff(kii_t* kii, char* buff, size_t buff_size) {
-    kii->_stream_buff = buff;
-    kii->_stream_buff_size = buff_size;
-    khc_set_stream_buff(&kii->_khc, buff, buff_size);
-}
-
-void kii_set_resp_header_buff(kii_t* kii, char* buff, size_t buff_size) {
-    kii->_resp_header_buff = buff;
-    kii->_resp_header_buff_size = buff_size;
-    khc_set_resp_header_buff(&kii->_khc, buff, buff_size);
-}
-
-void kii_set_http_socket(kii_t* kii, ebisu_socket_t* socket) {
-    khc_set_socket(&kii->_khc, socket);
+void kii_set_http(kii_t* kii, ebisu_http_t* http) {
+    kii->_http = http;
 }
 
 void kii_set_mqtt_buff(kii_t* kii, char* buff, size_t buff_size) {
@@ -291,15 +433,13 @@ kii_code_t kii_set_mqtt_retry_wait_max(kii_t* kii, uint32_t max_sec) {
 
 void kii_set_system(kii_t* kii, ebisu_system_t* system) {
     kii->_system = system;
-    // The requests wait for their sockets with it, and are timed by it.
-    khc_set_system(&kii->_khc, system);
 }
 
 kii_code_t kii_set_request_timeout(kii_t* kii, uint32_t timeout_sec) {
     if (timeout_sec > UINT32_MAX / 1000) {
         return KII_ERR_FAIL;
     }
-    khc_set_timeout_ms(&kii->_khc, timeout_sec * 1000);
+    kii->_req_timeout_ms = timeout_sec * 1000;
     return KII_ERR_OK;
 }
 
@@ -320,7 +460,6 @@ void kii_set_cb_mqtt_event(kii_t* kii, KII_CB_MQTT_EVENT cb, void* userdata) {
 
 void kii_set_logger(kii_t* kii, ebisu_logger_t* logger) {
     kii->_logger = logger;
-    khc_set_logger(&kii->_khc, logger);
 }
 
 void kii_set_cb_mqtt_message(kii_t* kii, KII_CB_MQTT_MESSAGE cb, void* userdata) {
@@ -344,11 +483,11 @@ void kii_set_req_header_buff(kii_t* kii, char* buff, size_t buff_size) {
 void kii_enable_insecure_http(
     kii_t* kii,
     bool enable_insecure_http) {
-    if (enable_insecure_http) {
-        khc_enable_insecure(&kii->_khc, 1);
-    } else {
-        khc_enable_insecure(&kii->_khc, 0);
-    }
+    kii->_insecure_http = enable_insecure_http;
+}
+
+void kii_set_http_port(kii_t* kii, uint16_t port) {
+    kii->_http_port = port;
 }
 
 void kii_enable_insecure_mqtt(
@@ -363,26 +502,23 @@ void kii_set_mqtt_version(
     kii->_mqtt_version = version;
 }
 
-void kii_enable_absolute_target(
-    kii_t* kii,
-    bool enable_absolute_target) {
-    khc_enable_absolute_target(&kii->_khc, enable_absolute_target);
-}
-
 const char* kii_get_etag(kii_t* kii) {
     return kii->_etag;
 }
 
 ebisu_sock_error_t kii_get_sock_error(kii_t* kii, long* out_detail) {
-    return khc_get_sock_error(&kii->_khc, out_detail);
+    if (out_detail != NULL) {
+        *out_detail = kii->_resp.sock_error_detail;
+    }
+    return kii->_resp.sock_error;
 }
 
 uint16_t kii_get_resp_status(kii_t* kii) {
-    return khc_get_status_code(&kii->_khc);
+    return kii->_resp.status;
 }
 
 int64_t kii_get_resp_date(kii_t* kii) {
-    return khc_get_resp_date(&kii->_khc);
+    return ebisu_http_date_get(&kii->_resp.date);
 }
 
 size_t kii_get_resp_body_length(kii_t* kii) {
@@ -412,43 +548,41 @@ void kii_cancel_request_being_prepared(kii_t* kii) {
 
 void _body_from_buff(kii_t* kii) {
     kii->_req_streamed = false;
-    khc_set_cb_read(&kii->_khc, _cb_read_buff, kii);
+    _kii_req_set_reader(kii, _cb_read_buff, kii);
 }
 
 
-kii_code_t _convert_code(khc_code_t khc_c) {
-    switch(khc_c) {
-        case KHC_ERR_OK:
+kii_code_t _convert_code(ebisu_http_code_t code) {
+    switch(code) {
+        case EBISU_HTTP_OK:
             return KII_ERR_OK;
-        case KHC_ERR_SOCK_CONNECT:
+        case EBISU_HTTP_ERR_CONNECT:
             return KII_ERR_SOCK_CONNECT;
-        case KHC_ERR_SOCK_CLOSE:
-            return KII_ERR_SOCK_CLOSE;
-        case KHC_ERR_SOCK_SEND:
+        case EBISU_HTTP_ERR_SEND:
             return KII_ERR_SOCK_SEND;
-        case KHC_ERR_SOCK_RECV:
+        case EBISU_HTTP_ERR_RECV:
             return KII_ERR_SOCK_RECV;
-        case KHC_ERR_HEADER_CALLBACK:
+        case EBISU_HTTP_ERR_HEADER_CALLBACK:
             return KII_ERR_HEADER_CALLBACK;
-        case KHC_ERR_WRITE_CALLBACK:
+        case EBISU_HTTP_ERR_BODY_CALLBACK:
             return KII_ERR_WRITE_CALLBACK;
-        case KHC_ERR_ALLOCATION:
+        case EBISU_HTTP_ERR_ALLOCATION:
             return KII_ERR_ALLOCATION;
-        case KHC_ERR_TOO_LARGE_DATA:
+        case EBISU_HTTP_ERR_TOO_LARGE_DATA:
             return KII_ERR_TOO_LARGE_DATA;
-        case KHC_ERR_FAIL:
+        case EBISU_HTTP_ERR_FAIL:
             return KII_ERR_FAIL;
         // A read callback of the application's gave more than it was asked
         // for, or less than kii_api_call_set_body_reader()'s length. kii's own
         // gives its buffer's body whole.
-        case KHC_ERR_READ_CALLBACK:
+        case EBISU_HTTP_ERR_READ_CALLBACK:
             return KII_ERR_FAIL;
-        case KHC_ERR_TIMEOUT:
+        case EBISU_HTTP_ERR_TIMEOUT:
             return KII_ERR_TIMEOUT;
-        // kii sets no continue callback on its khc.
-        case KHC_ERR_CANCELLED:
+        // A client's own way of cancelling, which kii doesn't use.
+        case EBISU_HTTP_ERR_CANCELLED:
             return KII_ERR_FAIL;
-        case KHC_ERR_INVALID_RESPONSE:
+        case EBISU_HTTP_ERR_INVALID_RESPONSE:
             return KII_ERR_INVALID_RESPONSE;
     }
     return KII_ERR_FAIL;
@@ -498,16 +632,13 @@ void _reset_buff(kii_t* kii) {
     _kii_clear_resp_headers_but_etag(kii);
 }
 
-/* khc treats its stream and response header buffers as per-request, so
- * khc_reset_except_cb() clears them along with the rest of the request state.
- * kii's setters are per kii_t, and every API resets khc before its request,
- * so the buffers have to be handed back to khc each time. Resetting khc_t
- * directly instead left them NULL, and khc allocated its defaults for every
- * request. */
-void _reset_khc(kii_t* kii) {
-    khc_reset_except_cb(&kii->_khc);
-    khc_set_stream_buff(&kii->_khc, kii->_stream_buff, kii->_stream_buff_size);
-    khc_set_resp_header_buff(&kii->_khc, kii->_resp_header_buff, kii->_resp_header_buff_size);
+void _kii_req_reset(kii_t* kii) {
+    kii->_req.method[0] = '\0';
+    kii->_req.host = NULL;
+    kii->_req.port = 0;
+    kii->_req.path[0] = '\0';
+    kii->_req.body_length = EBISU_HTTP_BODY_LENGTH_UNKNOWN;
+    _kii_resp_clear(kii);
     /* Nothing of a call before goes with the request: the headers of one
      * started with kii_api_call_start() and never run, nor the reader of one
      * cancelled or refused after kii_api_call_set_body_reader(). */
@@ -520,7 +651,7 @@ void _kii_clear_buffers(kii_t* kii) {
         // A response refusing the request holds none, and says why: it stays,
         // and what follows it, the rest of the request, goes. One accepting it
         // goes too, as it may carry a token, and with it the body's length.
-        uint16_t status = khc_get_status_code(&kii->_khc);
+        uint16_t status = kii->_resp.status;
         size_t keep = 0;
         if (status < 200 || 300 <= status) {
             keep = kii->_resp_offset + kii->_rw_buff_written;
@@ -531,9 +662,6 @@ void _kii_clear_buffers(kii_t* kii) {
             kii->_rw_buff_written = 0;
         }
         ebisu_secure_zero(kii->_rw_buff + keep, kii->_rw_buff_size - keep);
-    }
-    if (kii->_stream_buff != NULL) {
-        ebisu_secure_zero(kii->_stream_buff, kii->_stream_buff_size);
     }
 }
 
@@ -572,11 +700,9 @@ void _req_headers_free_all(kii_t* kii) {
     kii->_req_headers_size = 0;
     kii->_req_headers_len = 0;
     kii->_req_headers_allocated = false;
-    /* khc would otherwise keep pointing at them. */
-    khc_set_req_headers(&kii->_khc, NULL, 0);
 }
 
-int _parse_etag(char* header, size_t header_len, char* buff, size_t buff_len) {
+int _parse_etag(const char* header, size_t header_len, char* buff, size_t buff_len) {
     const char etag_lower[] = "etag";
     const char etag_upper[] = "ETAG";
     size_t key_len = strlen(etag_lower);

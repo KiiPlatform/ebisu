@@ -76,12 +76,13 @@ abi_kept() {
 # Whether the Linux sample of the source tree <src> builds against the
 # installed copy <prefix>. A call of what the headers don't declare, or with
 # arguments of types they don't take, is an error, as C99 and C11 have it
-# but GCC 13 doesn't. Ports first: they call into the libraries.
+# but GCC 13 doesn't. Ports first: they call into the libraries. The sample
+# sets up khc, which tio doesn't link, for tio's requests.
 api_kept() {
     local pc flags
     pc=$(dirname "$(find "$2" -name 'ebisu-tio.pc')")
     flags=$(PKG_CONFIG_PATH=$pc pkg-config --cflags --libs \
-        ebisu-openssl ebisu-posix ebisu-loggers ebisu-tio) || return 1
+        ebisu-openssl ebisu-posix ebisu-loggers ebisu-tio ebisu-khc) || return 1
     # shellcheck disable=SC2086 # the flags are words
     if ! cc -std=gnu11 -Werror=implicit-function-declaration \
             -Werror=incompatible-pointer-types -Werror=int-conversion \

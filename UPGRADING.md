@@ -50,7 +50,10 @@ static const ebisu_socket_ops_t socket_ops = {
 };
 ...
     http_ctx.base.ops = &socket_ops;
-    tio_handler_set_http_socket(handler, &http_ctx.base);
+    // khc sends the handler's requests on the socket: see below.
+    khc_init(&http);
+    khc_set_socket(&http, &http_ctx.base);
+    tio_handler_set_http(handler, &http.base);
 ```
 
 ebisu keeps a pointer to each object, so it has to outlive what it is set on.
@@ -62,11 +65,11 @@ where in one assigned field by field they would be whatever the memory held.
 | 1.x | 3.0 |
 |---|---|
 | `khc_set_cb_sock_connect()`, `_send()`, `_recv()` and `_close()` | `khc_set_socket()` |
-| `kii_set_cb_http_sock_connect()`, `_send()`, `_recv()` and `_close()` | `kii_set_http_socket()` |
+| `kii_set_cb_http_sock_connect()`, `_send()`, `_recv()` and `_close()` | `khc_set_socket()` on the `khc_t` given to `kii_set_http()` |
 | `kii_set_cb_mqtt_sock_connect()`, `_send()`, `_recv()` and `_close()` | `kii_set_mqtt_socket()` |
-| `tio_handler_set_cb_sock_connect_http()`, `_send_http()`, `_recv_http()` and `_close_http()` | `tio_handler_set_http_socket()` |
+| `tio_handler_set_cb_sock_connect_http()`, `_send_http()`, `_recv_http()` and `_close_http()` | `khc_set_socket()` on the `khc_t` given to `tio_handler_set_http()` |
 | `tio_handler_set_cb_sock_connect_mqtt()`, `_send_mqtt()`, `_recv_mqtt()` and `_close_mqtt()` | `tio_handler_set_mqtt_socket()` |
-| `tio_updater_set_cb_sock_connect()`, `_send()`, `_recv()` and `_close()` | `tio_updater_set_http_socket()` |
+| `tio_updater_set_cb_sock_connect()`, `_send()`, `_recv()` and `_close()` | `khc_set_socket()` on the `khc_t` given to `tio_updater_set_http()` |
 | `kii_set_cb_task_create()` and `kii_set_cb_delay_ms()` | `kii_set_system()` |
 | `tio_handler_set_cb_task_create()` and `tio_handler_set_cb_delay_ms()` | `tio_handler_set_system()` |
 | `tio_updater_set_cb_task_create()` and `tio_updater_set_cb_delay_ms()` | `tio_updater_set_system()` |
@@ -95,6 +98,33 @@ The rest moved to `core` and was renamed, with no aliases for the old names:
 `kii_task_callback.h` remains for `KII_CB_TASK_EXIT` and
 `KII_CB_TASK_CONTINUE`, which are still set with a function and a context
 pointer each. The types above are in `ebisu_system.h`, which `kii.h` includes.
+
+**kii and tio send their requests through an HTTP client the application sets
+up.** In 1.x a `kii_t` held khc inside it, and took khc's socket and buffers
+itself. In 3.0 an HTTP client is an `ebisu_http_t`, as core's `ebisu_http.h`
+describes, which kii gives each request whole, so that a platform may give
+another than khc. khc is one: set up a `khc_t` with `khc_init()`, give it its
+socket with `khc_set_socket()`, and its buffers, its system and its logger if
+the application sets them, then give its `base` to `kii_set_http()`,
+`tio_handler_set_http()` or `tio_updater_set_http()`. A `kii_t`, a handler and
+an updater each need a `khc_t` of their own, as each sends one request at a
+time. `kii.h` and `tio.h` no longer include `khc.h`: include it where khc is
+set up.
+
+```c
+khc_t http;
+khc_init(&http);
+khc_set_socket(&http, &http_ctx.base);
+khc_set_system(&http, system);
+khc_set_stream_buff(&http, stream_buff, sizeof(stream_buff));
+khc_set_resp_header_buff(&http, resp_header_buff, sizeof(resp_header_buff));
+tio_handler_set_http(handler, &http.base);
+```
+
+| 1.x | 3.0 |
+|---|---|
+| `kii_set_stream_buff()`, and `tio_handler_set_stream_buff()` and `tio_updater_set_stream_buff()` of 2.0 | `khc_set_stream_buff()` on the `khc_t` |
+| `kii_set_resp_header_buff()`, and `tio_handler_set_resp_header_buff()` and `tio_updater_set_resp_header_buff()` of 2.0 | `khc_set_resp_header_buff()` on the `khc_t` |
 
 **`kii_bool_t`, `tio_bool_t` and `jkii_boolean_t` are gone, for C99's
 `bool`.** khc and core take `bool` already, and `kii.h`, `tio.h` and `jkii.h`
@@ -326,10 +356,11 @@ With CMake:
   [README](./README.md#building) for another ARM target.
 - `KHC_TRACE`, which 1.x had on and printed every request and response to
   stdout, bodies, tokens and passwords included, is gone, as is `TIO_TRACE`.
-  `khc_set_logger()`, `kii_set_logger()`, `tio_handler_set_logger()` and
-  `tio_updater_set_logger()` take a logger instead: at `EBISU_LOG_DEBUG`, it
-  gets each request's and response's lines and headers, credentials included,
-  but not their bodies.
+  `khc_set_logger()` takes a logger instead, on the `khc_t` given to kii or
+  tio: at `EBISU_LOG_DEBUG`, it gets each request's and response's lines and
+  headers, credentials included, but not their bodies. `kii_set_logger()`,
+  `tio_handler_set_logger()` and `tio_updater_set_logger()` take one for what
+  kii and tio log themselves, which isn't khc's.
 
 Linking:
 
@@ -340,9 +371,12 @@ Linking:
   enough. Against the static libraries, or calling any of them directly, link
   them all, in this order: `-lebisu_tio -lebisu_kii -lebisu_khc -lebisu_jkii
   -lebisu_core`.
+- kii doesn't link khc, which the application gives it: link khc where it is
+  set up.
 - The CMake package's targets, `ebisu::tio` and the others, and the pkg-config
   files, `ebisu-tio` and the others, keep their names, and bring in what each
-  library links. A build using either changes nothing.
+  library links. `ebisu::kii` and `ebisu-kii` no longer bring in khc: add
+  `ebisu::khc` or `ebisu-khc`.
 
 ### Behaviour changes
 
@@ -374,8 +408,11 @@ Starting tasks:
 - `kii_start_push_task()`, `tio_handler_start()` and `tio_updater_start()` return
   `KII_ERR_FAIL` or `TIO_ERR_FAIL` if something the task uses isn't set: the
   callback they are given, or for tio the state reader, the system's
-  `delay_ms`, a socket or one of its operations, or a buffer. 1.x started a
-  task that crashed on reaching it.
+  `delay_ms`, the HTTP client, the MQTT socket or one of its operations, or a
+  buffer. 1.x started a task that crashed on reaching it. Of the HTTP client
+  they check only that it is set and can perform a request: what khc needs of
+  its own, its socket among them, khc checks for each request, which then fails
+  with `KII_ERR_FAIL`, as the task's requests are tried again.
 - They return the same while the task of an earlier start is still running,
   where 1.x started a second one on the same sockets and buffers. It stops
   running just before its exit callback, which can start it again. A task ended
@@ -438,17 +475,20 @@ Commands in tio:
 
 kii:
 
-- A buffer set with `kii_set_stream_buff()` or `kii_set_resp_header_buff()` is
-  used by every request from then on, until it is set again, so it has to stay
-  valid, and be used for nothing else, while the `kii_t` is in use. 1.x used it
-  only when it was set between `kii_api_call_start()` and `kii_api_call_run()`,
-  gave every other request buffers of khc's own, and said it could be freed
-  once the setter returned. Set `NULL` before freeing it. The handler's and the
-  updater's setters pass theirs on, so a `tio_handler_t` and a `tio_updater_t`
-  can no longer share one: their tasks would use it at once.
+- A buffer set with `khc_set_stream_buff()` or `khc_set_resp_header_buff()` on
+  the `khc_t` given to kii, where 1.x had `kii_set_stream_buff()` and
+  `kii_set_resp_header_buff()`, is used by every request from then on, until it
+  is set again, so it has to stay valid, and be used for nothing else, while the
+  `kii_t` is in use. 1.x used it only when it was set between
+  `kii_api_call_start()` and `kii_api_call_run()`, gave every other request
+  buffers of khc's own, and said it could be freed once the setter returned. Set
+  `NULL` before freeing it. A `tio_handler_t` and a `tio_updater_t` each have a
+  `khc_t`, and can't share one, nor its buffers: their tasks would use them at
+  once.
 - After `kii_auth_thing()`, `kii_register_thing()`, `kii_ti_onboard()` and
-  `kii_get_mqtt_endpoint()` succeed, the buffers set by `kii_set_buff()` and
-  `kii_set_stream_buff()` are cleared, and `kii_get_resp_body_length()` is 0:
+  `kii_get_mqtt_endpoint()` succeed, the buffer set by `kii_set_buff()` is
+  cleared, as khc clears its stream buffer after each request, and
+  `kii_get_resp_body_length()` is 0:
   their requests and responses held a password, tokens or MQTT credentials. 1.x
   left the response there. One that refused the request stays, as it says why.
 - A request whose body kii holds whole in its buffer, every request but a state
@@ -460,10 +500,13 @@ kii:
   as host names themselves: pass the host instead. `"JP"` still gives
   `"api-jp.kii.com"`, the public site. `tio_handler_set_app()` and
   `tio_updater_set_app()`, which pass theirs on, took them too.
-- With a system set by `kii_set_system()`, `tio_handler_set_system()` or
-  `tio_updater_set_system()`, a request whose socket returns `EBISU_SOCK_AGAIN`
-  waits 10 ms with the system's `delay_ms` before calling it again, where 1.x
-  called it again at once.
+- With a system set by `khc_set_system()` on the `khc_t` given to kii or tio, a
+  request whose socket returns `EBISU_SOCK_AGAIN` waits 10 ms with the system's
+  `delay_ms` before calling it again, where 1.x called it again at once. The
+  system set by `kii_set_system()`, `tio_handler_set_system()` or
+  `tio_updater_set_system()` is kii's and tio's own, for their tasks: set khc's
+  as well. khc also times the request timeout set by `kii_set_request_timeout()`
+  and tio's by that system's clock, and fails each request without one.
 - `kii_get_mqtt_endpoint()` fails on a port outside 0 to 65535, or a TTL that is
   negative or above `UINT32_MAX`.
 - `kii_ti_put_firmware_version()` escapes the version, as onboarding always has.
@@ -510,8 +553,9 @@ kii:
   `kii_patch_object()` return `KII_ERR_TOO_LARGE_DATA`, though the object was
   read or written, and `kii_post_object()` still gives its ID. That happens for
   an ETag longer than `KII_ETAG_MAX_SIZE - 1` bytes, and for a 2xx response
-  with no ETag read and a header skipped for being longer than the buffer set
-  by `kii_set_resp_header_buff()`. 1.x gave the first 63 bytes of a longer
+  with no ETag read and a header skipped for being longer than the HTTP client
+  has room for, khc's buffer set by `khc_set_resp_header_buff()`. 1.x gave the
+  first 63 bytes of a longer
   ETag, and nothing for a header it skipped. An empty ETag passed to
   `kii_put_object()` or `kii_patch_object()` sends no `If-Match`, so the update
   wasn't conditional, as its caller meant it to be.
@@ -581,10 +625,9 @@ khc, which kii and tio report in their own codes:
   callback, the write callback or the header callback isn't set. 1.x crashed on
   reaching it.
 - `khc_perform()` returns `KHC_ERR_FAIL`, without connecting, for a response
-  header buffer or a stream buffer set with a size of 0, as through
-  `kii_set_resp_header_buff()` and `kii_set_stream_buff()` or tio's setters
-  for them. 1.x didn't bound reads into a header buffer of size 0 by it, and
-  ended a body early with a stream buffer of size 0.
+  header buffer or a stream buffer set with a size of 0. 1.x didn't bound reads
+  into a header buffer of size 0 by it, and ended a body early with a stream
+  buffer of size 0.
 - `khc_set_host()`, `khc_set_path()` and `khc_set_method()` return
   `KHC_ERR_FAIL` for a space or a control character, leaving what was set, and
   `khc_perform()` returns `KHC_ERR_FAIL`, without connecting, for a request
@@ -623,15 +666,13 @@ khc, which kii and tio report in their own codes:
   again until the buffer is full or the body ends, before what it gave is
   sent, rather than once for each send, and a request whose read callback
   fails before the first send sends nothing. `khc_perform()` clears a stream
-  buffer set with `khc_set_stream_buff()`, `kii_set_stream_buff()` or tio's
-  setters before it returns, as the head's credentials go through it, as it
-  cleared one it allocated.
+  buffer set with `khc_set_stream_buff()` before it returns, as the head's
+  credentials go through it, as it cleared one it allocated.
 - Request lines carry the path, as in `POST /path HTTP/1.1`, with the host in the
   `Host` header, which is what a server expects. 1.x sent the whole URL, as in
   `POST https://host/path HTTP/1.1`. A forward proxy that requests go through in
-  plain HTTP needs the URL: ask for it with `khc_enable_absolute_target()`,
-  `kii_enable_absolute_target()`, `tio_handler_enable_absolute_target()` or
-  `tio_updater_enable_absolute_target()`.
+  plain HTTP needs the URL: ask for it with `khc_enable_absolute_target()`, on
+  the `khc_t` given to kii or tio.
 
 jkii:
 

@@ -21,7 +21,7 @@ TEST_CASE("Push Tests")
     kii_code_t auth_res = kii_auth_thing(&kii, vid, password);
 
     REQUIRE( auth_res == KII_ERR_OK );
-    REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+    REQUIRE( kii_get_resp_status(&kii) == 200 );
     REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
     REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -40,23 +40,23 @@ TEST_CASE("Push Tests")
         kii_object_id_t obj_id;
         kii_code_t post_res = kii_post_object(&kii, &bucket, object, NULL, &obj_id);
         CHECK(post_res == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 201);
+        REQUIRE(kii_get_resp_status(&kii) == 201);
 
         kii_code_t sub_res = kii_subscribe_bucket(&kii, &bucket);
         CHECK(sub_res == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 204);
+        REQUIRE(kii_get_resp_status(&kii) == 204);
 
         kii_code_t sub_res2 = kii_subscribe_bucket(&kii, &bucket);
         CHECK(sub_res2 == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 409);
+        REQUIRE(kii_get_resp_status(&kii) == 409);
 
         kii_code_t unsub_res = kii_unsubscribe_bucket(&kii, &bucket);
         CHECK(unsub_res == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 204);
+        REQUIRE(kii_get_resp_status(&kii) == 204);
 
         kii_code_t unsub_res2 = kii_unsubscribe_bucket(&kii, &bucket);
         CHECK(unsub_res2 == KII_ERR_RESP_STATUS);
-        REQUIRE(khc_get_status_code(&kii._khc) == 404);
+        REQUIRE(kii_get_resp_status(&kii) == 404);
     }
     SECTION("Subscribe to app scope topic") {
         kii_topic_t topic;
@@ -66,12 +66,12 @@ TEST_CASE("Push Tests")
 
         kii_code_t sub_res = kii_subscribe_topic(&kii, &topic);
         CHECK(sub_res == KII_ERR_OK);
-        int status = khc_get_status_code(&kii._khc);
+        int status = kii_get_resp_status(&kii);
         REQUIRE((status == 204 || status == 409));
 
         kii_code_t del_res = kii_unsubscribe_topic(&kii, &topic);
         CHECK(del_res == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 204);
+        REQUIRE(kii_get_resp_status(&kii) == 204);
     }
     SECTION("Thing scope topic") {
         const std::string thing_id = kiiltest::author(&kii).author_id;
@@ -86,12 +86,12 @@ TEST_CASE("Push Tests")
 
         kii_code_t put_res = kii_put_topic(&kii, &topic);
         CHECK(put_res == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 204);
+        REQUIRE(kii_get_resp_status(&kii) == 204);
 
         // Putting same topic results 409
         kii_code_t put_res2 = kii_put_topic(&kii, &topic);
         CHECK(put_res2 == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 409);
+        REQUIRE(kii_get_resp_status(&kii) == 409);
 
         SECTION("Send push message to thing scope topic") {
             // To Avoid 429 Too Many Requests
@@ -101,18 +101,18 @@ TEST_CASE("Push Tests")
                 "{\"data\":{\"key\":\"value\"},\"mqtt\":{\"enabled\":true}}";
             kii_code_t send_res = kii_send_push_message(&kii, &topic, message);
             CHECK(send_res == KII_ERR_OK);
-            int status = khc_get_status_code(&kii._khc);
+            int status = kii_get_resp_status(&kii);
             // Kii's guide documents 201, its API reference 200.
             REQUIRE((status == 200 || status == 201));
 
             kii_code_t del_res = kii_delete_topic(&kii, &topic);
             CHECK(del_res == KII_ERR_OK);
-            REQUIRE(khc_get_status_code(&kii._khc) == 204);
+            REQUIRE(kii_get_resp_status(&kii) == 204);
 
             // Sending to a topic that no longer exists results 404.
             kii_code_t send_res2 = kii_send_push_message(&kii, &topic, message);
             CHECK(send_res2 == KII_ERR_RESP_STATUS);
-            REQUIRE(khc_get_status_code(&kii._khc) == 404);
+            REQUIRE(kii_get_resp_status(&kii) == 404);
         }
 
         SECTION("Delete thing scope topic") {
@@ -121,19 +121,19 @@ TEST_CASE("Push Tests")
 
             kii_code_t del_res = kii_delete_topic(&kii, &topic);
             CHECK(del_res == KII_ERR_OK);
-            REQUIRE(khc_get_status_code(&kii._khc) == 204);
+            REQUIRE(kii_get_resp_status(&kii) == 204);
 
             // Deleting same topic results 404.
             kii_code_t del_res2 = kii_delete_topic(&kii, &topic);
             CHECK(del_res2 == KII_ERR_RESP_STATUS);
-            REQUIRE(khc_get_status_code(&kii._khc) == 404);
+            REQUIRE(kii_get_resp_status(&kii) == 404);
         }
     }
     SECTION("Install push") {
         kii_installation_id_t ins_id;
         kii_code_t ins_res = kii_install_push(&kii, true, &ins_id);
         CHECK(ins_res == KII_ERR_OK);
-        REQUIRE(khc_get_status_code(&kii._khc) == 201);
+        REQUIRE(kii_get_resp_status(&kii) == 201);
         REQUIRE(strlen(ins_id.id) > 0);
 
         SECTION("Get MQTT endpoint") {
@@ -145,11 +145,11 @@ TEST_CASE("Push Tests")
             do {
                 ebisu::ltest::sleep_for(std::chrono::milliseconds(200));
                 get_ep_res = kii_get_mqtt_endpoint(&kii, ins_id.id, &endpoint);
-                status = khc_get_status_code(&kii._khc);
+                status = kii_get_resp_status(&kii);
             } while (status == 503);
 
             CHECK(get_ep_res == KII_ERR_OK);
-            REQUIRE(khc_get_status_code(&kii._khc) == 200);
+            REQUIRE(kii_get_resp_status(&kii) == 200);
             REQUIRE(strlen(endpoint.host) > 0);
             REQUIRE(strlen(endpoint.password) > 0);
             REQUIRE(strlen(endpoint.topic) > 0);

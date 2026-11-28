@@ -5,7 +5,7 @@ target_include_directories(ebisu_kii_objs
     # kii's own sources include its private headers by bare name.
     PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
 target_link_libraries(ebisu_kii_objs
-    PRIVATE ebisu_khc_objs ebisu_core_objs ebisu_jkii_objs)
+    PRIVATE ebisu_core_objs ebisu_jkii_objs)
 # The sizes the root CMakeLists.txt was given, for kii and for everything built
 # against it, as they change the layout of its types.
 if(EBISU_KII_SIZE_DEFINITIONS)
@@ -13,13 +13,14 @@ if(EBISU_KII_SIZE_DEFINITIONS)
 endif()
 ebisu_configure_target(ebisu_kii_objs)
 
-# kii alone: khc, jkii and ebisu_core are libraries of their own, which it
-# links.
+# kii alone: jkii and ebisu_core are libraries of their own, which it links.
+# It sends its requests through an ebisu_http_t of the application's, such as
+# khc's, so it doesn't link khc.
 add_library(kii $<TARGET_OBJECTS:ebisu_kii_objs>)
 target_include_directories(kii
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-# kii.h includes khc.h, jkii.h and ebisu_core's headers.
-target_link_libraries(kii PUBLIC khc jkii ebisu_core)
+# kii.h includes jkii.h and ebisu_core's headers.
+target_link_libraries(kii PUBLIC jkii ebisu_core)
 if(EBISU_KII_SIZE_DEFINITIONS)
     target_compile_definitions(kii PUBLIC ${EBISU_KII_SIZE_DEFINITIONS})
 endif()

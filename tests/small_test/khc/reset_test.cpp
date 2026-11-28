@@ -1,5 +1,6 @@
 #include "catch_amalgamated.hpp"
 #include "khc.h"
+#include "khc_impl.h"
 #include "http_script.h"
 
 #include <string>
@@ -146,7 +147,13 @@ struct Request {
         // A setting too: khc_init() makes it and resets keep it. There is no
         // function to change it.
         http->_resp_date._floor = 0;
+        // khc_init() makes these too, and the resets keep them: what khc does
+        // as an ebisu_http_t, and its handler, which only a request performed
+        // through it sets, while it is.
+        http->base.ops = &_khc_http_ops;
+        http->_handler = NULL;
         khc_set_host(http, "api.kii.com");
+        khc_set_port(http, 0);
         khc_set_method(http, "PUT");
         khc_set_path(http, "/x");
         khc_set_req_headers(http, headers, strlen(headers));
@@ -260,6 +267,45 @@ TEST_CASE( "khc_reset_except_request resets all that the request does not set" )
 // response with what the last one had left behind: a Content-Length body's
 // count of the bytes received, or a close-delimited body's end of stream, and
 // ended the next body early, returning KHC_ERR_OK. It now starts afresh.
+// The port is part of the request, as the host is.
+TEST_CASE( "khc_reset_except_cb clears the port, and khc_reset_except_request keeps it" ) {
+    khc_t http;
+    khc_init(&http);
+    khct::HttpScript script;
+    script.attach(&http);
+    khct::cb::IOCtx io;
+    io.on_write = [](char*, size_t size, void*) { return size; };
+    io.on_header = [](char*, size_t size, void*) { return size; };
+    const std::string ok = "HTTP/1.1 204 No Content\r\n\r\n";
+    script.responses = { ok, ok, ok };
+    uint16_t port = 0;
+    auto connect = script.ctx.on_connect;
+    script.ctx.on_connect = [&](void* ctx, const char* host, uint16_t p) {
+        port = p;
+        return connect(ctx, host, p);
+    };
+    auto set = [&]() {
+        khc_set_cb_write(&http, khct::cb::cb_write, &io);
+        khc_set_cb_header(&http, khct::cb::cb_header, &io);
+        khc_set_host(&http, "api.kii.com");
+        khc_set_method(&http, "GET");
+        khc_set_path(&http, "/x");
+    };
+    set();
+    khc_set_port(&http, 8443);
+    REQUIRE( khc_perform(&http) == KHC_ERR_OK );
+    CHECK( port == 8443 );
+    khc_reset_except_request(&http);
+    REQUIRE( khc_perform(&http) == KHC_ERR_OK );
+    CHECK( port == 8443 );
+    CHECK( khct::contains(script.requests[1], "\r\nHOST: api.kii.com:8443\r\n") );
+    khc_reset_except_cb(&http);
+    set();
+    REQUIRE( khc_perform(&http) == KHC_ERR_OK );
+    CHECK( port == 443 );
+    CHECK( khct::contains(script.requests[2], "\r\nHOST: api.kii.com\r\n") );
+}
+
 TEST_CASE( "khc_perform starts afresh after a response, without a reset" ) {
     const std::string first_body(2000, 'a');
     const std::string next_body(1500, 'b');

@@ -5,7 +5,11 @@
 #ifndef KII_H
 #define KII_H
 
-#include "khc.h"
+#include <ebisu_http.h>
+#include <ebisu_http_date.h>
+#include <ebisu_log.h>
+#include <ebisu_socket.h>
+#include <ebisu_system.h>
 #include "kii_task_callback.h"
 #include <ebisu_clock.h>
 
@@ -99,6 +103,20 @@ extern "C" {
 #define KII_APP_HOST_MAX_SIZE 128
 /** \brief Size of the buffer holding the ETag of the last response. */
 #define KII_ETAG_MAX_SIZE 64
+/**
+ * \brief Size of the buffer holding the method of the request being prepared.
+ *
+ * A call whose method doesn't fit, with its terminating NUL, fails with
+ * KII_ERR_TOO_LARGE_DATA, sending nothing.
+ */
+#define KII_METHOD_MAX_SIZE 16
+/**
+ * \brief Size of the buffer holding the path of the request being prepared.
+ *
+ * A call whose path doesn't fit, with its terminating NUL, fails with
+ * KII_ERR_TOO_LARGE_DATA, sending nothing.
+ */
+#define KII_PATH_MAX_SIZE 256
 
 /**
  * \brief Size of the request header buffer kii allocates for a request, when
@@ -545,11 +563,66 @@ typedef struct kii_mqtt_will_t {
  */
 typedef bool (*KII_CB_MQTT_CREDENTIALS)(kii_mqtt_endpoint_t* endpoint, void* userdata);
 
+/** \private The request a call prepares, which it sends through the
+ * kii_t's ebisu_http_t. */
+typedef struct kii_req_t {
+    /** \private The method, terminated. */
+    char method[KII_METHOD_MAX_SIZE];
+    /** \private The host: the kii_t's, or one given to the call, which
+     * lasts as long as the call. NULL before one is set. */
+    const char* host;
+    /** \private The port, or 0 for the scheme's. */
+    uint16_t port;
+    /** \private The path, percent-encoded, terminated. */
+    char path[KII_PATH_MAX_SIZE];
+    /** \private The body's length, or EBISU_HTTP_BODY_LENGTH_UNKNOWN. */
+    size_t body_length;
+    /** \private What gives the body: kii's own, from _rw_buff, or the
+     * caller's. */
+    KII_CB_READ read;
+    void* read_data; /**< \private */
+    /** \private What takes the response's body: kii's own, into _rw_buff,
+     * or the caller's. */
+    KII_CB_WRITE write;
+    void* write_data; /**< \private */
+} kii_req_t;
+
+/** \private What the last request's response said, as the kii_t's
+ * ebisu_http_t told it. */
+typedef struct kii_resp_t {
+    /** \private Its status, or 0 for none. */
+    uint16_t status;
+    /** \private Whether a header of it didn't reach kii. */
+    bool header_skipped;
+    /** \private Why the connection failed, and more of it. */
+    ebisu_sock_error_t sock_error;
+    long sock_error_detail; /**< \private */
+    /** \private The time its Date header stated. */
+    ebisu_http_date_t date;
+} kii_resp_t;
+
 /**
  * \brief Stores data/ callbacks used by kii module.
  */
 typedef struct kii_t {
-    khc_t _khc; /**< \private */
+    /** \private The HTTP client requests are sent through, or NULL. */
+    ebisu_http_t* _http;
+    /** \private The request being prepared. */
+    kii_req_t _req;
+    /** \private What the last response said. */
+    kii_resp_t _resp;
+    /** \private Whether requests go in plain HTTP. */
+    bool _insecure_http;
+    /** \private The port of the site, or 0 for the scheme's. */
+    uint16_t _http_port;
+    /** \private The longest a request may take, in milliseconds, or 0. */
+    uint32_t _req_timeout_ms;
+    /** \private What a request gives the HTTP client and gets back from it,
+     * filled for each, and kept here rather than on the stack of the call:
+     * the tasks of a device that make requests have little to spare. */
+    ebisu_http_request_t _http_request;
+    ebisu_http_handler_t _http_handler; /**< \private */
+    ebisu_http_response_t _http_response; /**< \private */
 	kii_author_t _author; /**< \private */
 	char _app_id[KII_APP_ID_MAX_SIZE]; /**< \private */
 	char _app_host[KII_APP_HOST_MAX_SIZE]; /**< \private */
@@ -626,17 +699,12 @@ typedef struct kii_t {
     size_t _rw_buff_read; /**< \private */
     size_t _rw_buff_written; /**< \private */
 
-    char* _stream_buff; /**< \private */
-    size_t _stream_buff_size; /**< \private */
-    char* _resp_header_buff; /**< \private */
-    size_t _resp_header_buff_size; /**< \private */
-
     /* What kii_set_req_header_buff() gave, or NULL. */
     char* _req_header_buff; /**< \private */
     size_t _req_header_buff_size; /**< \private */
     /* The request's headers, lines one after the other, each with its CRLF,
-     * as khc takes them: in _req_header_buff, or in a buffer allocated for the
-     * request. NULL before the request's first header. */
+     * as ebisu_http_request_t takes them: in _req_header_buff, or in a buffer
+     * allocated for the request. NULL before the request's first header. */
     char* _req_headers; /**< \private */
     size_t _req_headers_size; /**< \private */
     size_t _req_headers_len; /**< \private */
@@ -744,6 +812,20 @@ void kii_enable_insecure_http(
         bool enable_insecure_http);
 
 /**
+ * \brief Set the port of the site set by kii_set_site().
+ *
+ * By default, requests go to the scheme's own port: 443, or 80 with
+ * kii_enable_insecure_http(). A site served on another port, such as one of
+ * the application's own behind a proxy, needs it set. Requests to another
+ * host, a normalizer host given to kii_ti_put_state() or the other state
+ * calls, go to the scheme's own port all the same.
+ *
+ * \param [out] kii kii_t instance.
+ * \param [in] port The port, or 0, the default, for the scheme's own.
+ */
+void kii_set_http_port(kii_t* kii, uint16_t port);
+
+/**
  * \brief Enable insecure MQTT connection.
  *
  * MQTT over ssl/tls is used by default.
@@ -774,18 +856,6 @@ void kii_set_mqtt_version(
         kii_t* kii,
         kii_mqtt_version_t version);
 
-/**
- * \brief Send the whole URL in HTTP request lines.
- *
- * By default, requests carry the path, with the host in the Host header. A
- * forward proxy that requests go through in plain HTTP takes the URL instead,
- * and needs this method. See khc_enable_absolute_target().
- * \param [out] kii kii_t instance.
- * \param [in] enable_absolute_target true for the whole URL.
- */
-void kii_enable_absolute_target(
-        kii_t* kii,
-        bool enable_absolute_target);
 
 /**
  * \brief Authorize thing with vendor thing id and password.
@@ -1884,10 +1954,11 @@ kii_code_t kii_ti_patch_bulk_states(
  * \param [in] resource_path Resource path of http request.
  * \param [in] content_type Content-Type of request body.
  * \param [in] set_authentication_header A flag determines whether to send authentication header.
- * \return kii_code_t. KII_ERR_TOO_LARGE_DATA for a method or a path too long
- * for khc, and KII_ERR_FAIL for one with a space or a control character in it,
- * which would break the request line: what a path can't have as it is, the
- * caller percent-encodes.
+ * \return kii_code_t. KII_ERR_TOO_LARGE_DATA for a method of
+ * KII_METHOD_MAX_SIZE bytes or more, or a path of KII_PATH_MAX_SIZE, and
+ * KII_ERR_FAIL for one with a space or a control character in it, which
+ * would break the request line: what a path can't have as it is, the caller
+ * percent-encodes.
  */
 kii_code_t kii_api_call_start(
         kii_t* kii,
@@ -2016,66 +2087,23 @@ kii_code_t kii_api_call_run(kii_t* kii);
  */
 void kii_set_buff(kii_t* kii, char* buff, size_t buff_size);
 
-/**
- * \brief Set stream buffer.
- * Stream buffer is used store part of HTTP body when
- * reading/ writing it from the network.
 
- * If this method is not called or set NULL to the buffer,
- * kii allocates memory of stream buffer when the HTTP session started
- * and free when the HTTP session ends.
- * The buffer allocated by kii is 1024 bytes.
-
- * You can change the size of buffer depending on your request/ response size.
- * It must be enough large to store size line in chunked encoded message.
- * However, you may use much larger buffer since size line might require very small buffer
- * as it consists of HEX size and CRLF for the better performance.
-
- * If you set the buffer by the method, it is used by every HTTP session initiated afterwards
- * by methods such as kii_auth_thing(), kii_post_object(), etc., until the method is called again.
- * Memory used by the buffer must therefore stay valid, and must not be used for anything else,
- * as long as the kii_t instance is in use.
- * To release it earlier, call the method with NULL first.
-
- * \param [out] kii kii_t instance.
- * \param [in] buff Pointer to the buffer.
- * \param [in] buff_size Size of the buffer, at least 1 for a buffer that isn't
- * NULL: each request fails for 0.
- */
-void kii_set_stream_buff(kii_t* kii, char* buff, size_t buff_size);
 
 /**
- * \brief Set response header buffer.
-
- * The buffer is used to store single HTTP response header.
- * If this method is not called or set NULL to the buffer,
- * kii allocates memory of response header buffer when the HTTP session started
- * and free when the HTTP session ends.
- * The buffer allocated by kii is 256 bytes.
-
- * If header is larger than the buffer, the header is skipped and not parsed.
- * kii needs to parse Status Line, Content-Length, Transfer-Encoding and ETag header.
- * The buffer must have enough size to store those headers. 256 bytes would be enough.
- * If you set the buffer by the method, it is used by every HTTP session initiated afterwards
- * by methods such as kii_auth_thing(), kii_post_object(), etc., until the method is called again.
- * Memory used by the buffer must therefore stay valid, and must not be used for anything else,
- * as long as the kii_t instance is in use.
- * To release it earlier, call the method with NULL first.
-
- * \param [out] kii kii_t instance.
- * \param [in] buff Pointer to the buffer.
- * \param [in] buff_size Size of the buffer, at least 1 for a buffer that isn't
- * NULL: each request fails for 0.
- */
-void kii_set_resp_header_buff(kii_t* kii, char* buff, size_t buff_size);
-
-/**
- * \brief Set the socket HTTP(S) requests are sent on.
+ * \brief Set the HTTP client requests are sent through.
+ *
+ * An ebisu_http_t, as ebisu_http.h describes: khc's, the base of a khc_t set
+ * up with khc_init(khc_t*) and given its socket with khc_set_socket(khc_t*,
+ * ebisu_socket_t*), or another. kii gives it each request whole, so what is
+ * the client's own, such as khc's socket, buffers, system and logger, is set
+ * on it. Without one, every request fails with KII_ERR_FAIL, sending
+ * nothing.
  *
  * \param [out] kii kii_t instance.
- * \param [in] socket The socket. It has to outlive kii, or be replaced first.
+ * \param [in] http The client, or NULL for none. It has to outlive kii, or
+ * be replaced first.
  */
-void kii_set_http_socket(kii_t* kii, ebisu_socket_t* socket);
+void kii_set_http(kii_t* kii, ebisu_http_t* http);
 
 /**
  * \brief Set buffer used to parse MQTT message.
@@ -2234,10 +2262,8 @@ kii_code_t kii_set_mqtt_retry_wait_max(kii_t* kii, uint32_t max_sec);
  * estimates the time by adding up its waits and receive timeouts, which misses
  * the time spent elsewhere, such as in the push callback.
  *
- * Requests use it too, as khc_set_system(khc_t*, ebisu_system_t*) describes: a
- * socket operation that returns EBISU_SOCK_AGAIN is called again after a delay
- * of KHC_AGAIN_WAIT_MS, and the timeout set by kii_set_request_timeout() is
- * timed by its monotonic_ms.
+ * Requests don't: the HTTP client set by kii_set_http() has its own, as
+ * khc_set_system(khc_t*, ebisu_system_t*) sets khc's.
  *
  * \param [out] kii kii_t instance.
  * \param [in] system The system. It has to outlive kii.
@@ -2255,8 +2281,10 @@ void kii_set_system(kii_t* kii, ebisu_system_t* system);
  * sent again after it, are timed each on its own. It applies to the push task's
  * requests too, which try again after a timeout.
  *
- * It needs the monotonic_ms of the system set by kii_set_system(): without
- * one, a request fails with KII_ERR_FAIL, sending nothing.
+ * The HTTP client set by kii_set_http() times it, each request carrying it.
+ * khc does so by the monotonic_ms of the system set by khc_set_system(khc_t*,
+ * ebisu_system_t*): without one, a request fails with KII_ERR_FAIL, sending
+ * nothing.
  *
  * \param [out] kii kii_t instance.
  * \param [in] timeout_sec The longest a request may take, in seconds, or 0,
@@ -2334,14 +2362,18 @@ void kii_set_cb_mqtt_event(kii_t* kii, KII_CB_MQTT_EVENT cb, void* userdata);
 /**
  * \brief Set where kii logs what it does.
  *
- * What khc logs of each request, as khc_set_logger(khc_t*, ebisu_logger_t*) says:
- * at EBISU_LOG_DEBUG, the request's and the response's lines and headers,
- * credentials included, but not their bodies, and at EBISU_LOG_WARNING, a
- * request that failed. And what the MQTT task tells the callback set by
- * kii_set_cb_mqtt_event(), the event's name and its detail: at
- * EBISU_LOG_INFO, a CONNACK or SUBACK that accepts, and at EBISU_LOG_WARNING
- * every other event. kii_init() sets none. Set it before starting the task.
- * Built with EBISU_NO_LOG, kii logs nothing.
+ * What the MQTT task tells the callback set by kii_set_cb_mqtt_event(), the
+ * event's name and its detail: at EBISU_LOG_INFO, a CONNACK or SUBACK that
+ * accepts, and at EBISU_LOG_WARNING every other event. And a request kii
+ * couldn't prepare or a response it couldn't keep, such as a header too long
+ * for the buffer set by kii_set_req_header_buff() or a field of a response
+ * too long for its own. kii_init() sets none. Set it before starting the
+ * task. Built with EBISU_NO_LOG, kii logs nothing.
+ *
+ * What is logged of each request as it goes is the HTTP client's: khc's, set
+ * by khc_set_logger(khc_t*, ebisu_logger_t*), logs at EBISU_LOG_DEBUG the
+ * request's and the response's lines and headers, credentials included, and
+ * at EBISU_LOG_WARNING a request that failed.
  *
  * \param [out] kii kii_t instance.
  * \param [in] logger The logger, or NULL for none. It has to outlive the
@@ -2383,8 +2415,9 @@ void kii_set_req_header_buff(kii_t* kii, char* buff, size_t buff_size);
  * \brief Get the ETag of the last response.
  *
  * Whole, or not at all: an ETag longer than KII_ETAG_MAX_SIZE - 1 bytes isn't
- * kept, nor one in a header longer than the buffer set by
- * kii_set_resp_header_buff(), which is skipped. An empty ETag given to
+ * kept, nor one in a header the HTTP client skipped, being longer than it has
+ * room for, such as khc's buffer set by khc_set_resp_header_buff(khc_t*,
+ * char*, size_t). An empty ETag given to
  * kii_put_object() or kii_patch_object() sends no If-Match, which would make
  * an update meant to be conditional unconditional. So kii_get_object(),
  * kii_post_object(), kii_put_object() and kii_patch_object() return
@@ -2418,10 +2451,11 @@ uint16_t kii_get_resp_status(kii_t* kii);
 /**
  * \brief Why the HTTP socket failed, in the last call.
  *
- * After KII_ERR_SOCK_CONNECT, KII_ERR_SOCK_SEND or KII_ERR_SOCK_RECV, what the
- * socket's last_error said, as khc_get_sock_error(khc_t*, long*) gives it: a
- * host that didn't resolve, a certificate refused, a timeout, a connection
- * closed. Where a call made several requests, renewing the session's token
+ * After KII_ERR_SOCK_CONNECT, KII_ERR_SOCK_SEND or KII_ERR_SOCK_RECV, why, as
+ * the HTTP client set by kii_set_http() tells it in
+ * ebisu_http_response_t::sock_error: what the socket's last_error said, for
+ * khc, as khc_get_sock_error(khc_t*, long*) gives it, such as a host that
+ * didn't resolve, a certificate refused, a timeout, a connection closed. Where a call made several requests, renewing the session's token
  * for instance, it is the last one's.
  *
  * \param [in] kii kii_t instance.
@@ -2434,8 +2468,9 @@ ebisu_sock_error_t kii_get_sock_error(kii_t* kii, long* out_detail);
 /**
  * \brief Get the server's time, from the Date header of the last response.
  *
- * As khc_get_resp_date(khc_t*) gives it, for the kii_t's HTTP client: which forms
- * are taken, and which dates refused, is described there.
+ * kii reads it from the header lines the HTTP client hands it, as
+ * ebisu_http_date.h describes, which says which forms are taken and which
+ * dates refused.
  *
  * Every API call starts with it cleared, so it never comes from an earlier
  * call. Where a call gets several responses, renewing the session's token for

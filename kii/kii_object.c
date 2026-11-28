@@ -11,7 +11,7 @@ kii_code_t kii_post_object(
         const char* object_content_type,
         kii_object_id_t* out_object_id)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
     kii_code_t ret = _post_object(
             kii,
@@ -22,7 +22,7 @@ kii_code_t kii_post_object(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         ret = KII_ERR_RESP_STATUS;
         goto exit;
@@ -66,7 +66,7 @@ kii_code_t kii_put_object(
         const char* opt_etag)
 {
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     kii_code_t ret = _put_object(
             kii,
             bucket,
@@ -78,7 +78,7 @@ kii_code_t kii_put_object(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         ret = KII_ERR_RESP_STATUS;
         goto exit;
@@ -99,7 +99,7 @@ kii_code_t kii_patch_object(
         const char* opt_etag)
 {
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     kii_code_t code = _patch_object(
             kii,
             bucket,
@@ -110,7 +110,7 @@ kii_code_t kii_patch_object(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         code = KII_ERR_RESP_STATUS;
         goto exit;
@@ -129,7 +129,7 @@ kii_code_t kii_delete_object(
         const char* object_id)
 {
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     kii_code_t res = _delete_object(
             kii,
             bucket,
@@ -138,7 +138,7 @@ kii_code_t kii_delete_object(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         res = KII_ERR_RESP_STATUS;
         goto exit;
@@ -154,7 +154,7 @@ kii_code_t kii_get_object(
         const kii_bucket_t* bucket,
         const char* object_id)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
     kii_code_t ret = _get_object(
             kii,
@@ -164,7 +164,7 @@ kii_code_t kii_get_object(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         ret = KII_ERR_RESP_STATUS;
         goto exit;
@@ -184,9 +184,9 @@ kii_code_t kii_upload_object_body(
         const KII_CB_READ read_cb,
         void* userdata)
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
-    khc_set_cb_read(&kii->_khc, read_cb, userdata);
+    _kii_req_set_reader(kii, read_cb, userdata);
     kii->_req_streamed = true;
 
     kii_code_t ret = _upload_body(kii, bucket, object_id, body_content_type);
@@ -194,7 +194,7 @@ kii_code_t kii_upload_object_body(
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         ret = KII_ERR_RESP_STATUS;
         goto exit;
@@ -203,7 +203,7 @@ kii_code_t kii_upload_object_body(
 exit:
     // Restore default callback.
     kii->_req_streamed = false;
-    khc_set_cb_read(&kii->_khc, _cb_read_buff, kii);
+    _kii_req_set_reader(kii, _cb_read_buff, kii);
     return ret;
 }
 
@@ -216,7 +216,7 @@ exit:
 static size_t _cb_write_download(char* buffer, size_t size, void* userdata)
 {
     kii_t* kii = (kii_t*)userdata;
-    uint16_t status = khc_get_status_code(&kii->_khc);
+    uint16_t status = kii->_resp.status;
     if (200 <= status && status < 300) {
         return kii->_download_cb(buffer, size, kii->_download_data);
     }
@@ -234,7 +234,7 @@ kii_code_t kii_download_object_body(
         void* userdata)
 
 {
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
     // The caller's callback gets the object's body alone, behind kii's own:
     // see _cb_write_download(). The request has no body of the caller's, so
@@ -242,14 +242,14 @@ kii_code_t kii_download_object_body(
     kii->_download_cb = write_cb;
     kii->_download_data = userdata;
     kii->_download_cut = false;
-    khc_set_cb_write(&kii->_khc, _cb_write_download, kii);
+    _kii_resp_set_writer(kii, _cb_write_download, kii);
 
     kii_code_t ret = _download_body(kii, bucket, object_id);
     if (ret != KII_ERR_OK) {
         goto exit;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         ret = KII_ERR_RESP_STATUS;
         goto exit;
@@ -259,7 +259,7 @@ exit:
     // Restore default callback.
     kii->_download_cb = NULL;
     kii->_download_data = NULL;
-    khc_set_cb_write(&kii->_khc, _cb_write_buff, kii);
+    _kii_resp_set_writer(kii, _cb_write_buff, kii);
     return ret;
 }
 /* vim:set ts=4 sts=4 sw=4 et fenc=UTF-8 ff=unix: */

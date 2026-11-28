@@ -31,7 +31,7 @@ inline void init(
 #ifdef PLAIN_HTTP
     kii_enable_insecure_http(kii, true);
 #endif
-    kii_set_http_socket(kii, http_ssl_ctx->http());
+    kii_set_http(kii, http_ssl_ctx->client());
     kii_set_mqtt_socket(kii, mqtt_ssl_ctx->tls());
     kii_set_clock(kii, ebisu::ltest::test_clock());
 }
@@ -60,7 +60,7 @@ inline void check_error_response(
     ) {
     REQUIRE(res == KII_ERR_RESP_STATUS);
 
-    int actual_status_code = khc_get_status_code(&kii._khc);
+    int actual_status_code = kii_get_resp_status(&kii);
     REQUIRE(actual_status_code == expected_status_code);
 
     picojson::value v;

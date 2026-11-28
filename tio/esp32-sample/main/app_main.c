@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <khc.h>
 #include <tio.h>
 #include <jkii.h>
 #include <ebisu_server_clock.h>
@@ -48,6 +49,9 @@ static char updater_req_header_buff[REQ_HEADER_BUFF_SIZE];
 
 static tio_handler_t handler;
 static tio_updater_t updater;
+/* Their HTTP clients. */
+static khc_t handler_http;
+static khc_t updater_http;
 static kii_session_t session;
 static ebisu_server_clock_t device_clock;
 static esp32_lock_t clock_lock;
@@ -163,7 +167,12 @@ static void init_handler(void)
     tio_handler_set_cb_task_exit(&handler, task_exit, "handler");
     tio_handler_set_cb_err(&handler, task_error, "handler");
 
-    tio_handler_set_http_socket(&handler, &handler_http_ctx.base);
+    /* khc sends the handler's requests on its socket, waiting with the
+       system's delay for one that isn't ready. */
+    khc_init(&handler_http);
+    khc_set_socket(&handler_http, &handler_http_ctx.base);
+    khc_set_system(&handler_http, esp32_system());
+    tio_handler_set_http(&handler, &handler_http.base);
     tio_handler_set_mqtt_socket(&handler, &handler_mqtt_ctx.base);
     tio_handler_set_mqtt_to_sock_recv(&handler, TO_RECV_SEC);
 
@@ -171,8 +180,8 @@ static void init_handler(void)
     tio_handler_set_mqtt_buff(&handler, handler_mqtt_buff, sizeof(handler_mqtt_buff));
     /* Otherwise each request would take these, and its headers, from the
        heap. */
-    tio_handler_set_stream_buff(&handler, handler_stream_buff, sizeof(handler_stream_buff));
-    tio_handler_set_resp_header_buff(&handler, handler_resp_header_buff,
+    khc_set_stream_buff(&handler_http, handler_stream_buff, sizeof(handler_stream_buff));
+    khc_set_resp_header_buff(&handler_http, handler_resp_header_buff,
             sizeof(handler_resp_header_buff));
     tio_handler_set_req_header_buff(&handler, handler_req_header_buff,
             sizeof(handler_req_header_buff));
@@ -188,11 +197,16 @@ static void init_updater(void)
     tio_updater_set_cb_task_exit(&updater, task_exit, "updater");
     tio_updater_set_cb_err(&updater, task_error, "updater");
 
-    tio_updater_set_http_socket(&updater, &updater_http_ctx.base);
+    /* khc sends the updater's requests on its socket, waiting with the
+       system's delay for one that isn't ready. */
+    khc_init(&updater_http);
+    khc_set_socket(&updater_http, &updater_http_ctx.base);
+    khc_set_system(&updater_http, esp32_system());
+    tio_updater_set_http(&updater, &updater_http.base);
 
     tio_updater_set_http_buff(&updater, updater_http_buff, sizeof(updater_http_buff));
-    tio_updater_set_stream_buff(&updater, updater_stream_buff, sizeof(updater_stream_buff));
-    tio_updater_set_resp_header_buff(&updater, updater_resp_header_buff,
+    khc_set_stream_buff(&updater_http, updater_stream_buff, sizeof(updater_stream_buff));
+    khc_set_resp_header_buff(&updater_http, updater_resp_header_buff,
             sizeof(updater_resp_header_buff));
     tio_updater_set_req_header_buff(&updater, updater_req_header_buff,
             sizeof(updater_req_header_buff));

@@ -4,7 +4,7 @@ target_include_directories(ebisu_tio_objs
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
 target_link_libraries(ebisu_tio_objs
-    PRIVATE ebisu_kii_objs ebisu_khc_objs ebisu_core_objs ebisu_jkii_objs)
+    PRIVATE ebisu_kii_objs ebisu_core_objs ebisu_jkii_objs)
 ebisu_configure_target(ebisu_tio_objs)
 
 # tio alone, linking kii and what kii links.

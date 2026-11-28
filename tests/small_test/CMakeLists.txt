@@ -11,6 +11,7 @@ ebisu_add_test_suite(small_test_khc
         khc/sock_error_test.cpp
         khc/header_parser_test.cpp
         khc/http_date_test.cpp
+        khc/http_interface_test.cpp
         khc/http_test.cpp
         khc/logger_test.cpp
         khc/request_body_test.cpp
@@ -54,6 +55,7 @@ endfunction()
 set(kii_test_sources
     kii/clock_test.cpp
     kii/date_test.cpp
+    kii/http_client_test.cpp
     kii/mqtt_test.cpp
     kii/push_test.cpp
     kii/request_test.cpp

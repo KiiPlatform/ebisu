@@ -220,7 +220,7 @@ TEST_CASE( "The date of a call that renewed the token is its last response's" ) 
     kii_session_set_author(&session, &author);
     Client c;
     // These responses are dated 1994.
-    c.kii._khc._resp_date._floor = 0;
+    c.kii._resp.date._floor = 0;
     REQUIRE( kii_set_session(&c.kii, &session) == KII_ERR_OK );
 
     // The refusal, the refresh and the request sent again each bring their own,
@@ -255,7 +255,7 @@ TEST_CASE( "A request not sent again after the renewal keeps its 403's date" ) {
     kii_session_set_author(&session, &author);
     Client c;
     // These responses are dated 1994.
-    c.kii._khc._resp_date._floor = 0;
+    c.kii._resp.date._floor = 0;
     REQUIRE( kii_set_session(&c.kii, &session) == KII_ERR_OK );
     // As in "A 403 with no room after the request's body": a refusal too long
     // to read after the body has it given up.

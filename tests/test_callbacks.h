@@ -1,3 +1,6 @@
+#ifndef EBISU_TESTS_TEST_CALLBACKS_H
+#define EBISU_TESTS_TEST_CALLBACKS_H
+
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
 #include <ebisu_system.h>
@@ -110,6 +113,7 @@ inline ebisu_socket_t* unused_socket() {
     static SockCtx ctx;
     return ctx.socket();
 }
+
 
 struct SystemCtx;
 
@@ -309,3 +313,5 @@ inline void cb_push(const kii_mqtt_message_t* message, void *userdata) {
 }
 }
 }
+
+#endif

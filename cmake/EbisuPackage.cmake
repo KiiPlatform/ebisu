@@ -78,7 +78,7 @@ _ebisu_pkg_config(khc ebisu_khc "HTTP client of ebisu" REQUIRES ebisu-core)
 _ebisu_pkg_config(jkii ebisu_jkii "JSON parser of ebisu" REQUIRES_PRIVATE ebisu-core
     DEFINITIONS ${EBISU_JKII_SIZE_DEFINITIONS})
 _ebisu_pkg_config(kii ebisu_kii "Kii Cloud client of ebisu"
-    REQUIRES ebisu-khc ebisu-jkii ebisu-core
+    REQUIRES ebisu-jkii ebisu-core
     DEFINITIONS ${EBISU_KII_SIZE_DEFINITIONS})
 _ebisu_pkg_config(tio ebisu_tio "Thing-IF client of ebisu" REQUIRES ebisu-kii ebisu-jkii)
 if(TARGET ebisu_posix)

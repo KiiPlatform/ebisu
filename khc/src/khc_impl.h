@@ -61,6 +61,13 @@ bool _is_header_start(const char* data, size_t data_length);
  * and DEL are not. */
 bool _is_field_text(const char* text, size_t text_length);
 
+/* What khc does as an ebisu_http_t, which khc_init() points its base at. */
+extern const ebisu_http_ops_t _khc_http_ops;
+
+/* The ebisu_http_code_t a request performed through khc's base ends with, for
+ * the khc_code_t khc_perform() returned. */
+ebisu_http_code_t _khc_http_code(khc_code_t code);
+
 #ifdef __cplusplus
 }
 #endif

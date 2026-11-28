@@ -1,5 +1,6 @@
 #include "catch_amalgamated.hpp"
 #include "kii.h"
+#include "http_script.h"
 #include "test_callbacks.h"
 
 #include <string>
@@ -20,13 +21,13 @@ struct Client {
     size_t next;
     std::string resp;
     size_t resp_pos;
-    khct::cb::SockCtx http_ctx;
+    khct::cb::HttpCtx http_ctx;
 
     // Most of these responses are dated 1994: unless asked, refuse nothing.
     explicit Client(bool keep_floor = false) : next(0), resp_pos(0) {
         kii_init(&kii);
         if (!keep_floor) {
-            kii._khc._resp_date._floor = 0;
+            kii._resp.date._floor = 0;
         }
         kii_set_site(&kii, "api.kii.com");
         kii_set_app_id(&kii, "dummyAppID");
@@ -50,7 +51,7 @@ struct Client {
             return EBISU_SOCK_OK;
         };
         http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
-        kii_set_http_socket(&kii, http_ctx.socket());
+        kii_set_http(&kii, http_ctx.http());
     }
 
     kii_code_t get() {

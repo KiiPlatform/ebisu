@@ -2,6 +2,7 @@
 // CONNACK and a SUBACK that let it through or that the input makes up, while
 // the task publishes messages at the QoS the input says, and awaits their
 // PUBACKs.
+#include <khc.h>
 #include <kii.h>
 #include <kii_mqtt_task.h>
 #include <stdlib.h>
@@ -161,9 +162,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     kii_set_mqtt_lock(&kii, &lock);
     // As a start of the task leaves it.
     kii._mqtt_pub_open = true;
-    ebisu_socket_t http = { &HTTP_OPS };
+    ebisu_socket_t http_socket = { &HTTP_OPS };
     ebisu_system_t system = { &SYSTEM_OPS };
-    kii_set_http_socket(&kii, &http);
+    khc_t http;
+    khc_init(&http);
+    khc_set_socket(&http, &http_socket);
+    khc_set_system(&http, &system);
+    kii_set_http(&kii, &http.base);
     kii_set_mqtt_socket(&kii, &task.base);
     kii_set_system(&kii, &system);
     kii_set_cb_task_continue(&kii, task_continue, &task);

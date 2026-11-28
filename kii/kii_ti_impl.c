@@ -16,10 +16,10 @@ static kii_code_t _onboard_and_read(
 {
     kii_code_t ret = KII_ERR_FAIL;
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
 
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
 
     ebisu_strbuf_t path;
     ebisu_strbuf_init(&path, kii->_rw_buff, kii->_rw_buff_size);
@@ -27,11 +27,11 @@ static kii_code_t _onboard_and_read(
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers.
@@ -88,7 +88,7 @@ static kii_code_t _onboard_and_read(
         return ret;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         return KII_ERR_RESP_STATUS;
     }
@@ -215,10 +215,10 @@ kii_code_t _put_firmware_version(
 {
     kii_code_t ret = KII_ERR_FAIL;
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
 
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "PUT");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "PUT");
 
     if (!_kii_is_path_segment(_kii_thing_id(kii))) {
         return KII_ERR_FAIL;
@@ -229,11 +229,11 @@ kii_code_t _put_firmware_version(
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers.
@@ -262,7 +262,7 @@ kii_code_t _put_firmware_version(
         return ret;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         return KII_ERR_RESP_STATUS;
     }
@@ -276,10 +276,10 @@ kii_code_t _get_firmware_version(
 {
     kii_code_t ret = KII_ERR_FAIL;
     _reset_buff(kii);
-    _reset_khc(kii);
+    _kii_req_reset(kii);
 
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "GET");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "GET");
 
     if (!_kii_is_path_segment(_kii_thing_id(kii))) {
         return KII_ERR_FAIL;
@@ -290,11 +290,11 @@ kii_code_t _get_firmware_version(
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers.
@@ -309,7 +309,7 @@ kii_code_t _get_firmware_version(
         return ret;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         return KII_ERR_RESP_STATUS;
     }
@@ -349,17 +349,17 @@ kii_code_t _upload_state(
         const char* opt_normalizer_host)
 {
     kii_code_t ret = KII_ERR_FAIL;
-    _reset_khc(kii);
+    _kii_req_reset(kii);
     _reset_buff(kii);
 
     // The application's host fits, set by kii_set_site(). The caller's may
     // not, or may not be a host at all.
-    khc_code_t host_res = khc_set_host(&kii->_khc, opt_normalizer_host != NULL ?
+    kii_code_t host_res = _kii_req_set_host(kii, opt_normalizer_host != NULL ?
             opt_normalizer_host : kii->_app_host);
-    if (host_res != KHC_ERR_OK) {
-        return _convert_code(host_res);
+    if (host_res != KII_ERR_OK) {
+        return host_res;
     }
-    khc_set_method(&kii->_khc, method);
+    _kii_req_set_method(kii, method);
 
     if (!_kii_is_path_segment(_kii_thing_id(kii))) {
         return KII_ERR_FAIL;
@@ -370,11 +370,11 @@ kii_code_t _upload_state(
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request headers.
@@ -396,16 +396,16 @@ kii_code_t _upload_state(
         }
     }
 
-    khc_set_cb_read(&kii->_khc, state_read_cb, state_read_cb_data);
+    _kii_req_set_reader(kii, state_read_cb, state_read_cb_data);
     kii->_req_streamed = true;
     ret = _req_send(kii);
     kii->_req_streamed = false;
-    khc_set_cb_read(&kii->_khc, _cb_read_buff, kii);
+    _kii_req_set_reader(kii, _cb_read_buff, kii);
     if (ret != KII_ERR_OK) {
         return ret;
     }
 
-    uint16_t resp_code = khc_get_status_code(&kii->_khc);
+    uint16_t resp_code = kii->_resp.status;
     if(resp_code < 200 || 300 <= resp_code) {
         return KII_ERR_RESP_STATUS;
     }

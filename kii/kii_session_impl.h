@@ -2,7 +2,6 @@
 #define KII_SESSION_IMPL_H
 
 #include "kii.h"
-#include "khc.h"
 
 /* Space a renewal needs in kii_t::_rw_buff for its request and response: the
  * response carries the thing ID, both tokens and a few short fields. */
@@ -34,14 +33,15 @@ bool _kii_session_onboards_for_endpoint(kii_t* kii);
 
 /* Onboards again through kii's session, which stores the new token, for new
  * MQTT credentials as well: kii keeps the endpoint the response carries, as
- * kii_ti_onboard() does. Uses kii's buffer and khc, so not while a request is
- * under way. */
+ * kii_ti_onboard() does. Uses kii's buffer and HTTP client, so not while a
+ * request is under way. */
 kii_code_t _kii_session_onboard_again(kii_t* kii);
 
-/* khc_perform() for requests that may carry the session's token: renews the
- * token close to expiry or when the server refuses it, and then sends the
- * request again when its body allows. Without a session it is khc_perform(). */
-khc_code_t _kii_perform(kii_t* kii);
+/* _kii_http_perform() for requests that may carry the session's token: renews
+ * the token close to expiry or when the server refuses it, and then sends the
+ * request again when its body allows. Without a session it is
+ * _kii_http_perform(). */
+ebisu_http_code_t _kii_perform(kii_t* kii);
 
 /* Where in kii->_rw_buff the response body being received starts: past the
  * request's body when the response is a 403 to a request carrying the

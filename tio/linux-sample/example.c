@@ -1,5 +1,6 @@
 #include "example.h"
 
+#include <khc.h>
 #include <tio.h>
 #include <jkii.h>
 
@@ -78,6 +79,7 @@ static void updater_init(
         tio_updater_t* updater,
         char* buffer,
         int buffer_size,
+        khc_t* http,
         ebisu_openssl_socket_t* sock_ssl_ctx)
 {
     tio_updater_init(updater);
@@ -88,7 +90,12 @@ static void updater_init(
 
     tio_updater_set_http_buff(updater, buffer, buffer_size);
 
-    tio_updater_set_http_socket(updater, &sock_ssl_ctx->base);
+    // khc sends the updater's requests on the socket, waiting with the
+    // system's delay for one that isn't ready.
+    khc_init(http);
+    khc_set_socket(http, &sock_ssl_ctx->base);
+    khc_set_system(http, ebisu_posix_system());
+    tio_updater_set_http(updater, &http->base);
 
     tio_updater_set_interval(updater, UPDATE_PERIOD_SEC);
 
@@ -159,6 +166,7 @@ static void handler_init(
         tio_handler_t* handler,
         char* http_buffer,
         int http_buffer_size,
+        khc_t* http,
         ebisu_openssl_socket_t* http_ssl_ctx,
         char* mqtt_buffer,
         int mqtt_buffer_size,
@@ -172,7 +180,10 @@ static void handler_init(
 
     tio_handler_set_system(handler, ebisu_posix_system());
 
-    tio_handler_set_http_socket(handler, &http_ssl_ctx->base);
+    khc_init(http);
+    khc_set_socket(http, &http_ssl_ctx->base);
+    khc_set_system(http, ebisu_posix_system());
+    tio_handler_set_http(handler, &http->base);
     tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
 
     tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);
@@ -230,6 +241,8 @@ int main(int argc, char** argv)
     ebisu_openssl_socket_set_clock(&updater_http_ctx, clock);
     ebisu_openssl_socket_set_logger(&updater_http_ctx, &to_stderr.base);
 
+    khc_t updater_http;
+
     updater_file_context_t updater_file_ctx;
 
     char updater_buff[UPDATER_HTTP_BUFF_SIZE];
@@ -238,6 +251,7 @@ int main(int argc, char** argv)
             &updater,
             updater_buff,
             UPDATER_HTTP_BUFF_SIZE,
+            &updater_http,
             &updater_http_ctx);
 
     tio_handler_t handler;
@@ -246,6 +260,7 @@ int main(int argc, char** argv)
     ebisu_openssl_socket_init(&handler_http_ctx, TO_RECV_SEC, TO_SEND_SEC);
     ebisu_openssl_socket_set_clock(&handler_http_ctx, clock);
     ebisu_openssl_socket_set_logger(&handler_http_ctx, &to_stderr.base);
+    khc_t handler_http;
 
     ebisu_openssl_socket_t handler_mqtt_ctx;
     ebisu_openssl_socket_init(&handler_mqtt_ctx, TO_RECV_SEC, TO_SEND_SEC);
@@ -262,6 +277,7 @@ int main(int argc, char** argv)
             &handler,
             handler_http_buff,
             HANDLER_HTTP_BUFF_SIZE,
+            &handler_http,
             &handler_http_ctx,
             handler_mqtt_buff,
             HANDLER_MQTT_BUFF_SIZE,

@@ -8,8 +8,8 @@ kii_code_t _post_object(
         const char* object_data,
         const char* object_content_type)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
 
     kii_code_t ret = _set_bucket_path(kii, bucket, "/objects", "", "");
     if (ret != KII_ERR_OK) {
@@ -57,8 +57,8 @@ kii_code_t _put_object(
         const char* opt_etag
         )
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "PUT");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "PUT");
 
     kii_code_t ret = _set_bucket_path(kii,bucket, "/objects/", object_id, "");
     if (ret != KII_ERR_OK) {
@@ -108,8 +108,8 @@ kii_code_t _patch_object(
         const char* patch_data,
         const char* opt_etag)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "PATCH");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "PATCH");
 
     kii_code_t ret = _set_bucket_path(kii,bucket, "/objects/", object_id, "");
     if (ret != KII_ERR_OK) {
@@ -152,8 +152,8 @@ kii_code_t _delete_object(
         const kii_bucket_t* bucket,
         const char* object_id)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "DELETE");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "DELETE");
 
     kii_code_t ret = _set_bucket_path(kii,bucket, "/objects/", object_id, "");
     if (ret != KII_ERR_OK) {
@@ -190,8 +190,8 @@ kii_code_t _get_object(
         const kii_bucket_t *bucket,
         const char *object_id)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "GET");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "GET");
 
     kii_code_t ret = _set_bucket_path(kii,bucket, "/objects/", object_id, "");
     if (ret != KII_ERR_OK) {
@@ -229,8 +229,8 @@ kii_code_t _upload_body(
         const char* object_id,
         const char* body_content_type)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "PUT");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "PUT");
 
     kii_code_t ret = _set_bucket_path(kii,bucket, "/objects/", object_id, "/body");
     if (ret != KII_ERR_OK) {
@@ -267,8 +267,8 @@ kii_code_t _download_body(
         const kii_bucket_t* bucket,
         const char* object_id)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "GET");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "GET");
 
     kii_code_t ret = _set_bucket_path(kii,bucket, "/objects/", object_id, "/body");
     if (ret != KII_ERR_OK) {

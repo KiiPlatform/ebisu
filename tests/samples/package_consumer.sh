@@ -44,6 +44,7 @@ cat > "$work/consumer/main.c" <<'SOURCE'
 #include <ebisu_posix.h>
 #include <ebisu_version.h>
 #include <jkii_writer.h>
+#include <khc.h>
 #include <kii.h>
 #include <stdio.h>
 
@@ -59,13 +60,17 @@ cat > "$work/consumer/main.c" <<'SOURCE'
 int main(void)
 {
     kii_t kii;
+    khc_t http;
     ebisu_openssl_socket_t tls;
     ebisu_dns_probe_socket_t sock;
     kii_init(&kii);
     kii_set_site(&kii, "api-jp.kii.com");
     ebisu_openssl_socket_init(&tls, 5, 5);
     ebisu_dns_probe_socket_init(&sock, &tls.base, ebisu_posix_dns(), 3000);
-    kii_set_http_socket(&kii, &sock.base);
+    khc_init(&http);
+    khc_set_socket(&http, &sock.base);
+    khc_set_system(&http, ebisu_posix_system());
+    kii_set_http(&kii, &http.base);
     kii_set_system(&kii, ebisu_posix_system());
     printf("ebisu %s\n", EBISU_VERSION);
     return 0;
@@ -76,7 +81,7 @@ cmake_minimum_required(VERSION 3.15)
 project(consumer C)
 find_package(ebisu $major CONFIG REQUIRED)
 add_executable(consumer main.c)
-target_link_libraries(consumer PRIVATE ebisu::dns_probe ebisu::openssl ebisu::posix ebisu::kii)
+target_link_libraries(consumer PRIVATE ebisu::dns_probe ebisu::openssl ebisu::posix ebisu::kii ebisu::khc)
 SOURCE
 
 "$cmake" -S "$work/consumer" -B "$work/consumer/build" -DCMAKE_PREFIX_PATH="$work/prefix" > "$work/consumer.log" \
@@ -93,6 +98,6 @@ case $version in
     *) echo "ebisu-kii is $version, not the $major.x README.md asks for" >&2; exit 1 ;;
 esac
 cc "$work/consumer/main.c" -o "$work/consumer/consumer-pc" \
-    $(PKG_CONFIG_PATH="$libdir/pkgconfig" pkg-config --cflags --libs ebisu-dns-probe ebisu-openssl ebisu-posix ebisu-kii)
+    $(PKG_CONFIG_PATH="$libdir/pkgconfig" pkg-config --cflags --libs ebisu-dns-probe ebisu-openssl ebisu-posix ebisu-kii ebisu-khc)
 echo "pkg-config:"
 LD_LIBRARY_PATH="$libdir" "$work/consumer/consumer-pc"

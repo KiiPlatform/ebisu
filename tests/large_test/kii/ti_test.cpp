@@ -68,7 +68,7 @@ TEST_CASE("TI Tests")
         kii_code_t res = kii_ti_onboard(&kii, vid, password, NULL, NULL, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
     }
@@ -107,7 +107,7 @@ TEST_CASE("TI Tests")
 
         kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), "4321", NULL, NULL, NULL, NULL);
         REQUIRE( res == KII_ERR_RESP_STATUS );
-        int status = khc_get_status_code(&kii._khc);
+        int status = kii_get_resp_status(&kii);
         CHECK( 400 <= status );
         CHECK( status < 500 );
 
@@ -125,7 +125,7 @@ TEST_CASE("TI Tests")
         kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), password, NULL, firmware, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -134,7 +134,7 @@ TEST_CASE("TI Tests")
         res = kii_ti_get_firmware_version(&kii, &version);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(version.firmware_version) == std::string(firmware) );
     }
 
@@ -147,7 +147,7 @@ TEST_CASE("TI Tests")
         kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), password, NULL, NULL, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -156,19 +156,19 @@ TEST_CASE("TI Tests")
         res = kii_ti_get_firmware_version(&kii, &version);
 
         REQUIRE( res == KII_ERR_RESP_STATUS );
-        REQUIRE( khc_get_status_code(&kii._khc) == 404 );
+        REQUIRE( kii_get_resp_status(&kii) == 404 );
         REQUIRE( std::string(version.firmware_version).length() == 0 );
 
         const char firmware[] = "0.0.3";
         res = kii_ti_put_firmware_version(&kii, firmware);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 204 );
+        REQUIRE( kii_get_resp_status(&kii) == 204 );
 
         res = kii_ti_get_firmware_version(&kii, &version);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(version.firmware_version) == std::string(firmware) );
     }
 
@@ -181,7 +181,7 @@ TEST_CASE("TI Tests")
         kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), password, NULL, NULL, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -198,7 +198,7 @@ TEST_CASE("TI Tests")
         res = kii_ti_put_state(&kii, kiiltest::read_cb, &ctx, "application/json", NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 204 );
+        REQUIRE( kii_get_resp_status(&kii) == 204 );
         CHECK_FALSE( read_state(kii, "dummyKey", value).is<picojson::null>() );
     }
 
@@ -214,7 +214,7 @@ TEST_CASE("TI Tests")
         kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), password, thing_type, firmware_version, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -230,7 +230,7 @@ TEST_CASE("TI Tests")
         res = kii_ti_put_bulk_states(&kii, kiiltest::read_cb, &ctx, NULL, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 204 );
+        REQUIRE( kii_get_resp_status(&kii) == 204 );
     }
 
     SECTION("Patch state")
@@ -244,7 +244,7 @@ TEST_CASE("TI Tests")
         kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), password, thing_type, firmware_version, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -261,7 +261,7 @@ TEST_CASE("TI Tests")
         res = kii_ti_patch_state(&kii, kiiltest::read_cb, &ctx, NULL, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 204 );
+        REQUIRE( kii_get_resp_status(&kii) == 204 );
         CHECK_FALSE( read_state(kii, "ltest_trait_alias/string_field", value).is<picojson::null>() );
     }
 
@@ -278,7 +278,7 @@ TEST_CASE("TI Tests")
         kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), password, thing_type, firmware_version, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+        REQUIRE( kii_get_resp_status(&kii) == 200 );
         REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
         REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 
@@ -294,7 +294,7 @@ TEST_CASE("TI Tests")
         res = kii_ti_patch_bulk_states(&kii, kiiltest::read_cb, &ctx, NULL, NULL, NULL);
 
         REQUIRE( res == KII_ERR_OK );
-        REQUIRE( khc_get_status_code(&kii._khc) == 204 );
+        REQUIRE( kii_get_resp_status(&kii) == 204 );
     }
 }
 
@@ -326,7 +326,7 @@ TEST_CASE("Empty request payloads", "[empty-request]") {
     kii_code_t res = kii_ti_onboard(&kii, vid.c_str(), password, thing_type, firmware_version, NULL, NULL);
 
     REQUIRE( res == KII_ERR_OK );
-    REQUIRE( khc_get_status_code(&kii._khc) == 200 );
+    REQUIRE( kii_get_resp_status(&kii) == 200 );
     REQUIRE( std::string(kiiltest::author(&kii).author_id).length() > 0 );
     REQUIRE( std::string(kiiltest::author(&kii).access_token).length() > 0 );
 

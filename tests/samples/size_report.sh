@@ -64,6 +64,7 @@ if command -v arm-none-eabi-gcc > /dev/null; then
     # from the heap. It is linked, never run, so the socket and the
     # system are left out.
     cat > "$work/thing.c" <<'EOF'
+#include <khc.h>
 #include <tio.h>
 
 static size_t state_size(void* userdata) { (void)userdata; return 2; }
@@ -95,6 +96,8 @@ static char updater_resp_header_buff[256];
 static char updater_req_header_buff[1024];
 static tio_handler_t handler;
 static tio_updater_t updater;
+static khc_t handler_http;
+static khc_t updater_http;
 
 int main(void)
 {
@@ -103,8 +106,10 @@ int main(void)
     tio_handler_set_app(&handler, "app", "api.example.com");
     tio_handler_set_http_buff(&handler, http_buff, sizeof(http_buff));
     tio_handler_set_mqtt_buff(&handler, mqtt_buff, sizeof(mqtt_buff));
-    tio_handler_set_stream_buff(&handler, stream_buff, sizeof(stream_buff));
-    tio_handler_set_resp_header_buff(&handler, resp_header_buff, sizeof(resp_header_buff));
+    khc_init(&handler_http);
+    khc_set_stream_buff(&handler_http, stream_buff, sizeof(stream_buff));
+    khc_set_resp_header_buff(&handler_http, resp_header_buff, sizeof(resp_header_buff));
+    tio_handler_set_http(&handler, &handler_http.base);
     tio_handler_set_req_header_buff(&handler, req_header_buff, sizeof(req_header_buff));
     tio_handler_set_keep_alive_interval(&handler, 300);
     if (tio_handler_onboard(&handler, "vid", "pass", NULL, NULL, NULL, NULL) != TIO_ERR_OK) {
@@ -115,9 +120,11 @@ int main(void)
     tio_updater_init(&updater);
     tio_updater_set_app(&updater, "app", "api.example.com");
     tio_updater_set_http_buff(&updater, updater_buff, sizeof(updater_buff));
-    tio_updater_set_stream_buff(&updater, updater_stream_buff, sizeof(updater_stream_buff));
-    tio_updater_set_resp_header_buff(&updater, updater_resp_header_buff,
+    khc_init(&updater_http);
+    khc_set_stream_buff(&updater_http, updater_stream_buff, sizeof(updater_stream_buff));
+    khc_set_resp_header_buff(&updater_http, updater_resp_header_buff,
             sizeof(updater_resp_header_buff));
+    tio_updater_set_http(&updater, &updater_http.base);
     tio_updater_set_req_header_buff(&updater, updater_req_header_buff,
             sizeof(updater_req_header_buff));
     tio_updater_set_interval(&updater, 60);

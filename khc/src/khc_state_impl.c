@@ -67,6 +67,10 @@ khc_code_t khc_set_host(khc_t* khc, const char* host) {
     return KHC_ERR_OK;
 }
 
+void khc_set_port(khc_t* khc, uint16_t port) {
+    khc->_port = port;
+}
+
 khc_code_t khc_set_path(khc_t* khc, const char* path) {
     size_t len = strlen(path);
     size_t buff_len = sizeof(khc->_path);
@@ -183,7 +187,8 @@ static bool _recv_into_header_buff(khc_t* khc, size_t* out_size) {
 }
 
 void khc_state_connect(khc_t* khc) {
-    const uint16_t port = khc->_enable_insecure ? 80:443;
+    const uint16_t scheme_port = khc->_enable_insecure ? 80 : 443;
+    const uint16_t port = (khc->_port != 0) ? khc->_port : scheme_port;
     ebisu_sock_code_t con_res = khc->_socket->ops->connect(khc->_socket, khc->_host, port);
     if (con_res == EBISU_SOCK_OK) {
         _khc_log(khc, EBISU_LOG_DEBUG, "connected to %s:%u", khc->_host, (unsigned)port);
@@ -295,10 +300,12 @@ enum {
     HEAD_SPACE,
     HEAD_SCHEME,
     HEAD_TARGET_HOST,
+    HEAD_TARGET_PORT,
     HEAD_PATH,
     HEAD_VERSION,
     HEAD_HOST_KEY,
     HEAD_HOST,
+    HEAD_HOST_PORT,
     HEAD_HOST_CRLF,
     HEAD_HEADERS,
     HEAD_END,
@@ -318,6 +325,22 @@ static const char* _target_host(khc_t* khc) {
     return khc->_absolute_target ? khc->_host : "";
 }
 
+// ":" and the port after the host, for one not the scheme's own, which RFC
+// 9110 has a client leave out: "" otherwise.
+static const char* _port_suffix(khc_t* khc) {
+    const uint16_t scheme_port = khc->_enable_insecure ? 80 : 443;
+    if (khc->_port == 0 || khc->_port == scheme_port) {
+        return "";
+    }
+    khc->_port_text[0] = ':';
+    _decimal(khc->_port, &khc->_port_text[1]);
+    return khc->_port_text;
+}
+
+static const char* _target_port(khc_t* khc) {
+    return khc->_absolute_target ? _port_suffix(khc) : "";
+}
+
 // The part of the head khc is at, and its length.
 static const char* _head_part(khc_t* khc, const char* end, size_t* out_len) {
     if (khc->_req_head_part == HEAD_HEADERS && khc->_req_headers != NULL) {
@@ -330,10 +353,12 @@ static const char* _head_part(khc_t* khc, const char* end, size_t* out_len) {
         case HEAD_SPACE: part = " "; break;
         case HEAD_SCHEME: part = _target_scheme(khc); break;
         case HEAD_TARGET_HOST: part = _target_host(khc); break;
+        case HEAD_TARGET_PORT: part = _target_port(khc); break;
         case HEAD_PATH: part = request_path(khc); break;
         case HEAD_VERSION: part = http_version; break;
         case HEAD_HOST_KEY: part = host_key; break;
         case HEAD_HOST: part = khc->_host; break;
+        case HEAD_HOST_PORT: part = _port_suffix(khc); break;
         case HEAD_HOST_CRLF: part = crlf; break;
         case HEAD_END: part = end; break;
         default: part = ""; break;
@@ -354,9 +379,9 @@ static void _log_head(khc_t* khc, const char* end) {
     if (khc->_logger == NULL) {
         return;
     }
-    _khc_log(khc, EBISU_LOG_DEBUG, "> %s %s%s%s HTTP/1.1", khc->_method,
-            _target_scheme(khc), _target_host(khc), request_path(khc));
-    _khc_log(khc, EBISU_LOG_DEBUG, "> %s%s", host_key, khc->_host);
+    _khc_log(khc, EBISU_LOG_DEBUG, "> %s %s%s%s%s HTTP/1.1", khc->_method,
+            _target_scheme(khc), _target_host(khc), _target_port(khc), request_path(khc));
+    _khc_log(khc, EBISU_LOG_DEBUG, "> %s%s%s", host_key, khc->_host, _port_suffix(khc));
     _khc_log_lines(khc, '>', khc->_req_headers, khc->_req_headers_length);
     _khc_log_lines(khc, '>', end, strlen(end));
 #else

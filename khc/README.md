@@ -1,8 +1,10 @@
 # khc {#khc_readme}
 
-`khc` is a compact HTTP/1.1 client for resource-limited devices. `kii` and
-`tio` send their requests with it, so most applications use those and never
-call `khc` directly.
+`khc` is a compact HTTP/1.1 client for resource-limited devices. It is an
+`ebisu_http_t`, the HTTP client core's `ebisu_http.h` describes, which `kii`
+and `tio` send their requests through: most applications set a `khc_t` up and
+give it to them, and never perform a request with it directly. See
+[khc as an HTTP client](#as-an-http-client).
 
 `khc` does no networking of its own: the application supplies socket
 callbacks, which also do TLS. Request and response bodies stream through
@@ -199,6 +201,39 @@ then set the request and the buffers again. To send the same request again,
 call `khc_reset_except_request()`, which keeps the buffers too. The read
 callback must then start the body over.
 
+<a name="as-an-http-client"></a>
+## khc as an HTTP client
+
+A `khc_t`'s `base` is an `ebisu_http_t`, which `khc_init()` sets up. Give it to
+`kii_set_http()`, `tio_handler_set_http()` or `tio_updater_set_http()`, after
+setting what is khc's own:
+
+```c
+    khc_t http;
+    khc_init(&http);
+    khc_set_socket(&http, &sock.base);
+    khc_set_system(&http, system);
+    khc_set_stream_buff(&http, stream_buff, sizeof(stream_buff));
+    khc_set_resp_header_buff(&http, resp_header_buff, sizeof(resp_header_buff));
+    kii_set_http(&kii, &http.base);
+```
+
+Each request performed through it carries what `ebisu_http_request_t` has: its
+method, host, port, path, headers and body length, whether it goes over TLS,
+and its timeout. They replace what `khc_set_method()`, `khc_set_host()`,
+`khc_set_port()`, `khc_set_path()`, `khc_set_req_headers()`,
+`khc_set_req_body_length()`, `khc_enable_insecure()` and `khc_set_timeout_ms()`
+set, and khc's callbacks are replaced by ones that call the
+`ebisu_http_handler_t`'s. The status line is khc's own business: the handler's
+`on_response` gets each response's status code, an interim 1xx one's included,
+and `on_header` only the headers after it. What is khc's own stays as it is
+set: the socket, the system, the logger, the buffers,
+`khc_enable_absolute_target()` and the callback set by `khc_set_cb_continue()`,
+whose cancelling ends the request with `EBISU_HTTP_ERR_CANCELLED`.
+
+One request goes through a `khc_t` at a time, so a `kii_t`, a `tio_handler_t`
+and a `tio_updater_t` each need one of their own.
+
 ## Socket callbacks
 
 The socket is an `ebisu_socket_t`, declared in `ebisu_socket.h`, part of
@@ -349,11 +384,13 @@ The headers are logged as they are, the credentials of `Authorization` and
 cookies included, so a logger that takes `EBISU_LOG_DEBUG` should write only
 where those would be safe. What a body holds is never logged. At
 `EBISU_LOG_WARNING`, a request that failed, with its `khc_code_t`, and a
-connection that didn't close. kii's and tio's setters give their khc the logger.
+connection that didn't close. Set it on the `khc_t` given to kii or tio: their
+own loggers are for what they log themselves.
 Built with `EBISU_NO_LOG`, khc logs nothing.
 
 ## Building
 
 `khc` is built as part of ebisu, as described in the
 [top-level README](https://github.com/KiiPlatform/ebisu/blob/master/README.md#building), as
-`libebisu_khc`, which links `libebisu_core`, and which `libebisu_kii` links.
+`libebisu_khc`, which links `libebisu_core`. `libebisu_kii` doesn't link it:
+link it where a `khc_t` is set up for kii.

@@ -8,8 +8,8 @@ kii_code_t _install_push(
         kii_t* kii,
         bool development)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
 
     ebisu_strbuf_t path;
     ebisu_strbuf_init(&path, kii->_rw_buff, kii->_rw_buff_size);
@@ -17,11 +17,11 @@ kii_code_t _install_push(
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request Headers
@@ -69,8 +69,8 @@ kii_code_t _get_mqtt_endpoint(
         kii_t* kii,
         const char* installation_id)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "GET");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "GET");
 
     if (!_kii_is_path_segment(installation_id)) {
         return KII_ERR_FAIL;
@@ -81,11 +81,11 @@ kii_code_t _get_mqtt_endpoint(
     if (!ebisu_strbuf_ok(&path)) {
         return KII_ERR_TOO_LARGE_DATA;
     }
-    // khc keeps a path shorter than the buffer may hold one, and refuses
+    // kii keeps a path shorter than the buffer may hold one, and refuses
     // one that would break the request line.
-    khc_code_t path_res = khc_set_path(&kii->_khc, kii->_rw_buff);
-    if (path_res != KHC_ERR_OK) {
-        return _convert_code(path_res);
+    kii_code_t path_res = _kii_req_set_path(kii, kii->_rw_buff);
+    if (path_res != KII_ERR_OK) {
+        return path_res;
     }
 
     // Request Headers
@@ -118,8 +118,8 @@ kii_code_t _subscribe_bucket(
         kii_t* kii,
         const kii_bucket_t* bucket)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "PUT");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "PUT");
 
     kii_code_t res = _set_bucket_subscription_path(kii, bucket);
     if (res != KII_ERR_OK) {
@@ -154,8 +154,8 @@ kii_code_t _unsubscribe_bucket(
         kii_t* kii,
         const kii_bucket_t* bucket)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "DELETE");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "DELETE");
 
     kii_code_t res = _set_bucket_subscription_path(kii, bucket);
     if (res != KII_ERR_OK) {
@@ -190,8 +190,8 @@ kii_code_t _subscribe_topic(
         kii_t* kii,
         const kii_topic_t* topic)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "PUT");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "PUT");
 
     kii_code_t res = _set_topic_subscription_path(kii, topic);
     if (res != KII_ERR_OK) {
@@ -227,8 +227,8 @@ kii_code_t _unsubscribe_topic(
         kii_t* kii,
         const kii_topic_t* topic)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "DELETE");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "DELETE");
 
     kii_code_t res = _set_topic_subscription_path(kii, topic);
     if (res != KII_ERR_OK) {
@@ -264,8 +264,8 @@ kii_code_t _put_topic(
         kii_t* kii,
         const kii_topic_t* topic)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "PUT");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "PUT");
 
     kii_code_t res = _set_topic_path(kii, topic);
     if (res != KII_ERR_OK) {
@@ -302,8 +302,8 @@ kii_code_t _delete_topic(
         kii_t* kii,
         const kii_topic_t* topic)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "DELETE");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "DELETE");
 
     kii_code_t res = _set_topic_path(kii, topic);
     if (res != KII_ERR_OK) {
@@ -376,8 +376,8 @@ kii_code_t _send_push_message(
         const kii_topic_t* topic,
         const char* message)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
 
     kii_code_t res = _set_topic_push_message_path(kii, topic);
     if (res != KII_ERR_OK) {
@@ -391,8 +391,8 @@ kii_code_t _send_push_message_to_thing(
         const char* thing_id,
         const char* message)
 {
-    khc_set_host(&kii->_khc, kii->_app_host);
-    khc_set_method(&kii->_khc, "POST");
+    _kii_req_set_host(kii, kii->_app_host);
+    _kii_req_set_method(kii, "POST");
 
     kii_code_t res = _set_thing_push_message_path(kii, thing_id);
     if (res != KII_ERR_OK) {
