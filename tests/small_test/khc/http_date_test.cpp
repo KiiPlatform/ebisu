@@ -1,6 +1,6 @@
 #include "catch_amalgamated.hpp"
 #include "khc.h"
-#include "khc_http_date.h"
+#include "ebisu_http_date_impl.h"
 #include "ebisu_time.h"
 #include "ebisu_version.h"
 #include "http_script.h"
@@ -24,7 +24,7 @@ const char* const MONTH_NAMES[] = {
 const int64_t Y2026 = 1767225600;
 
 int64_t parse(const std::string& header, int64_t floor = 0) {
-    return _parse_http_date(header.data(), header.size(), floor);
+    return _ebisu_http_date_parse(header.data(), header.size(), floor);
 }
 
 // The checks below compare the parser with a calendar of their own, which walks
@@ -233,8 +233,8 @@ TEST_CASE( "Other headers are not Date headers" ) {
         INFO( header );
         CHECK( parse(header) == -1 );
     }
-    CHECK( _parse_http_date(NULL, 0, 0) == -1 );
-    CHECK( _parse_http_date(NULL, 35, 0) == -1 );
+    CHECK( _ebisu_http_date_parse(NULL, 0, 0) == -1 );
+    CHECK( _ebisu_http_date_parse(NULL, 35, 0) == -1 );
 }
 
 TEST_CASE( "A Date header in another form has no date" ) {
@@ -418,7 +418,7 @@ struct Http {
     explicit Http(bool keep_floor = false) {
         khc_init(&http);
         if (!keep_floor) {
-            http._resp_date_floor = 0;
+            http._resp_date._floor = 0;
         }
         script.attach(&http);
         io.on_read = [](char*, size_t, void*) { return (size_t)0; };
@@ -528,7 +528,7 @@ TEST_CASE( "A request that gets no response has no date" ) {
 
 TEST_CASE( "Resetting khc clears the date, and keeps the floor" ) {
     Http h;
-    h.http._resp_date_floor = 12345;
+    h.http._resp_date._floor = 12345;
     h.script.responses = { response("HTTP/1.1 200 OK", { FEB_2024 }) };
     REQUIRE( h.get() == KHC_ERR_OK );
     REQUIRE( khc_get_resp_date(&h.http) == 1709208000 );
@@ -540,7 +540,7 @@ TEST_CASE( "Resetting khc clears the date, and keeps the floor" ) {
     REQUIRE( khc_get_resp_date(&h.http) == 1709208000 );
     khc_reset_except_cb(&h.http);
     CHECK( khc_get_resp_date(&h.http) == -1 );
-    CHECK( h.http._resp_date_floor == 12345 );
+    CHECK( h.http._resp_date._floor == 12345 );
 }
 
 TEST_CASE( "A Date after a header too long for the buffer is still read" ) {
@@ -614,8 +614,8 @@ TEST_CASE( "A date more than EBISU_DATE_CEILING_YEARS after the source is not ta
 
 TEST_CASE( "khc_init() sets a floor shortly before the source was built" ) {
     Http h(true);
-    REQUIRE( h.http._resp_date_floor <= EBISU_SOURCE_TIME );
-    REQUIRE( h.http._resp_date_floor > EBISU_SOURCE_TIME - 30 * 86400 );
+    REQUIRE( h.http._resp_date._floor <= EBISU_SOURCE_TIME );
+    REQUIRE( h.http._resp_date._floor > EBISU_SOURCE_TIME - 30 * 86400 );
     const std::string after = "Date: " + written(IMF, EBISU_SOURCE_TIME + 86400);
     const std::string before = "Date: " + written(IMF, EBISU_SOURCE_TIME - 30 * 86400);
     h.script.responses = {

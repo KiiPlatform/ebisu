@@ -5,7 +5,6 @@
 #include "khc_state_impl.h"
 #include <ebisu_mem.h>
 #include <ebisu_socket.h>
-#include "ebisu_version.h"
 
 void khc_set_resp_header_buff(khc_t* khc, char* buffer, size_t buff_size) {
     khc->_resp_header_buff = buffer;
@@ -252,8 +251,7 @@ void khc_init(khc_t* khc) {
     // User settings.
     khc->_enable_insecure = false;
     khc->_absolute_target = false;
-    // A week's margin, for a committer whose clock was a little ahead.
-    khc->_resp_date_floor = EBISU_SOURCE_TIME - 7 * 86400;
+    ebisu_http_date_init(&khc->_resp_date);
 
     khc_reset_except_cb(khc);
 }
@@ -300,7 +298,7 @@ void khc_reset_except_request(khc_t* khc) {
     khc->_resp_has_content_length = false;
     khc->_resp_body_received = 0;
     khc->_trailer_end_matched = 0;
-    khc->_resp_date = -1;
+    ebisu_http_date_reset(&khc->_resp_date);
     khc->_read_end = false;
     khc->_body_read_size = 0;
     khc->_result = KHC_ERR_OK;
@@ -351,5 +349,5 @@ bool khc_get_resp_header_skipped(khc_t* khc) {
 }
 
 int64_t khc_get_resp_date(khc_t* khc) {
-    return (khc->_resp_date >= 0) ? khc->_resp_date : -1;
+    return ebisu_http_date_get(&khc->_resp_date);
 }

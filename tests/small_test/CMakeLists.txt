@@ -22,8 +22,9 @@ ebisu_add_test_suite(small_test_khc
         khc/state_trans_test.cpp
         khc/testtest.cpp
     LINK ${EBISU_KHC_OBJS}
-    # khc's tests reach into its private headers.
-    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/khc ${PROJECT_SOURCE_DIR}/khc/src)
+    # khc's tests reach into its private headers, and core's for the date.
+    INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/khc ${PROJECT_SOURCE_DIR}/khc/src
+        ${PROJECT_SOURCE_DIR}/core/src)
 
 # ebisu_objs_defining(<target> <objs> <definition>)
 #
@@ -167,6 +168,7 @@ ebisu_add_test_suite(small_test_core
     WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core
     SOURCES
         core/clock_test.cpp
+        core/http_date_test.cpp
         core/log_test.cpp
         core/mem_test.cpp
         core/retry_test.cpp
@@ -174,7 +176,9 @@ ebisu_add_test_suite(small_test_core
         core/system_test.cpp
         core/time_test.cpp
     # Threads for the loggers' tests that log from several tasks at once.
-    LINK ebisu_core_objs Threads::Threads)
+    LINK ebisu_core_objs Threads::Threads
+    # The date's tests reach into core's private header.
+    INCLUDES ${PROJECT_SOURCE_DIR}/core/src)
 
 # platform's loggers, which write to a file in the build tree, and send to a
 # server of the test's own on the loopback.
