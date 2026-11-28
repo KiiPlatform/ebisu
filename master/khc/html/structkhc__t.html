@@ -72,6 +72,8 @@ $(function() {
 </div><!-- top -->
 <div id="doc-content">
 <div class="header">
+  <div class="summary">
+<a href="#pub-attribs">Data Fields</a>  </div>
   <div class="headertitle"><div class="title">khc_t Struct Reference</div></div>
 </div><!--header-->
 <div class="contents">
@@ -80,9 +82,20 @@ $(function() {
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="khc_8h_source.html">khc.h</a>&gt;</code></p>
+<table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
+Data Fields</h2></td></tr>
+<tr class="memitem:a741918b70bda7773148a05564f2ccb04" id="r_a741918b70bda7773148a05564f2ccb04"><td class="memItemLeft" align="right" valign="top"><a id="a741918b70bda7773148a05564f2ccb04" name="a741918b70bda7773148a05564f2ccb04"></a>
+<a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a>&#160;</td><td class="memItemRight" valign="bottom"><b>base</b></td></tr>
+<tr class="memdesc:a741918b70bda7773148a05564f2ccb04"><td class="mdescLeft">&#160;</td><td class="mdescRight">khc as an <a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a>. <br /></td></tr>
+</table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>khc object. </p>
-<p>Reference/ change members of khc instance must be done by APIs takes pointer of the khc object instance. Do not reference/ change members directly. </p>
+<p>Reference/ change members of khc instance must be done by APIs takes pointer of the khc object instance. Do not reference/ change members directly.</p>
+<p>khc is an <a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a> too, as <a class="elRef" href="../../core/html/ebisu__http_8h.html">ebisu_http.h</a> describes: base is one, which <a class="el" href="khc_8h.html#ad413a75131c9b3c9206949044dd1e7a9" title="Set initial value to members of khc.">khc_init(khc_t*)</a> sets up, to give to what sends its requests through one, such as kii_set_http(). Each request performed through it is the one <a class="elRef" href="../../core/html/structebisu__http__request__t.html">ebisu_http_request_t</a> describes: its method, host, path, headers and body length, its port, whether it goes over TLS, and its timeout replace what the setters of those set, and the callbacks set by <a class="el" href="khc_8h.html#ab3092de311938f34922143408e4a36d3" title="Set read callback.">khc_set_cb_read(khc_t*, KHC_CB_READ,
+void*)</a>, <a class="el" href="khc_8h.html#ae49341971ce08a8226df6d003e11a3ca" title="Set write callback.">khc_set_cb_write(khc_t*, KHC_CB_WRITE, void*)</a> and <a class="el" href="khc_8h.html#a1ce534b8e234038975581e93d75204d8" title="Set header callback.">khc_set_cb_header(khc_t*, KHC_CB_HEADER, void*)</a> are replaced by ones that call the <a class="elRef" href="../../core/html/structebisu__http__handler__t.html">ebisu_http_handler_t</a>'s. What is khc's own stays as it is set: the socket, the system, the logger, the buffers, <a class="el" href="khc_8h.html#ae52a7f9a211e4496cc49bf482fb19f82" title="Send the whole URL in the request line.">khc_enable_absolute_target(khc_t*,
+bool)</a> and the callback set by <a class="el" href="khc_8h.html#a1e1874687a53076b6697ab05cd84840d" title="Set the callback deciding whether a request goes on.">khc_set_cb_continue(khc_t*, KHC_CB_CONTINUE,
+void*)</a>. </p>
 </div><hr/>The documentation for this struct was generated from the following file:<ul>
 <li>include/<a class="el" href="khc_8h_source.html">khc.h</a></li>
 </ul>

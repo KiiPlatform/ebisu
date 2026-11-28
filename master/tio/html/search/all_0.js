@@ -11,7 +11,7 @@ var searchData=
   ['alias_8',['alias',['../structtio__action__t.html#a412290b7cbd2cd3838f66420ab1ba187',1,'tio_action_t']]],
   ['alias_5flength_9',['alias_length',['../structtio__action__t.html#ad376bb546c8147e2b0371c119932da2f',1,'tio_action_t']]],
   ['alive_20interval_10',['Set-up MQTT Keep Alive interval.',['../index.html#autotoc_md15',1,'']]],
-  ['and_20sockets_11',['Set-up the system and sockets',['../index.html#autotoc_md12',1,'']]],
+  ['and_20the_20mqtt_20socket_11',['Set-up the system, the HTTP client and the MQTT socket',['../index.html#autotoc_md12',1,'']]],
   ['ask_12',['ask',['../../../core/html/structebisu__dns__ops__t.html#aa1dea27021c1e7218f5dfa2af5b503ae',1,'ebisu_dns_ops_t']]],
   ['asynchronous_20task_20management_13',['Asynchronous task management',['../index.html#autotoc_md32',1,'']]],
   ['author_20updated_20callback_14',['Author updated callback',['../index.html#autotoc_md19',1,'']]],

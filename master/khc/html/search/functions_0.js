@@ -20,11 +20,12 @@ var searchData=
   ['khc_5fset_5flogger_17',['khc_set_logger',['../khc_8h.html#a8c5f39e7a4cd90deff0ab097e61abd4b',1,'khc.h']]],
   ['khc_5fset_5fmethod_18',['khc_set_method',['../khc_8h.html#a0e392233d624405b991eab885cc706c3',1,'khc.h']]],
   ['khc_5fset_5fpath_19',['khc_set_path',['../khc_8h.html#ae327e6a3b0b409031cd97c4f0b7b94cd',1,'khc.h']]],
-  ['khc_5fset_5freq_5fbody_5flength_20',['khc_set_req_body_length',['../khc_8h.html#a736428a1e77b3369fe0e7e7b0a549710',1,'khc.h']]],
-  ['khc_5fset_5freq_5fheaders_21',['khc_set_req_headers',['../khc_8h.html#a8ac193aa04c1942996c6f4a2b01b8dfd',1,'khc.h']]],
-  ['khc_5fset_5fresp_5fheader_5fbuff_22',['khc_set_resp_header_buff',['../khc_8h.html#a5461bcbb5b7da247bed5c0a3ee1fd47d',1,'khc.h']]],
-  ['khc_5fset_5fsocket_23',['khc_set_socket',['../khc_8h.html#aae1eb51fb3d9df3f416955b0bbd3a73f',1,'khc.h']]],
-  ['khc_5fset_5fstream_5fbuff_24',['khc_set_stream_buff',['../khc_8h.html#acd65a7b58f771603a15f972315e78614',1,'khc.h']]],
-  ['khc_5fset_5fsystem_25',['khc_set_system',['../khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9',1,'khc.h']]],
-  ['khc_5fset_5ftimeout_5fms_26',['khc_set_timeout_ms',['../khc_8h.html#a9800528067f95cd677dca75ab5508364',1,'khc.h']]]
+  ['khc_5fset_5fport_20',['khc_set_port',['../khc_8h.html#a5cba8ea3622590480e8763235d57dc53',1,'khc.h']]],
+  ['khc_5fset_5freq_5fbody_5flength_21',['khc_set_req_body_length',['../khc_8h.html#a736428a1e77b3369fe0e7e7b0a549710',1,'khc.h']]],
+  ['khc_5fset_5freq_5fheaders_22',['khc_set_req_headers',['../khc_8h.html#a8ac193aa04c1942996c6f4a2b01b8dfd',1,'khc.h']]],
+  ['khc_5fset_5fresp_5fheader_5fbuff_23',['khc_set_resp_header_buff',['../khc_8h.html#a5461bcbb5b7da247bed5c0a3ee1fd47d',1,'khc.h']]],
+  ['khc_5fset_5fsocket_24',['khc_set_socket',['../khc_8h.html#aae1eb51fb3d9df3f416955b0bbd3a73f',1,'khc.h']]],
+  ['khc_5fset_5fstream_5fbuff_25',['khc_set_stream_buff',['../khc_8h.html#acd65a7b58f771603a15f972315e78614',1,'khc.h']]],
+  ['khc_5fset_5fsystem_26',['khc_set_system',['../khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9',1,'khc.h']]],
+  ['khc_5fset_5ftimeout_5fms_27',['khc_set_timeout_ms',['../khc_8h.html#a9800528067f95cd677dca75ab5508364',1,'khc.h']]]
 ];

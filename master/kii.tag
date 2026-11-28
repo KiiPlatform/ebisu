@@ -118,6 +118,20 @@
     </member>
     <member kind="define">
       <type>#define</type>
+      <name>KII_METHOD_MAX_SIZE</name>
+      <anchorfile>kii_8h.html</anchorfile>
+      <anchor>a96322cfda375d5a5bb6ca55665592bb0</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="define">
+      <type>#define</type>
+      <name>KII_PATH_MAX_SIZE</name>
+      <anchorfile>kii_8h.html</anchorfile>
+      <anchor>ab81738e1f7832539f336cf07e6538553</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="define">
+      <type>#define</type>
       <name>KII_REQ_HEADER_BUFF_SIZE</name>
       <anchorfile>kii_8h.html</anchorfile>
       <anchor>a429f0e066de7ce5fda5fc3ecb7ed7c76</anchor>
@@ -727,6 +741,13 @@
     </member>
     <member kind="function">
       <type>void</type>
+      <name>kii_set_http_port</name>
+      <anchorfile>kii_8h.html</anchorfile>
+      <anchor>a3b988580c3b9028cb1e12bc38d39ca0f</anchor>
+      <arglist>(kii_t *kii, uint16_t port)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
       <name>kii_enable_insecure_mqtt</name>
       <anchorfile>kii_8h.html</anchorfile>
       <anchor>aea6712f6bf7e08d6f3d84a0c20d9a22f</anchor>
@@ -738,13 +759,6 @@
       <anchorfile>kii_8h.html</anchorfile>
       <anchor>a30a684c0efb710bc07718c773bf2e693</anchor>
       <arglist>(kii_t *kii, kii_mqtt_version_t version)</arglist>
-    </member>
-    <member kind="function">
-      <type>void</type>
-      <name>kii_enable_absolute_target</name>
-      <anchorfile>kii_8h.html</anchorfile>
-      <anchor>afaf8383962ca00268b0b668c831f165d</anchor>
-      <arglist>(kii_t *kii, bool enable_absolute_target)</arglist>
     </member>
     <member kind="function">
       <type>kii_code_t</type>
@@ -1154,24 +1168,10 @@
     </member>
     <member kind="function">
       <type>void</type>
-      <name>kii_set_stream_buff</name>
+      <name>kii_set_http</name>
       <anchorfile>kii_8h.html</anchorfile>
-      <anchor>ac7fb349278a3ae5104386a9b14a78a99</anchor>
-      <arglist>(kii_t *kii, char *buff, size_t buff_size)</arglist>
-    </member>
-    <member kind="function">
-      <type>void</type>
-      <name>kii_set_resp_header_buff</name>
-      <anchorfile>kii_8h.html</anchorfile>
-      <anchor>afeac6cc4848254cf840956e5cee04bcd</anchor>
-      <arglist>(kii_t *kii, char *buff, size_t buff_size)</arglist>
-    </member>
-    <member kind="function">
-      <type>void</type>
-      <name>kii_set_http_socket</name>
-      <anchorfile>kii_8h.html</anchorfile>
-      <anchor>a9fa6301c6f9e3d05bf70070ef5e98d13</anchor>
-      <arglist>(kii_t *kii, ebisu_socket_t *socket)</arglist>
+      <anchor>a5e9b79f37ce556607a4ba482954e2a9a</anchor>
+      <arglist>(kii_t *kii, ebisu_http_t *http)</arglist>
     </member>
     <member kind="function">
       <type>void</type>

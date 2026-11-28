@@ -95,7 +95,7 @@ Macros</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>How ebisu calls the objects an application gives it. </p>
-<p>A socket, the system and a lock are each a struct holding a pointer to a table of operations. ebisu calls an operation with the struct itself as its first argument, its self. An implementation embeds the struct in one of its own, which holds its state, and gets that back from self with <a class="el" href="#a5e7fdb772cc16ee485b366e1618a7136" title="The struct of type type whose member member ptr points to.">EBISU_CONTAINER_OF()</a>:</p>
+<p>A socket, an HTTP client, the system and a lock are each a struct holding a pointer to a table of operations. ebisu calls an operation with the struct itself as its first argument, its self. An implementation embeds the struct in one of its own, which holds its state, and gets that back from self with <a class="el" href="#a5e7fdb772cc16ee485b366e1618a7136" title="The struct of type type whose member member ptr points to.">EBISU_CONTAINER_OF()</a>:</p>
 <div class="fragment"><div class="line"><span class="keyword">typedef</span> <span class="keyword">struct </span>my_socket_t {</div>
 <div class="line">    <a class="code hl_struct" href="structebisu__socket__t.html">ebisu_socket_t</a> base;</div>
 <div class="line">    <span class="keywordtype">int</span> fd;</div>

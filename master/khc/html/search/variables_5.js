@@ -1,4 +1,8 @@
 var searchData=
 [
-  ['hour_0',['hour',['../../../core/html/structebisu__civil__time__t.html#acc1eb569fcb52c1d6b94d882db794383',1,'ebisu_civil_time_t']]]
+  ['header_5fskipped_0',['header_skipped',['../../../core/html/structebisu__http__response__t.html#a37e795119916cbff899bac676e08a3c7',1,'ebisu_http_response_t']]],
+  ['headers_1',['headers',['../../../core/html/structebisu__http__request__t.html#aa8e0769cfd48d07d522ff196ccde9dfc',1,'ebisu_http_request_t']]],
+  ['headers_5flength_2',['headers_length',['../../../core/html/structebisu__http__request__t.html#a0973b40ddf903243513e5a3df2933a2d',1,'ebisu_http_request_t']]],
+  ['host_3',['host',['../../../core/html/structebisu__http__request__t.html#a2d3e912027af13b9aaa74a8c6b47ebe8',1,'ebisu_http_request_t']]],
+  ['hour_4',['hour',['../../../core/html/structebisu__civil__time__t.html#acc1eb569fcb52c1d6b94d882db794383',1,'ebisu_civil_time_t']]]
 ];

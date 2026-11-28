@@ -239,6 +239,13 @@
       <arglist>(khc_t *khc, const char *host)</arglist>
     </member>
     <member kind="function">
+      <type>void</type>
+      <name>khc_set_port</name>
+      <anchorfile>khc_8h.html</anchorfile>
+      <anchor>a5cba8ea3622590480e8763235d57dc53</anchor>
+      <arglist>(khc_t *khc, uint16_t port)</arglist>
+    </member>
+    <member kind="function">
       <type>khc_code_t</type>
       <name>khc_set_path</name>
       <anchorfile>khc_8h.html</anchorfile>
@@ -368,11 +375,19 @@
   <compound kind="struct">
     <name>khc_t</name>
     <filename>structkhc__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_http_t</type>
+      <name>base</name>
+      <anchorfile>structkhc__t.html</anchorfile>
+      <anchor>a741918b70bda7773148a05564f2ccb04</anchor>
+      <arglist></arglist>
+    </member>
   </compound>
   <compound kind="page">
     <name>index</name>
     <title>khc</title>
     <filename>index.html</filename>
     <docanchor file="index.html" title="khc">khc_readme</docanchor>
+    <docanchor file="index.html">as-an-http-client</docanchor>
   </compound>
 </tagfile>

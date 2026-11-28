@@ -87,6 +87,7 @@ $(function() {
 <div class="contents">
 <div class="textblock"><code>#include &lt;stdbool.h&gt;</code><br />
 <code>#include &lt;stdint.h&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__http_8h.html">ebisu_http.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__http__date_8h.html">ebisu_http_date.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
@@ -220,6 +221,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a1e1874687a53076b6697ab05cd84840d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the callback deciding whether a request goes on.  <br /></td></tr>
 <tr class="memitem:a1e20410fe644e36da420e505e400adf1" id="r_a1e20410fe644e36da420e505e400adf1"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a238bb716e422ba9853f65b7860f9dd6c">khc_code_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1e20410fe644e36da420e505e400adf1">khc_set_host</a> (<a class="el" href="structkhc__t.html">khc_t</a> *khc, const char *host)</td></tr>
 <tr class="memdesc:a1e20410fe644e36da420e505e400adf1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set host.  <br /></td></tr>
+<tr class="memitem:a5cba8ea3622590480e8763235d57dc53" id="r_a5cba8ea3622590480e8763235d57dc53"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5cba8ea3622590480e8763235d57dc53">khc_set_port</a> (<a class="el" href="structkhc__t.html">khc_t</a> *khc, uint16_t port)</td></tr>
+<tr class="memdesc:a5cba8ea3622590480e8763235d57dc53"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the port.  <br /></td></tr>
 <tr class="memitem:ae327e6a3b0b409031cd97c4f0b7b94cd" id="r_ae327e6a3b0b409031cd97c4f0b7b94cd"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a238bb716e422ba9853f65b7860f9dd6c">khc_code_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae327e6a3b0b409031cd97c4f0b7b94cd">khc_set_path</a> (<a class="el" href="structkhc__t.html">khc_t</a> *khc, const char *path)</td></tr>
 <tr class="memdesc:ae327e6a3b0b409031cd97c4f0b7b94cd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set path.  <br /></td></tr>
 <tr class="memitem:a0e392233d624405b991eab885cc706c3" id="r_a0e392233d624405b991eab885cc706c3"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a238bb716e422ba9853f65b7860f9dd6c">khc_code_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0e392233d624405b991eab885cc706c3">khc_set_method</a> (<a class="el" href="structkhc__t.html">khc_t</a> *khc, const char *method)</td></tr>
@@ -389,7 +392,11 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>khc object. </p>
-<p>Reference/ change members of khc instance must be done by APIs takes pointer of the khc object instance. Do not reference/ change members directly. </p>
+<p>Reference/ change members of khc instance must be done by APIs takes pointer of the khc object instance. Do not reference/ change members directly.</p>
+<p>khc is an <a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a> too, as <a class="elRef" href="../../core/html/ebisu__http_8h.html">ebisu_http.h</a> describes: base is one, which <a class="el" href="#ad413a75131c9b3c9206949044dd1e7a9" title="Set initial value to members of khc.">khc_init(khc_t*)</a> sets up, to give to what sends its requests through one, such as kii_set_http(). Each request performed through it is the one <a class="elRef" href="../../core/html/structebisu__http__request__t.html">ebisu_http_request_t</a> describes: its method, host, path, headers and body length, its port, whether it goes over TLS, and its timeout replace what the setters of those set, and the callbacks set by <a class="el" href="#ab3092de311938f34922143408e4a36d3" title="Set read callback.">khc_set_cb_read(khc_t*, KHC_CB_READ,
+void*)</a>, <a class="el" href="#ae49341971ce08a8226df6d003e11a3ca" title="Set write callback.">khc_set_cb_write(khc_t*, KHC_CB_WRITE, void*)</a> and <a class="el" href="#a1ce534b8e234038975581e93d75204d8" title="Set header callback.">khc_set_cb_header(khc_t*, KHC_CB_HEADER, void*)</a> are replaced by ones that call the <a class="elRef" href="../../core/html/structebisu__http__handler__t.html">ebisu_http_handler_t</a>'s. What is khc's own stays as it is set: the socket, the system, the logger, the buffers, <a class="el" href="#ae52a7f9a211e4496cc49bf482fb19f82" title="Send the whole URL in the request line.">khc_enable_absolute_target(khc_t*,
+bool)</a> and the callback set by <a class="el" href="#a1e1874687a53076b6697ab05cd84840d" title="Set the callback deciding whether a request goes on.">khc_set_cb_continue(khc_t*, KHC_CB_CONTINUE,
+void*)</a>. </p>
 
 </div>
 </div>
@@ -1061,6 +1068,36 @@ KHC_CB_CONTINUE, void*)</a> cancelled the request. </p>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>KHC_ERR_OK. KHC_ERR_TOO_LARGE_DATA for a path of KHC_PATH_MAX_SIZE bytes or more, and KHC_ERR_FAIL for one with a space or a control character, a CR or LF among them, which would end the path or the request line: the path is then left as it was. </dd></dl>
+
+</div>
+</div>
+<a id="a5cba8ea3622590480e8763235d57dc53" name="a5cba8ea3622590480e8763235d57dc53"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5cba8ea3622590480e8763235d57dc53">&#9670;&#160;</a></span>khc_set_port()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void khc_set_port </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structkhc__t.html">khc_t</a> *</td>          <td class="paramname"><span class="paramname"><em>khc</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t</td>          <td class="paramname"><span class="paramname"><em>port</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Set the port. </p>
+<p>The socket is given it to connect to, and the Host header, and the URL of an absolute target, carry it after the host, unless it is the scheme's own: 443 over TLS, 80 for an insecure connection. <a class="el" href="#ace4678e5617fad499c0f401bb9829ea0" title="Set initial value to members of khc other than callbacks.">khc_reset_except_cb(khc_t*)</a> sets it back to 0, and <a class="el" href="#ad48d9501d10ae35d377c9e29eb30cb8c" title="Prepare to perform the same request again.">khc_reset_except_request(khc_t*)</a> keeps it, as part of the request. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">khc</td><td>instance. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">port</td><td>The port, or 0, as by default, for the scheme's. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>

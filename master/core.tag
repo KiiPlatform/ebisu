@@ -192,6 +192,152 @@
     </member>
   </compound>
   <compound kind="file">
+    <name>ebisu_http.h</name>
+    <path>include/</path>
+    <filename>ebisu__http_8h.html</filename>
+    <includes id="ebisu__object_8h" name="ebisu_object.h" local="yes" import="no" module="no" objc="no">ebisu_object.h</includes>
+    <includes id="ebisu__socket_8h" name="ebisu_socket.h" local="yes" import="no" module="no" objc="no">ebisu_socket.h</includes>
+    <class kind="struct">ebisu_http_request_t</class>
+    <class kind="struct">ebisu_http_handler_t</class>
+    <class kind="struct">ebisu_http_response_t</class>
+    <class kind="struct">ebisu_http_ops_t</class>
+    <class kind="struct">ebisu_http_t</class>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_HTTP_BODY_LENGTH_UNKNOWN</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>af4e7f2ea255849fc4b8f9f5fe7c136da</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>enum ebisu_http_code_t</type>
+      <name>ebisu_http_code_t</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a1d8ed0fef9a47eb8211bee6a54e3a5ff</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_http_request_t</type>
+      <name>ebisu_http_request_t</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a63cbdd0f1b2b42bd3e4fca8d1c29a1f7</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_http_handler_t</type>
+      <name>ebisu_http_handler_t</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a6f133f12f9ae0225da7f46b7d97283fa</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_http_response_t</type>
+      <name>ebisu_http_response_t</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a83eb3f0ed01f14fcabb33810bc3fb419</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_http_t</type>
+      <name>ebisu_http_t</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a9dc3a4114899ed7942709634d62684e6</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_http_ops_t</type>
+      <name>ebisu_http_ops_t</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a5cc7dfdeac7b2a2416dcbc8d04628004</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumeration">
+      <type></type>
+      <name>ebisu_http_code_t</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4ac</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_OK</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acaa7f5d8737db4852fee97e87983814e9b</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_FAIL</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acaa63534d7833241983ac3370abbb9bd60</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_CONNECT</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4aca1c82778338d07c4ec004a5ef3b89d368</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_SEND</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4aca04140f9302b35ac8671f13e649257d53</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_RECV</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acaba601b44727888262873daf508cbac9d</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_TIMEOUT</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acaeb96907c2d1f913d176ba3240ae2f114</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_INVALID_RESPONSE</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acaa2781b6a05a4783f9ece798132403d90</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_TOO_LARGE_DATA</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acaf2f52284db6975bc20402127f25aef35</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_ALLOCATION</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4aca2e40964ae1c6cdf03bf7e19f597f0390</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_READ_CALLBACK</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4aca079ebdd6b045dac98bca43e66f102edf</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_HEADER_CALLBACK</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acaa1c05225f6c633749e3b7d7a6085c530</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_BODY_CALLBACK</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4aca349396e308a05bcbc6f4626ec60fde2b</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_HTTP_ERR_CANCELLED</name>
+      <anchorfile>ebisu__http_8h.html</anchorfile>
+      <anchor>a343f8c8bab8655aedac947717f2ba4acabcbc638a9e28040c0aa3b0817b233220</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="file">
     <name>ebisu_http_date.h</name>
     <path>include/</path>
     <filename>ebisu__http__date_8h.html</filename>
@@ -1228,6 +1374,166 @@
   <compound kind="struct">
     <name>ebisu_http_date_t</name>
     <filename>structebisu__http__date__t.html</filename>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_http_handler_t</name>
+    <filename>structebisu__http__handler__t.html</filename>
+    <member kind="variable">
+      <type>bool(*</type>
+      <name>read_body</name>
+      <anchorfile>structebisu__http__handler__t.html</anchorfile>
+      <anchor>ade8447711b2d70e49285798a93788340</anchor>
+      <arglist>)(char *buffer, size_t size, size_t *out_length, void *userdata)</arglist>
+    </member>
+    <member kind="variable">
+      <type>bool(*</type>
+      <name>on_response</name>
+      <anchorfile>structebisu__http__handler__t.html</anchorfile>
+      <anchor>a5daceeae048f88fb2d82615fb69b5c48</anchor>
+      <arglist>)(uint16_t status, void *userdata)</arglist>
+    </member>
+    <member kind="variable">
+      <type>bool(*</type>
+      <name>on_header</name>
+      <anchorfile>structebisu__http__handler__t.html</anchorfile>
+      <anchor>a5ccb7c7a89b91d638b30eb4fab78dd59</anchor>
+      <arglist>)(const char *field, size_t length, void *userdata)</arglist>
+    </member>
+    <member kind="variable">
+      <type>bool(*</type>
+      <name>on_body</name>
+      <anchorfile>structebisu__http__handler__t.html</anchorfile>
+      <anchor>a2ec16923e775cb384cf356d3be25a71d</anchor>
+      <arglist>)(const char *data, size_t length, void *userdata)</arglist>
+    </member>
+    <member kind="variable">
+      <type>void *</type>
+      <name>userdata</name>
+      <anchorfile>structebisu__http__handler__t.html</anchorfile>
+      <anchor>ab676b70d12e1aeffde9b08d0d54855aa</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_http_ops_t</name>
+    <filename>structebisu__http__ops__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_http_code_t(*</type>
+      <name>perform</name>
+      <anchorfile>structebisu__http__ops__t.html</anchorfile>
+      <anchor>a6c1003f8b9fa04a8faecfab8809494f7</anchor>
+      <arglist>)(ebisu_http_t *self, const ebisu_http_request_t *request, const ebisu_http_handler_t *handler, ebisu_http_response_t *out_response)</arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_http_request_t</name>
+    <filename>structebisu__http__request__t.html</filename>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>method</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>a825c18c9c33b134f286faf2f9482a134</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>host</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>a2d3e912027af13b9aaa74a8c6b47ebe8</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>path</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>a7613945cbed703813d60aa527e3e2975</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>tls</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>ab040c6d2e516a5bdfbcab3e974ce307b</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint16_t</type>
+      <name>port</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>a779e24b79640a8b43d54526b478b9592</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>headers</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>aa8e0769cfd48d07d522ff196ccde9dfc</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>size_t</type>
+      <name>headers_length</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>a0973b40ddf903243513e5a3df2933a2d</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>size_t</type>
+      <name>body_length</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>a3bbd8d97e5c021d90360f75b964c20fd</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint32_t</type>
+      <name>timeout_ms</name>
+      <anchorfile>structebisu__http__request__t.html</anchorfile>
+      <anchor>a8901c5cb0be960e6e5deaa9c7282ae0c</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_http_response_t</name>
+    <filename>structebisu__http__response__t.html</filename>
+    <member kind="variable">
+      <type>uint16_t</type>
+      <name>status</name>
+      <anchorfile>structebisu__http__response__t.html</anchorfile>
+      <anchor>a91a0de3c198cd66891556270c370cf32</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>header_skipped</name>
+      <anchorfile>structebisu__http__response__t.html</anchorfile>
+      <anchor>a37e795119916cbff899bac676e08a3c7</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_sock_error_t</type>
+      <name>sock_error</name>
+      <anchorfile>structebisu__http__response__t.html</anchorfile>
+      <anchor>a8aa87c2f11cd8d1e00e66383fb38b095</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>long</type>
+      <name>sock_error_detail</name>
+      <anchorfile>structebisu__http__response__t.html</anchorfile>
+      <anchor>a592fe46dcb8df8c65cad2476c4cbf7a3</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_http_t</name>
+    <filename>structebisu__http__t.html</filename>
+    <member kind="variable">
+      <type>const ebisu_http_ops_t *</type>
+      <name>ops</name>
+      <anchorfile>structebisu__http__t.html</anchorfile>
+      <anchor>a84b65ef3d5f9feba0698049f697e2094</anchor>
+      <arglist></arglist>
+    </member>
   </compound>
   <compound kind="struct">
     <name>ebisu_lock_ops_t</name>

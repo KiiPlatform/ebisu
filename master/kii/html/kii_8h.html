@@ -87,7 +87,11 @@ $(function() {
 
 <p>Provides REST API access.  
 <a href="#details">More...</a></p>
-<div class="textblock"><code>#include &quot;<a class="elRef" href="../../khc/html/khc_8h.html">khc.h</a>&quot;</code><br />
+<div class="textblock"><code>#include &lt;<a class="elRef" href="../../core/html/ebisu__http_8h.html">ebisu_http.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__http__date_8h.html">ebisu_http_date.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__system_8h.html">ebisu_system.h</a>&gt;</code><br />
 <code>#include &quot;<a class="el" href="kii__task__callback_8h_source.html">kii_task_callback.h</a>&quot;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__clock_8h.html">ebisu_clock.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../jkii/html/jkii_8h.html">jkii.h</a>&gt;</code><br />
@@ -165,6 +169,10 @@ Macros</h2></td></tr>
 <tr class="memitem:a30bea1e5165e136c0dabfe2d6c37e9a6" id="r_a30bea1e5165e136c0dabfe2d6c37e9a6"><td class="memItemLeft" align="right" valign="top"><a id="a30bea1e5165e136c0dabfe2d6c37e9a6" name="a30bea1e5165e136c0dabfe2d6c37e9a6"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>KII_ETAG_MAX_SIZE</b>&#160;&#160;&#160;64</td></tr>
 <tr class="memdesc:a30bea1e5165e136c0dabfe2d6c37e9a6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Size of the buffer holding the ETag of the last response. <br /></td></tr>
+<tr class="memitem:a96322cfda375d5a5bb6ca55665592bb0" id="r_a96322cfda375d5a5bb6ca55665592bb0"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a96322cfda375d5a5bb6ca55665592bb0">KII_METHOD_MAX_SIZE</a>&#160;&#160;&#160;16</td></tr>
+<tr class="memdesc:a96322cfda375d5a5bb6ca55665592bb0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Size of the buffer holding the method of the request being prepared.  <br /></td></tr>
+<tr class="memitem:ab81738e1f7832539f336cf07e6538553" id="r_ab81738e1f7832539f336cf07e6538553"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab81738e1f7832539f336cf07e6538553">KII_PATH_MAX_SIZE</a>&#160;&#160;&#160;256</td></tr>
+<tr class="memdesc:ab81738e1f7832539f336cf07e6538553"><td class="mdescLeft">&#160;</td><td class="mdescRight">Size of the buffer holding the path of the request being prepared.  <br /></td></tr>
 <tr class="memitem:a429f0e066de7ce5fda5fc3ecb7ed7c76" id="r_a429f0e066de7ce5fda5fc3ecb7ed7c76"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a429f0e066de7ce5fda5fc3ecb7ed7c76">KII_REQ_HEADER_BUFF_SIZE</a>&#160;&#160;&#160;(1024 + <a class="el" href="#a430b4f23746528cf8103295f17ca33d6">KII_TOKEN_MAX_SIZE</a>)</td></tr>
 <tr class="memdesc:a429f0e066de7ce5fda5fc3ecb7ed7c76"><td class="mdescLeft">&#160;</td><td class="mdescRight">Size of the request header buffer kii allocates for a request, when <a class="el" href="#a54a2266199db354e6e3fb4798f09d735" title="Set request header buffer.">kii_set_req_header_buff()</a> gave none: enough for kii's headers and a renewal's at their longest, with room for some of the application's.  <br /></td></tr>
 <tr class="memitem:aa1edeb2e3b6e9d02f24c96e90bf4107d" id="r_aa1edeb2e3b6e9d02f24c96e90bf4107d"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa1edeb2e3b6e9d02f24c96e90bf4107d">KII_SESSION_RENEW_BUFF_SIZE</a></td></tr>
@@ -340,12 +348,12 @@ Functions</h2></td></tr>
 <tr class="memdesc:a9bf8c483fe349d5d8cb7f417f8832b90"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set Application ID.  <br /></td></tr>
 <tr class="memitem:a92b01e1888f561c5a91776818d32f726" id="r_a92b01e1888f561c5a91776818d32f726"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a92b01e1888f561c5a91776818d32f726">kii_enable_insecure_http</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, bool enable_insecure_http)</td></tr>
 <tr class="memdesc:a92b01e1888f561c5a91776818d32f726"><td class="mdescLeft">&#160;</td><td class="mdescRight">Enable insecure HTTP connection.  <br /></td></tr>
+<tr class="memitem:a3b988580c3b9028cb1e12bc38d39ca0f" id="r_a3b988580c3b9028cb1e12bc38d39ca0f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3b988580c3b9028cb1e12bc38d39ca0f">kii_set_http_port</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, uint16_t port)</td></tr>
+<tr class="memdesc:a3b988580c3b9028cb1e12bc38d39ca0f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the port of the site set by <a class="el" href="#ac192a729b19da5d4feb1d288f42560a9" title="Set the site: the host of the application&#39;s API.">kii_set_site()</a>.  <br /></td></tr>
 <tr class="memitem:aea6712f6bf7e08d6f3d84a0c20d9a22f" id="r_aea6712f6bf7e08d6f3d84a0c20d9a22f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aea6712f6bf7e08d6f3d84a0c20d9a22f">kii_enable_insecure_mqtt</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, bool enable_insecure_mqtt)</td></tr>
 <tr class="memdesc:aea6712f6bf7e08d6f3d84a0c20d9a22f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Enable insecure MQTT connection.  <br /></td></tr>
 <tr class="memitem:a30a684c0efb710bc07718c773bf2e693" id="r_a30a684c0efb710bc07718c773bf2e693"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a30a684c0efb710bc07718c773bf2e693">kii_set_mqtt_version</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="el" href="#a81467f34ee2895b86ca3eb7b3bac37e6">kii_mqtt_version_t</a> version)</td></tr>
 <tr class="memdesc:a30a684c0efb710bc07718c773bf2e693"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the version of MQTT the push task speaks.  <br /></td></tr>
-<tr class="memitem:afaf8383962ca00268b0b668c831f165d" id="r_afaf8383962ca00268b0b668c831f165d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afaf8383962ca00268b0b668c831f165d">kii_enable_absolute_target</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, bool enable_absolute_target)</td></tr>
-<tr class="memdesc:afaf8383962ca00268b0b668c831f165d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Send the whole URL in HTTP request lines.  <br /></td></tr>
 <tr class="memitem:a128f23578c2e848e6d20e05faae9b29d" id="r_a128f23578c2e848e6d20e05faae9b29d"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a79eab5c5f48e03121033d6291619c7de">kii_code_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a128f23578c2e848e6d20e05faae9b29d">kii_auth_thing</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, const char *vendor_thing_id, const char *password)</td></tr>
 <tr class="memdesc:a128f23578c2e848e6d20e05faae9b29d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Authorize thing with vendor thing id and password. After the authentication, access token is stored in kii instance and used to authorize other API calls.  <br /></td></tr>
 <tr class="memitem:a113672afcdae61484731c80a3b7bc17e" id="r_a113672afcdae61484731c80a3b7bc17e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="#a79eab5c5f48e03121033d6291619c7de">kii_code_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a113672afcdae61484731c80a3b7bc17e">kii_register_thing</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, const char *vendor_thing_id, const char *thing_type, const char *password)</td></tr>
@@ -462,12 +470,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:aa6640658ca65a4a54319b8ff474450c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Send request and retrieve response. Assume HTTP request is built by following APIs:  <br /></td></tr>
 <tr class="memitem:ae7e91d48a26389dc911d799e41fa149d" id="r_ae7e91d48a26389dc911d799e41fa149d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae7e91d48a26389dc911d799e41fa149d">kii_set_buff</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, char *buff, size_t buff_size)</td></tr>
 <tr class="memdesc:ae7e91d48a26389dc911d799e41fa149d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set buffer used to construct/ parse HTTP request/ response.  <br /></td></tr>
-<tr class="memitem:ac7fb349278a3ae5104386a9b14a78a99" id="r_ac7fb349278a3ae5104386a9b14a78a99"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7fb349278a3ae5104386a9b14a78a99">kii_set_stream_buff</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, char *buff, size_t buff_size)</td></tr>
-<tr class="memdesc:ac7fb349278a3ae5104386a9b14a78a99"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set stream buffer. Stream buffer is used store part of HTTP body when reading/ writing it from the network.  <br /></td></tr>
-<tr class="memitem:afeac6cc4848254cf840956e5cee04bcd" id="r_afeac6cc4848254cf840956e5cee04bcd"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afeac6cc4848254cf840956e5cee04bcd">kii_set_resp_header_buff</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, char *buff, size_t buff_size)</td></tr>
-<tr class="memdesc:afeac6cc4848254cf840956e5cee04bcd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set response header buffer.  <br /></td></tr>
-<tr class="memitem:a9fa6301c6f9e3d05bf70070ef5e98d13" id="r_a9fa6301c6f9e3d05bf70070ef5e98d13"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9fa6301c6f9e3d05bf70070ef5e98d13">kii_set_http_socket</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *socket)</td></tr>
-<tr class="memdesc:a9fa6301c6f9e3d05bf70070ef5e98d13"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the socket HTTP(S) requests are sent on.  <br /></td></tr>
+<tr class="memitem:a5e9b79f37ce556607a4ba482954e2a9a" id="r_a5e9b79f37ce556607a4ba482954e2a9a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a">kii_set_http</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a> *http)</td></tr>
+<tr class="memdesc:a5e9b79f37ce556607a4ba482954e2a9a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set the HTTP client requests are sent through.  <br /></td></tr>
 <tr class="memitem:adb5bef6d077b15fca3195ef7d39681cd" id="r_adb5bef6d077b15fca3195ef7d39681cd"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adb5bef6d077b15fca3195ef7d39681cd">kii_set_mqtt_buff</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, char *buff, size_t buff_size)</td></tr>
 <tr class="memdesc:adb5bef6d077b15fca3195ef7d39681cd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Set buffer used to parse MQTT message.  <br /></td></tr>
 <tr class="memitem:a0cbee0f3d267e2ee4e6d1dfca8d44021" id="r_a0cbee0f3d267e2ee4e6d1dfca8d44021"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0cbee0f3d267e2ee4e6d1dfca8d44021">kii_set_mqtt_qos</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, <a class="el" href="#a971acd03c2d0df621d7f60b0b4644dbb">kii_mqtt_qos_t</a> qos)</td></tr>
@@ -548,6 +552,23 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a96322cfda375d5a5bb6ca55665592bb0" name="a96322cfda375d5a5bb6ca55665592bb0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a96322cfda375d5a5bb6ca55665592bb0">&#9670;&#160;</a></span>KII_METHOD_MAX_SIZE</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define KII_METHOD_MAX_SIZE&#160;&#160;&#160;16</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Size of the buffer holding the method of the request being prepared. </p>
+<p>A call whose method doesn't fit, with its terminating NUL, fails with KII_ERR_TOO_LARGE_DATA, sending nothing. </p>
+
+</div>
+</div>
 <a id="a4c873bd2d4508714a68d53124659f0d6" name="a4c873bd2d4508714a68d53124659f0d6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4c873bd2d4508714a68d53124659f0d6">&#9670;&#160;</a></span>KII_MQTT_RECV_WAIT_TURN_MS</h2>
 
@@ -562,6 +583,23 @@ Functions</h2></td></tr>
 
 <p>How long, in milliseconds, the MQTT task waits for a packet at a time while <a class="el" href="#acb549044e84222521934c23cc95ab84d" title="Publish a message through the MQTT task, and wait until it is done.">kii_mqtt_publish()</a> may give it a message, with a socket that has recv_wait. </p>
 <p>The task sends a message given during a turn when the turn ends, so a shorter one has it sent sooner, and wakes the task more often. It can be defined otherwise when kii is built, as 1 or more. </p>
+
+</div>
+</div>
+<a id="ab81738e1f7832539f336cf07e6538553" name="ab81738e1f7832539f336cf07e6538553"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab81738e1f7832539f336cf07e6538553">&#9670;&#160;</a></span>KII_PATH_MAX_SIZE</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define KII_PATH_MAX_SIZE&#160;&#160;&#160;256</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Size of the buffer holding the path of the request being prepared. </p>
+<p>A call whose path doesn't fit, with its terminating NUL, fails with KII_ERR_TOO_LARGE_DATA, sending nothing. </p>
 
 </div>
 </div>
@@ -601,14 +639,14 @@ Functions</h2></td></tr>
 <div class="line">      <a class="code hl_define" href="#aeb98949f480088c69d54de582576d7d6">KII_USERNAME_MAX_SIZE</a> + <a class="code hl_define" href="#ad3f4dc3391175bb19d8a21309932701b">KII_PASSWORD_MAX_SIZE</a> + <a class="code hl_define" href="#af24947bd7dc3c4d02fa145b3bd251718">KII_TOPIC_MAX_SIZE</a> + \</div>
 <div class="line">      <a class="code hl_define" href="#ab298051f7ad14c1004b7ab4ca39887b5">KII_HOST_MAX_SIZE</a> + 512) : \</div>
 <div class="line">     (<a class="code hl_define" href="#a954de624a9c08e935ab8ded034ee0b95">KII_AUTHOR_ID_MAX_SIZE</a> + <a class="code hl_define" href="#a430b4f23746528cf8103295f17ca33d6">KII_TOKEN_MAX_SIZE</a> + <a class="code hl_define" href="#ae090f4164ca0286465f7837280c3275f">KII_REFRESH_TOKEN_MAX_SIZE</a> + 256))</div>
-<div class="ttc" id="akii_8h_html_a12590c5a89c0cd57281327c7ac92c38f"><div class="ttname"><a href="#a12590c5a89c0cd57281327c7ac92c38f">KII_INSTALLATION_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_INSTALLATION_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_installation_id_t::id.</div><div class="ttdef"><b>Definition</b> kii.h:86</div></div>
-<div class="ttc" id="akii_8h_html_a430b4f23746528cf8103295f17ca33d6"><div class="ttname"><a href="#a430b4f23746528cf8103295f17ca33d6">KII_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::access_token.</div><div class="ttdef"><b>Definition</b> kii.h:61</div></div>
-<div class="ttc" id="akii_8h_html_a954de624a9c08e935ab8ded034ee0b95"><div class="ttname"><a href="#a954de624a9c08e935ab8ded034ee0b95">KII_AUTHOR_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_AUTHOR_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::author_id.</div><div class="ttdef"><b>Definition</b> kii.h:48</div></div>
-<div class="ttc" id="akii_8h_html_ab298051f7ad14c1004b7ab4ca39887b5"><div class="ttname"><a href="#ab298051f7ad14c1004b7ab4ca39887b5">KII_HOST_MAX_SIZE</a></div><div class="ttdeci">#define KII_HOST_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::host.</div><div class="ttdef"><b>Definition</b> kii.h:81</div></div>
-<div class="ttc" id="akii_8h_html_ad3f4dc3391175bb19d8a21309932701b"><div class="ttname"><a href="#ad3f4dc3391175bb19d8a21309932701b">KII_PASSWORD_MAX_SIZE</a></div><div class="ttdeci">#define KII_PASSWORD_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::password.</div><div class="ttdef"><b>Definition</b> kii.h:73</div></div>
-<div class="ttc" id="akii_8h_html_ae090f4164ca0286465f7837280c3275f"><div class="ttname"><a href="#ae090f4164ca0286465f7837280c3275f">KII_REFRESH_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_REFRESH_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::refresh_token.</div><div class="ttdef"><b>Definition</b> kii.h:65</div></div>
-<div class="ttc" id="akii_8h_html_aeb98949f480088c69d54de582576d7d6"><div class="ttname"><a href="#aeb98949f480088c69d54de582576d7d6">KII_USERNAME_MAX_SIZE</a></div><div class="ttdeci">#define KII_USERNAME_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::username.</div><div class="ttdef"><b>Definition</b> kii.h:69</div></div>
-<div class="ttc" id="akii_8h_html_af24947bd7dc3c4d02fa145b3bd251718"><div class="ttname"><a href="#af24947bd7dc3c4d02fa145b3bd251718">KII_TOPIC_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOPIC_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::topic.</div><div class="ttdef"><b>Definition</b> kii.h:77</div></div>
+<div class="ttc" id="akii_8h_html_a12590c5a89c0cd57281327c7ac92c38f"><div class="ttname"><a href="#a12590c5a89c0cd57281327c7ac92c38f">KII_INSTALLATION_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_INSTALLATION_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_installation_id_t::id.</div><div class="ttdef"><b>Definition</b> kii.h:90</div></div>
+<div class="ttc" id="akii_8h_html_a430b4f23746528cf8103295f17ca33d6"><div class="ttname"><a href="#a430b4f23746528cf8103295f17ca33d6">KII_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::access_token.</div><div class="ttdef"><b>Definition</b> kii.h:65</div></div>
+<div class="ttc" id="akii_8h_html_a954de624a9c08e935ab8ded034ee0b95"><div class="ttname"><a href="#a954de624a9c08e935ab8ded034ee0b95">KII_AUTHOR_ID_MAX_SIZE</a></div><div class="ttdeci">#define KII_AUTHOR_ID_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::author_id.</div><div class="ttdef"><b>Definition</b> kii.h:52</div></div>
+<div class="ttc" id="akii_8h_html_ab298051f7ad14c1004b7ab4ca39887b5"><div class="ttname"><a href="#ab298051f7ad14c1004b7ab4ca39887b5">KII_HOST_MAX_SIZE</a></div><div class="ttdeci">#define KII_HOST_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::host.</div><div class="ttdef"><b>Definition</b> kii.h:85</div></div>
+<div class="ttc" id="akii_8h_html_ad3f4dc3391175bb19d8a21309932701b"><div class="ttname"><a href="#ad3f4dc3391175bb19d8a21309932701b">KII_PASSWORD_MAX_SIZE</a></div><div class="ttdeci">#define KII_PASSWORD_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::password.</div><div class="ttdef"><b>Definition</b> kii.h:77</div></div>
+<div class="ttc" id="akii_8h_html_ae090f4164ca0286465f7837280c3275f"><div class="ttname"><a href="#ae090f4164ca0286465f7837280c3275f">KII_REFRESH_TOKEN_MAX_SIZE</a></div><div class="ttdeci">#define KII_REFRESH_TOKEN_MAX_SIZE</div><div class="ttdoc">Size of kii_author_t::refresh_token.</div><div class="ttdef"><b>Definition</b> kii.h:69</div></div>
+<div class="ttc" id="akii_8h_html_aeb98949f480088c69d54de582576d7d6"><div class="ttname"><a href="#aeb98949f480088c69d54de582576d7d6">KII_USERNAME_MAX_SIZE</a></div><div class="ttdeci">#define KII_USERNAME_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::username.</div><div class="ttdef"><b>Definition</b> kii.h:73</div></div>
+<div class="ttc" id="akii_8h_html_af24947bd7dc3c4d02fa145b3bd251718"><div class="ttname"><a href="#af24947bd7dc3c4d02fa145b3bd251718">KII_TOPIC_MAX_SIZE</a></div><div class="ttdeci">#define KII_TOPIC_MAX_SIZE</div><div class="ttdoc">Size of kii_mqtt_endpoint_t::topic.</div><div class="ttdef"><b>Definition</b> kii.h:81</div></div>
 </div><!-- fragment -->
 <p>Room a session's renewal needs for its request and response, at their longest: by onboarding again, whose response carries the MQTT endpoint, or through the token endpoint, whichever needs more. </p>
 <p>A renewal takes what it needs, this at most, after the body of the request it renews for, in the buffer set by <a class="el" href="#ae7e91d48a26389dc911d799e41fa149d" title="Set buffer used to construct/ parse HTTP request/ response.">kii_set_buff()</a>, or else in the buffer set by <a class="el" href="#a0e9ec1516309811327ccfc18afa680c9" title="Set the buffer renewals take when a request&#39;s body leaves them too little room.">kii_session_set_renew_buff()</a>, or else in one kii allocates. With the sizes above as they are, it is 1152 bytes. </p>
@@ -1324,7 +1362,7 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a79eab5c5f48e03121033d6291619c7de" title="Error codes definition.">kii_code_t</a>. KII_ERR_TOO_LARGE_DATA for a method or a path too long for khc, and KII_ERR_FAIL for one with a space or a control character in it, which would break the request line: what a path can't have as it is, the caller percent-encodes. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a79eab5c5f48e03121033d6291619c7de" title="Error codes definition.">kii_code_t</a>. KII_ERR_TOO_LARGE_DATA for a method of KII_METHOD_MAX_SIZE bytes or more, or a path of KII_PATH_MAX_SIZE, and KII_ERR_FAIL for one with a space or a control character in it, which would break the request line: what a path can't have as it is, the caller percent-encodes. </dd></dl>
 
 </div>
 </div>
@@ -1506,36 +1544,6 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a79eab5c5f48e03121033d6291619c7de" title="Error codes definition.">kii_code_t</a> </dd></dl>
-
-</div>
-</div>
-<a id="afaf8383962ca00268b0b668c831f165d" name="afaf8383962ca00268b0b668c831f165d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#afaf8383962ca00268b0b668c831f165d">&#9670;&#160;</a></span>kii_enable_absolute_target()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">void kii_enable_absolute_target </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>enable_absolute_target</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Send the whole URL in HTTP request lines. </p>
-<p>By default, requests carry the path, with the host in the Host header. A forward proxy that requests go through in plain HTTP takes the URL instead, and needs this method. See <a class="elRef" href="../../khc/html/khc_8h.html#ae52a7f9a211e4496cc49bf482fb19f82">khc_enable_absolute_target()</a>. </p><dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">enable_absolute_target</td><td>true for the whole URL. </td></tr>
-  </table>
-  </dd>
-</dl>
 
 </div>
 </div>
@@ -1820,7 +1828,8 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 </div><div class="memdoc">
 
 <p>Get the ETag of the last response. </p>
-<p>Whole, or not at all: an ETag longer than KII_ETAG_MAX_SIZE - 1 bytes isn't kept, nor one in a header longer than the buffer set by <a class="el" href="#afeac6cc4848254cf840956e5cee04bcd" title="Set response header buffer.">kii_set_resp_header_buff()</a>, which is skipped. An empty ETag given to <a class="el" href="#ae6940b66d1a215880f76b03ed0a74ec3" title="Put Kii object.">kii_put_object()</a> or <a class="el" href="#a63e7f18308e41bf8d558530cb52e55ee" title="Patch Kii object. Key-Value pair included in patch_data is updated/ added. Other existing Key-Value p...">kii_patch_object()</a> sends no If-Match, which would make an update meant to be conditional unconditional. So <a class="el" href="#a2554eb45402af772c9d82980dba65167" title="Get Kii object. When succeeded, object data is stored in the buffer given by kii_set_buff() and its l...">kii_get_object()</a>, <a class="el" href="#ac3ecf806fb18b0063b50291b8131dcfc" title="Post Kii object.">kii_post_object()</a>, <a class="el" href="#ae6940b66d1a215880f76b03ed0a74ec3" title="Put Kii object.">kii_put_object()</a> and <a class="el" href="#a63e7f18308e41bf8d558530cb52e55ee" title="Patch Kii object. Key-Value pair included in patch_data is updated/ added. Other existing Key-Value p...">kii_patch_object()</a> return KII_ERR_TOO_LARGE_DATA for a 2xx response whose ETag isn't kept, or that had a header skipped and no ETag kept, though they read or wrote the object.</p>
+<p>Whole, or not at all: an ETag longer than KII_ETAG_MAX_SIZE - 1 bytes isn't kept, nor one in a header the HTTP client skipped, being longer than it has room for, such as khc's buffer set by <a class="elRef" href="../../khc/html/khc_8h.html#a5461bcbb5b7da247bed5c0a3ee1fd47d">khc_set_resp_header_buff(khc_t*,
+char*, size_t)</a>. An empty ETag given to <a class="el" href="#ae6940b66d1a215880f76b03ed0a74ec3" title="Put Kii object.">kii_put_object()</a> or <a class="el" href="#a63e7f18308e41bf8d558530cb52e55ee" title="Patch Kii object. Key-Value pair included in patch_data is updated/ added. Other existing Key-Value p...">kii_patch_object()</a> sends no If-Match, which would make an update meant to be conditional unconditional. So <a class="el" href="#a2554eb45402af772c9d82980dba65167" title="Get Kii object. When succeeded, object data is stored in the buffer given by kii_set_buff() and its l...">kii_get_object()</a>, <a class="el" href="#ac3ecf806fb18b0063b50291b8131dcfc" title="Post Kii object.">kii_post_object()</a>, <a class="el" href="#ae6940b66d1a215880f76b03ed0a74ec3" title="Put Kii object.">kii_put_object()</a> and <a class="el" href="#a63e7f18308e41bf8d558530cb52e55ee" title="Patch Kii object. Key-Value pair included in patch_data is updated/ added. Other existing Key-Value p...">kii_patch_object()</a> return KII_ERR_TOO_LARGE_DATA for a 2xx response whose ETag isn't kept, or that had a header skipped and no ETag kept, though they read or wrote the object.</p>
 <p>It is <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a>'s, and stays as it is until the next response comes: it can be given as it is to <a class="el" href="#ae6940b66d1a215880f76b03ed0a74ec3" title="Put Kii object.">kii_put_object()</a> or <a class="el" href="#a63e7f18308e41bf8d558530cb52e55ee" title="Patch Kii object. Key-Value pair included in patch_data is updated/ added. Other existing Key-Value p...">kii_patch_object()</a>, or to <a class="el" href="#aa9a202d325f0d5021d4d47ee6e78125c" title="Append request header.">kii_api_call_append_header()</a> after <a class="el" href="#a0cc7c157807c5eac4598deeb6b1fe2be" title="Start making REST API call.">kii_api_call_start()</a>, for the If-Match of that request. Then it is that response's. A request that gets no response, its connection, sending or receiving failing before the status line, leaves it, so that the request can be tried again with it. One whose response is cut short after its status line leaves what that response gave, which may be none. With a session, the response to a renewal of the token isn't the application's, nor a refusal of the token once the request is sent again: neither changes it.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -1948,7 +1957,7 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 </div><div class="memdoc">
 
 <p>Get the server's time, from the Date header of the last response. </p>
-<p>As <a class="elRef" href="../../khc/html/khc_8h.html#ae4d393d99631763e36e32294fea1b4e9">khc_get_resp_date(khc_t*)</a> gives it, for the <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a>'s HTTP client: which forms are taken, and which dates refused, is described there.</p>
+<p>kii reads it from the header lines the HTTP client hands it, as <a class="elRef" href="../../core/html/ebisu__http__date_8h.html">ebisu_http_date.h</a> describes, which says which forms are taken and which dates refused.</p>
 <p>Every API call starts with it cleared, so it never comes from an earlier call. Where a call gets several responses, renewing the session's token for instance, it is the date of the response whose status <a class="el" href="#ae61dfefd97935dd1d068dd640ec30af1" title="Get HTTP status code.">kii_get_resp_status()</a> gives: the request's own, sent again or not.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
@@ -2040,7 +2049,7 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 </div><div class="memdoc">
 
 <p>Why the HTTP socket failed, in the last call. </p>
-<p>After KII_ERR_SOCK_CONNECT, KII_ERR_SOCK_SEND or KII_ERR_SOCK_RECV, what the socket's last_error said, as <a class="elRef" href="../../khc/html/khc_8h.html#a828574d36f71896b7d8751bd716b1153">khc_get_sock_error(khc_t*, long*)</a> gives it: a host that didn't resolve, a certificate refused, a timeout, a connection closed. Where a call made several requests, renewing the session's token for instance, it is the last one's.</p>
+<p>After KII_ERR_SOCK_CONNECT, KII_ERR_SOCK_SEND or KII_ERR_SOCK_RECV, why, as the HTTP client set by <a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a" title="Set the HTTP client requests are sent through.">kii_set_http()</a> tells it in <a class="elRef" href="../../core/html/structebisu__http__response__t.html#a8aa87c2f11cd8d1e00e66383fb38b095">ebisu_http_response_t::sock_error</a>: what the socket's last_error said, for khc, as <a class="elRef" href="../../khc/html/khc_8h.html#a828574d36f71896b7d8751bd716b1153">khc_get_sock_error(khc_t*, long*)</a> gives it, such as a host that didn't resolve, a certificate refused, a timeout, a connection closed. Where a call made several requests, renewing the session's token for instance, it is the last one's.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
@@ -3102,6 +3111,38 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 
 </div>
 </div>
+<a id="a5e9b79f37ce556607a4ba482954e2a9a" name="a5e9b79f37ce556607a4ba482954e2a9a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5e9b79f37ce556607a4ba482954e2a9a">&#9670;&#160;</a></span>kii_set_http()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void kii_set_http </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a> *</td>          <td class="paramname"><span class="paramname"><em>http</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Set the HTTP client requests are sent through. </p>
+<p>An <a class="elRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a>, as <a class="elRef" href="../../core/html/ebisu__http_8h.html">ebisu_http.h</a> describes: khc's, the base of a <a class="elRef" href="../../khc/html/structkhc__t.html">khc_t</a> set up with <a class="elRef" href="../../khc/html/khc_8h.html#ad413a75131c9b3c9206949044dd1e7a9">khc_init(khc_t*)</a> and given its socket with <a class="elRef" href="../../khc/html/khc_8h.html#aae1eb51fb3d9df3f416955b0bbd3a73f">khc_set_socket(khc_t*,
+ebisu_socket_t*)</a>, or another. kii gives it each request whole, so what is the client's own, such as khc's socket, buffers, system and logger, is set on it. Without one, every request fails with KII_ERR_FAIL, sending nothing.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">http</td><td>The client, or NULL for none. It has to outlive kii, or be replaced first. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a5a271ed07a56d8de93a3f26b9f900992" name="a5a271ed07a56d8de93a3f26b9f900992"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5a271ed07a56d8de93a3f26b9f900992">&#9670;&#160;</a></span>kii_set_http_lock()</h2>
 
@@ -3135,30 +3176,31 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 
 </div>
 </div>
-<a id="a9fa6301c6f9e3d05bf70070ef5e98d13" name="a9fa6301c6f9e3d05bf70070ef5e98d13"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9fa6301c6f9e3d05bf70070ef5e98d13">&#9670;&#160;</a></span>kii_set_http_socket()</h2>
+<a id="a3b988580c3b9028cb1e12bc38d39ca0f" name="a3b988580c3b9028cb1e12bc38d39ca0f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3b988580c3b9028cb1e12bc38d39ca0f">&#9670;&#160;</a></span>kii_set_http_port()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">void kii_set_http_socket </td>
+          <td class="memname">void kii_set_http_port </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>socket</em></span>&#160;)</td>
+          <td class="paramtype">uint16_t</td>          <td class="paramname"><span class="paramname"><em>port</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
-<p>Set the socket HTTP(S) requests are sent on. </p>
+<p>Set the port of the site set by <a class="el" href="#ac192a729b19da5d4feb1d288f42560a9" title="Set the site: the host of the application&#39;s API.">kii_set_site()</a>. </p>
+<p>By default, requests go to the scheme's own port: 443, or 80 with <a class="el" href="#a92b01e1888f561c5a91776818d32f726" title="Enable insecure HTTP connection.">kii_enable_insecure_http()</a>. A site served on another port, such as one of the application's own behind a proxy, needs it set. Requests to another host, a normalizer host given to <a class="el" href="#a6e04e62002ba5192abf39152c499a627" title="Put thing state.">kii_ti_put_state()</a> or the other state calls, go to the scheme's own port all the same.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">socket</td><td>The socket. It has to outlive kii, or be replaced first. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">port</td><td>The port, or 0, the default, for the scheme's own. </td></tr>
   </table>
   </dd>
 </dl>
@@ -3185,7 +3227,8 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 </div><div class="memdoc">
 
 <p>Set where kii logs what it does. </p>
-<p>What khc logs of each request, as <a class="elRef" href="../../khc/html/khc_8h.html#a8c5f39e7a4cd90deff0ab097e61abd4b">khc_set_logger(khc_t*, ebisu_logger_t*)</a> says: at EBISU_LOG_DEBUG, the request's and the response's lines and headers, credentials included, but not their bodies, and at EBISU_LOG_WARNING, a request that failed. And what the MQTT task tells the callback set by <a class="el" href="#a853c3e530701ed2821591d8e04572606" title="Set the callback the MQTT task tells why it reconnects, waits or drops a message.">kii_set_cb_mqtt_event()</a>, the event's name and its detail: at EBISU_LOG_INFO, a CONNACK or SUBACK that accepts, and at EBISU_LOG_WARNING every other event. <a class="el" href="#a7ba3ce1d86f6048b7b3fefba36056410" title="Initializes kii_t instance.">kii_init()</a> sets none. Set it before starting the task. Built with EBISU_NO_LOG, kii logs nothing.</p>
+<p>What the MQTT task tells the callback set by <a class="el" href="#a853c3e530701ed2821591d8e04572606" title="Set the callback the MQTT task tells why it reconnects, waits or drops a message.">kii_set_cb_mqtt_event()</a>, the event's name and its detail: at EBISU_LOG_INFO, a CONNACK or SUBACK that accepts, and at EBISU_LOG_WARNING every other event. And a request kii couldn't prepare or a response it couldn't keep, such as a header too long for the buffer set by <a class="el" href="#a54a2266199db354e6e3fb4798f09d735" title="Set request header buffer.">kii_set_req_header_buff()</a> or a field of a response too long for its own. <a class="el" href="#a7ba3ce1d86f6048b7b3fefba36056410" title="Initializes kii_t instance.">kii_init()</a> sets none. Set it before starting the task. Built with EBISU_NO_LOG, kii logs nothing.</p>
+<p>What is logged of each request as it goes is the HTTP client's: khc's, set by <a class="elRef" href="../../khc/html/khc_8h.html#a8c5f39e7a4cd90deff0ab097e61abd4b">khc_set_logger(khc_t*, ebisu_logger_t*)</a>, logs at EBISU_LOG_DEBUG the request's and the response's lines and headers, credentials included, and at EBISU_LOG_WARNING a request that failed.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
@@ -3583,7 +3626,8 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 
 <p>Set how long a request may take. </p>
 <p>From connecting to the end of the response, so that a server that answers a byte at a time, each within the socket's receive timeout, can't hold the request for ever. Once it has passed, the request is KII_ERR_TIMEOUT. It is checked between socket operations, so one that blocks runs to its own timeout first. A request that renews the session's token, and the request sent again after it, are timed each on its own. It applies to the push task's requests too, which try again after a timeout.</p>
-<p>It needs the monotonic_ms of the system set by <a class="el" href="#a19398ca6a022a1025714df3ce49e4389" title="Set the system: tasks, delays and a monotonic clock.">kii_set_system()</a>: without one, a request fails with KII_ERR_FAIL, sending nothing.</p>
+<p>The HTTP client set by <a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a" title="Set the HTTP client requests are sent through.">kii_set_http()</a> times it, each request carrying it. khc does so by the monotonic_ms of the system set by <a class="elRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system(khc_t*,
+ebisu_system_t*)</a>: without one, a request fails with KII_ERR_FAIL, sending nothing.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
@@ -3592,44 +3636,6 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>KII_ERR_FAIL, changing nothing, for a longer one. </dd></dl>
-
-</div>
-</div>
-<a id="afeac6cc4848254cf840956e5cee04bcd" name="afeac6cc4848254cf840956e5cee04bcd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#afeac6cc4848254cf840956e5cee04bcd">&#9670;&#160;</a></span>kii_set_resp_header_buff()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">void kii_set_resp_header_buff </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">char *</td>          <td class="paramname"><span class="paramname"><em>buff</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>buff_size</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Set response header buffer. </p>
-<p>The buffer is used to store single HTTP response header. If this method is not called or set NULL to the buffer, kii allocates memory of response header buffer when the HTTP session started and free when the HTTP session ends. The buffer allocated by kii is 256 bytes.</p>
-<p>If header is larger than the buffer, the header is skipped and not parsed. kii needs to parse Status Line, Content-Length, Transfer-Encoding and ETag header. The buffer must have enough size to store those headers. 256 bytes would be enough. If you set the buffer by the method, it is used by every HTTP session initiated afterwards by methods such as <a class="el" href="#a128f23578c2e848e6d20e05faae9b29d" title="Authorize thing with vendor thing id and password. After the authentication, access token is stored i...">kii_auth_thing()</a>, <a class="el" href="#ac3ecf806fb18b0063b50291b8131dcfc" title="Post Kii object.">kii_post_object()</a>, etc., until the method is called again. Memory used by the buffer must therefore stay valid, and must not be used for anything else, as long as the <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance is in use. To release it earlier, call the method with NULL first.</p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">buff</td><td>Pointer to the buffer. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">buff_size</td><td>Size of the buffer, at least 1 for a buffer that isn't NULL: each request fails for 0. </td></tr>
-  </table>
-  </dd>
-</dl>
 
 </div>
 </div>
@@ -3705,45 +3711,6 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 
 </div>
 </div>
-<a id="ac7fb349278a3ae5104386a9b14a78a99" name="ac7fb349278a3ae5104386a9b14a78a99"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac7fb349278a3ae5104386a9b14a78a99">&#9670;&#160;</a></span>kii_set_stream_buff()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">void kii_set_stream_buff </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">char *</td>          <td class="paramname"><span class="paramname"><em>buff</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>buff_size</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Set stream buffer. Stream buffer is used store part of HTTP body when reading/ writing it from the network. </p>
-<p>If this method is not called or set NULL to the buffer, kii allocates memory of stream buffer when the HTTP session started and free when the HTTP session ends. The buffer allocated by kii is 1024 bytes.</p>
-<p>You can change the size of buffer depending on your request/ response size. It must be enough large to store size line in chunked encoded message. However, you may use much larger buffer since size line might require very small buffer as it consists of HEX size and CRLF for the better performance.</p>
-<p>If you set the buffer by the method, it is used by every HTTP session initiated afterwards by methods such as <a class="el" href="#a128f23578c2e848e6d20e05faae9b29d" title="Authorize thing with vendor thing id and password. After the authentication, access token is stored i...">kii_auth_thing()</a>, <a class="el" href="#ac3ecf806fb18b0063b50291b8131dcfc" title="Post Kii object.">kii_post_object()</a>, etc., until the method is called again. Memory used by the buffer must therefore stay valid, and must not be used for anything else, as long as the <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance is in use. To release it earlier, call the method with NULL first.</p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">buff</td><td>Pointer to the buffer. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">buff_size</td><td>Size of the buffer, at least 1 for a buffer that isn't NULL: each request fails for 0. </td></tr>
-  </table>
-  </dd>
-</dl>
-
-</div>
-</div>
 <a id="a19398ca6a022a1025714df3ce49e4389" name="a19398ca6a022a1025714df3ce49e4389"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a19398ca6a022a1025714df3ce49e4389">&#9670;&#160;</a></span>kii_set_system()</h2>
 
@@ -3765,7 +3732,7 @@ const char*, const char*, const char*, bool)</a> and <a class="el" href="#aa6640
 
 <p>Set the system: tasks, delays and a monotonic clock. </p>
 <p>The MQTT task is created with its task_create, and waits with its delay_ms. If it has a monotonic_ms, the task times the keep-alive by it. Otherwise it estimates the time by adding up its waits and receive timeouts, which misses the time spent elsewhere, such as in the push callback.</p>
-<p>Requests use it too, as <a class="elRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system(khc_t*, ebisu_system_t*)</a> describes: a socket operation that returns EBISU_SOCK_AGAIN is called again after a delay of KHC_AGAIN_WAIT_MS, and the timeout set by <a class="el" href="#a2c2e5b7c2387af3311c7fada1d4e9974" title="Set how long a request may take.">kii_set_request_timeout()</a> is timed by its monotonic_ms.</p>
+<p>Requests don't: the HTTP client set by <a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a" title="Set the HTTP client requests are sent through.">kii_set_http()</a> has its own, as <a class="elRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system(khc_t*, ebisu_system_t*)</a> sets khc's.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
