@@ -66,7 +66,7 @@ copy() {
     local sample=$1 dir=$2 src="$work/src"
     if [ ! -d "$src" ]; then
         mkdir -p "$src"
-        cp -r "$root"/core "$root"/platform "$root"/jkii "$root"/khc "$root"/kii "$root"/tio \
+        cp -r "$root"/core "$root"/platform "$root"/jkii "$root"/khc "$root"/kmqtt "$root"/kii "$root"/tio \
             "$root"/legacy "$root"/version "$src"
     fi
     make -s -C "$src/legacy/$sample-sample" >/dev/null
@@ -84,8 +84,8 @@ cc3200() {
     # Code Composer Studio builds the whole project, with these include paths.
     copy cc3200 freertos_ebisu_demo
     local d="$work/cc3200"
-    build cc3200 "$d:$d/core/include:$d/jkii/include:$d/jkii/libs:$d/khc/include:$d/kii/include:$d/tio/include" \
-        "$d"/core/src/*.c "$d"/jkii/src/*.c "$d"/khc/src/*.c "$d"/kii/*.c "$d"/tio/*.c
+    build cc3200 "$d:$d/core/include:$d/jkii/include:$d/jkii/libs:$d/khc/include:$d/kmqtt/include:$d/kii/include:$d/tio/include" \
+        "$d"/core/src/*.c "$d"/jkii/src/*.c "$d"/khc/src/*.c "$d"/kmqtt/src/*.c "$d"/kii/*.c "$d"/tio/*.c
 }
 
 samples=("$@")

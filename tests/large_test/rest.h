@@ -91,7 +91,7 @@ struct Response {
 class Rest {
 public:
     Rest() {
-        init(&kii_, buff_, sizeof(buff_), &http_ctx_, &mqtt_ctx_);
+        init(&kii_, buff_, sizeof(buff_), &http_ctx_);
     }
 
     Rest(const Rest&) = delete;
@@ -145,7 +145,6 @@ private:
     kii_t kii_;
     char buff_[16384];
     ebisu::ltest::ssl::SSLData http_ctx_;
-    ebisu::ltest::ssl::SSLData mqtt_ctx_;
 };
 
 // The application's admin, from CLIENT_ID and CLIENT_SECRET in the

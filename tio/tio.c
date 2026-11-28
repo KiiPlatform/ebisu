@@ -63,14 +63,9 @@ void tio_handler_set_http_buff(
     kii_set_buff(&handler->_kii, buff, buff_size);
 }
 
-void tio_handler_set_mqtt_socket(tio_handler_t* handler, ebisu_socket_t* socket)
+void tio_handler_set_mqtt(tio_handler_t* handler, ebisu_mqtt_t* mqtt)
 {
-    kii_set_mqtt_socket(&handler->_kii, socket);
-}
-
-void tio_handler_set_mqtt_to_sock_recv(tio_handler_t* handler, uint32_t to_sock_recv_sec)
-{
-    kii_set_mqtt_to_sock_recv(&handler->_kii, to_sock_recv_sec);
+    kii_set_mqtt(&handler->_kii, mqtt);
 }
 
 tio_code_t tio_handler_set_mqtt_retry_wait_max(tio_handler_t* handler, uint32_t max_sec)
@@ -127,14 +122,6 @@ void tio_handler_set_cb_push(
 {
     handler->_cb_push = cb_push;
     handler->_cb_push_data = userdata;
-}
-
-void tio_handler_set_mqtt_buff(
-        tio_handler_t* handler,
-        char* buff,
-        size_t buff_size)
-{
-    kii_set_mqtt_buff(&handler->_kii, buff, buff_size);
 }
 
 void tio_handler_set_mqtt_qos(tio_handler_t* handler, kii_mqtt_qos_t qos)
@@ -284,11 +271,6 @@ tio_code_t tio_handler_start(
     // handler as it was when it does: a running task reads what is set below.
     if (handler->_kii._push_task_running ||
             handler->_keep_alive_interval > 65535) {
-        return TIO_ERR_FAIL;
-    }
-    if (handler->_keep_alive_interval > 0 &&
-            (handler->_kii._mqtt_to_recv_sec == 0 ||
-             handler->_kii._mqtt_to_recv_sec >= handler->_keep_alive_interval)) {
         return TIO_ERR_FAIL;
     }
     if (cb_action == NULL) {

@@ -5,6 +5,7 @@
 
 #include "main.h"
 #include "khc.h"
+#include "kmqtt.h"
 #include "tio.h"
 #include "tio_task_impl.h"
 #include "tio_socket_impl.h"
@@ -155,12 +156,16 @@ void handler_init(
     khc_set_socket(&http, &http_ssl_ctx->base);
     khc_set_system(&http, gt202_system());
     tio_handler_set_http(handler, &http.base);
-    tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
-
-    tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);
+    /* kmqtt connects to the broker on its socket: one handler, so one kmqtt,
+       kept for as long as the program runs. */
+    static kmqtt_t mqtt;
+    kmqtt_init(&mqtt);
+    kmqtt_set_socket(&mqtt, &mqtt_ssl_ctx->base, TO_RECV_SEC);
+    kmqtt_set_buff(&mqtt, mqtt_buffer, mqtt_buffer_size);
+    kmqtt_set_system(&mqtt, gt202_system());
+    tio_handler_set_mqtt(handler, &mqtt.base);
 
     tio_handler_set_http_buff(handler, http_buffer, http_buffer_size);
-    tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);
 
     tio_handler_set_keep_alive_interval(handler, HANDLER_KEEP_ALIVE_SEC);
 

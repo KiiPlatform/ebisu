@@ -96,8 +96,7 @@ TEST_CASE( "The session renews a token the server refuses" ) {
     char buff[4096];
     kii_t kii;
     ebisu::ltest::ssl::SSLData http_ssl_ctx;
-    ebisu::ltest::ssl::SSLData mqtt_ssl_ctx;
-    kiiltest::init(&kii, buff, sizeof(buff), &http_ssl_ctx, &mqtt_ssl_ctx);
+    kiiltest::init(&kii, buff, sizeof(buff), &http_ssl_ctx);
 
     OneTask one_task;
     uint64_t& now_ms = one_task.now_ms;

@@ -314,14 +314,17 @@ exit:
 }
 
 /* What the task uses without checking, so that one left out is found when
- * starting it, rather than as a crash in the task. */
-static bool _socket_can_run(const ebisu_socket_t* sock)
+ * starting it, rather than as a crash in the task: an MQTT client with each
+ * operation. What the client needs of its own, such as kmqtt's socket and
+ * buffer, is the client's to check, as it connects. */
+static bool _mqtt_can_run(const ebisu_mqtt_t* mqtt)
 {
-    return (sock != NULL && sock->ops != NULL &&
-            sock->ops->connect != NULL &&
-            sock->ops->send != NULL &&
-            sock->ops->recv != NULL &&
-            sock->ops->close != NULL);
+    return (mqtt != NULL && mqtt->ops != NULL &&
+            mqtt->ops->connect != NULL &&
+            mqtt->ops->subscribe != NULL &&
+            mqtt->ops->publish != NULL &&
+            mqtt->ops->wait != NULL &&
+            mqtt->ops->disconnect != NULL);
 }
 
 /* Whether the task can run. One with an endpoint of the application's makes
@@ -330,9 +333,8 @@ static bool _push_task_can_run(const kii_t* kii, bool endpoint_given)
 {
     return (kii->_system->ops->delay_ms != NULL &&
             (endpoint_given || _kii_http_can_run(kii)) &&
-            _socket_can_run(kii->_mqtt_socket) &&
-            (endpoint_given || kii->_rw_buff != NULL) &&
-            kii->_mqtt_buffer != NULL);
+            _mqtt_can_run(kii->_mqtt) &&
+            (endpoint_given || kii->_rw_buff != NULL));
 }
 
 static kii_code_t _start_task(kii_t* kii, uint32_t keep_alive_interval,
@@ -346,17 +348,6 @@ static kii_code_t _start_task(kii_t* kii, uint32_t keep_alive_interval,
     // broker cut down to its low 16 bits while the task pinged on the whole.
     // The parameter is wider than that so that such a value gets here whole.
     if (keep_alive_interval > 65535) {
-        return KII_ERR_FAIL;
-    }
-    // The task sends PINGREQ between receives, and on an idle connection a
-    // receive lasts its timeout. Without one, it lasts until the broker,
-    // having heard nothing for one and a half keep-alives, closes the
-    // connection; with one as long as the keep-alive or longer, PINGREQ comes
-    // after the keep-alive, and from one and a half keep-alives on, after the
-    // broker has closed it. A timeout above 0 and below the keep-alive lets
-    // the task send PINGREQ within it.
-    if (keep_alive_interval > 0 && (kii->_mqtt_to_recv_sec == 0 ||
-                kii->_mqtt_to_recv_sec >= keep_alive_interval)) {
         return KII_ERR_FAIL;
     }
     if (kii->_system == NULL || kii->_system->ops->task_create == NULL) {

@@ -49,6 +49,7 @@
 									<listOptionValue builtIn="false" value="${workspace_loc:/${ProjName}/jkii/include}"/>
 									<listOptionValue builtIn="false" value="${workspace_loc:/${ProjName}/jkii/libs}"/>
 									<listOptionValue builtIn="false" value="${workspace_loc:/${ProjName}/khc/include}"/>
+									<listOptionValue builtIn="false" value="${workspace_loc:/${ProjName}/kmqtt/include}"/>
 									<listOptionValue builtIn="false" value="${workspace_loc:/${ProjName}/kii/include}"/>
 									<listOptionValue builtIn="false" value="${workspace_loc:/${ProjName}/tio/include}"/>
 									<listOptionValue builtIn="false" value="&quot;${PROJECT_LOC}&quot;"/>

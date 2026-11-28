@@ -29,6 +29,7 @@
 #include "pinmux.h"
 
 #include "khc.h"
+#include "kmqtt.h"
 #include "tio.h"
 #include "jkii.h"
 #include "ebisu_cc3200.h"
@@ -679,12 +680,16 @@ void handler_init(
     khc_set_socket(&http, &http_sock_ctx->base);
     khc_set_system(&http, &cc3200_system.base);
     tio_handler_set_http(handler, &http.base);
-    tio_handler_set_mqtt_socket(handler, &mqtt_sock_ctx->base);
-
-    tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);
+    /* kmqtt connects to the broker on its socket: one handler, so one kmqtt,
+       kept for as long as the program runs. */
+    static kmqtt_t mqtt;
+    kmqtt_init(&mqtt);
+    kmqtt_set_socket(&mqtt, &mqtt_sock_ctx->base, TO_RECV_SEC);
+    kmqtt_set_buff(&mqtt, mqtt_buffer, mqtt_buffer_size);
+    kmqtt_set_system(&mqtt, &cc3200_system.base);
+    tio_handler_set_mqtt(handler, &mqtt.base);
 
     tio_handler_set_http_buff(handler, http_buffer, http_buffer_size);
-    tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);
 
     tio_handler_enable_insecure_http(handler, true);
     tio_handler_enable_insecure_mqtt(handler, true);

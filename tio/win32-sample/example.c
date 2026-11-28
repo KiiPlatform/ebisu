@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <khc.h>
+#include <kmqtt.h>
 #include <tio.h>
 #include <jkii.h>
 
@@ -185,6 +186,7 @@ static void handler_init(
         ebisu_schannel_socket_t* http_ssl_ctx,
         char* mqtt_buffer,
         int mqtt_buffer_size,
+        kmqtt_t* mqtt,
         ebisu_schannel_socket_t* mqtt_ssl_ctx)
 {
     tio_handler_init(handler);
@@ -199,12 +201,15 @@ static void handler_init(
     khc_set_socket(http, &http_ssl_ctx->base);
     khc_set_system(http, ebisu_win32_system());
     tio_handler_set_http(handler, &http->base);
-    tio_handler_set_mqtt_socket(handler, &mqtt_ssl_ctx->base);
-
-    tio_handler_set_mqtt_to_sock_recv(handler, TO_RECV_SEC);
+    /* kmqtt connects to the broker on its socket, with its receive timeout,
+       and reads each message into its buffer. */
+    kmqtt_init(mqtt);
+    kmqtt_set_socket(mqtt, &mqtt_ssl_ctx->base, TO_RECV_SEC);
+    kmqtt_set_buff(mqtt, mqtt_buffer, mqtt_buffer_size);
+    kmqtt_set_system(mqtt, ebisu_win32_system());
+    tio_handler_set_mqtt(handler, &mqtt->base);
 
     tio_handler_set_http_buff(handler, http_buffer, http_buffer_size);
-    tio_handler_set_mqtt_buff(handler, mqtt_buffer, mqtt_buffer_size);
 
     tio_handler_set_keep_alive_interval(handler, HANDLER_KEEP_ALIVE_SEC);
 
@@ -358,6 +363,7 @@ int main(int argc, char** argv)
     ebisu_schannel_socket_init(&handler_mqtt_ctx, TO_RECV_SEC, TO_SEND_SEC);
     ebisu_schannel_socket_set_clock(&handler_mqtt_ctx, clock);
     ebisu_schannel_socket_set_logger(&handler_mqtt_ctx, &to_stderr.base);
+    kmqtt_t handler_mqtt;
 
     char handler_http_buff[HANDLER_HTTP_BUFF_SIZE];
     memset(handler_http_buff, 0x00, sizeof(char) * HANDLER_HTTP_BUFF_SIZE);
@@ -373,6 +379,7 @@ int main(int argc, char** argv)
             &handler_http_ctx,
             handler_mqtt_buff,
             HANDLER_MQTT_BUFF_SIZE,
+            &handler_mqtt,
             &handler_mqtt_ctx);
 
     /* The handler and the updater share their tokens through the session,

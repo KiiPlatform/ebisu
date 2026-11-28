@@ -112,7 +112,7 @@ PY
 src=$gen/src
 rm -rf -- "$src"
 mkdir -p "$src"
-for dir in core jkii khc kii/include tio/include platform/freertos platform/lwip \
+for dir in core jkii khc kmqtt kii/include tio/include platform/freertos platform/lwip \
         platform/mbedtls; do
     mkdir -p "$src/$dir"
     cp -R "$ebisu/$dir/." "$src/$dir/"
@@ -125,6 +125,7 @@ sources=(
     "$src"/core/src/*.c
     "$src"/jkii/src/*.c
     "$src"/khc/src/*.c
+    "$src"/kmqtt/src/*.c
     "$src"/kii/*.c
     "$src"/tio/*.c
     "$src/platform/freertos/src/ebisu_freertos.c"
@@ -137,6 +138,7 @@ includes=(
     "$src/core/include" "$src/core/src"
     "$src/jkii/include" "$src/jkii/src" "$src/jkii/libs"
     "$src/khc/include" "$src/khc/src"
+    "$src/kmqtt/include" "$src/kmqtt/src"
     "$src/kii/include" "$src/kii"
     "$src/tio/include" "$src/tio"
     "$src/platform/freertos/include" "$src/platform/lwip/include"

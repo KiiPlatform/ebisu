@@ -66,9 +66,9 @@ where in one assigned field by field they would be whatever the memory held.
 |---|---|
 | `khc_set_cb_sock_connect()`, `_send()`, `_recv()` and `_close()` | `khc_set_socket()` |
 | `kii_set_cb_http_sock_connect()`, `_send()`, `_recv()` and `_close()` | `khc_set_socket()` on the `khc_t` given to `kii_set_http()` |
-| `kii_set_cb_mqtt_sock_connect()`, `_send()`, `_recv()` and `_close()` | `kii_set_mqtt_socket()` |
+| `kii_set_cb_mqtt_sock_connect()`, `_send()`, `_recv()` and `_close()` | `kmqtt_set_socket()` on the `kmqtt_t` given to `kii_set_mqtt()` |
 | `tio_handler_set_cb_sock_connect_http()`, `_send_http()`, `_recv_http()` and `_close_http()` | `khc_set_socket()` on the `khc_t` given to `tio_handler_set_http()` |
-| `tio_handler_set_cb_sock_connect_mqtt()`, `_send_mqtt()`, `_recv_mqtt()` and `_close_mqtt()` | `tio_handler_set_mqtt_socket()` |
+| `tio_handler_set_cb_sock_connect_mqtt()`, `_send_mqtt()`, `_recv_mqtt()` and `_close_mqtt()` | `kmqtt_set_socket()` on the `kmqtt_t` given to `tio_handler_set_mqtt()` |
 | `tio_updater_set_cb_sock_connect()`, `_send()`, `_recv()` and `_close()` | `khc_set_socket()` on the `khc_t` given to `tio_updater_set_http()` |
 | `kii_set_cb_task_create()` and `kii_set_cb_delay_ms()` | `kii_set_system()` |
 | `tio_handler_set_cb_task_create()` and `tio_handler_set_cb_delay_ms()` | `tio_handler_set_system()` |
@@ -125,6 +125,34 @@ tio_handler_set_http(handler, &http.base);
 |---|---|
 | `kii_set_stream_buff()`, and `tio_handler_set_stream_buff()` and `tio_updater_set_stream_buff()` of 2.0 | `khc_set_stream_buff()` on the `khc_t` |
 | `kii_set_resp_header_buff()`, and `tio_handler_set_resp_header_buff()` and `tio_updater_set_resp_header_buff()` of 2.0 | `khc_set_resp_header_buff()` on the `khc_t` |
+
+**kii and tio connect to the MQTT broker through an MQTT client the
+application sets up.** In 1.x a `kii_t` spoke MQTT itself, and took the MQTT
+socket, its receive timeout and the buffer for messages. In 3.0 an MQTT client
+is an `ebisu_mqtt_t`, as core's `ebisu_mqtt.h` describes, which the push task
+connects, subscribes, publishes and waits with, so that a platform may give
+another than kmqtt, ebisu's own, which speaks MQTT as 1.x's task did. Set up a
+`kmqtt_t` with `kmqtt_init()`, give it its socket with that socket's receive
+timeout with `kmqtt_set_socket()`, its buffer with `kmqtt_set_buff()`, and its
+system with `kmqtt_set_system()`, then give its `base` to `kii_set_mqtt()` or
+`tio_handler_set_mqtt()`. kmqtt times the keep-alive by its system's clock, and
+the system set on kii or tio no longer reaches it. A `kii_t` and a handler each
+need a `kmqtt_t` of their own. `kii.h` and `tio.h` don't include `kmqtt.h`:
+include it where kmqtt is set up.
+
+```c
+kmqtt_t mqtt;
+kmqtt_init(&mqtt);
+kmqtt_set_socket(&mqtt, &mqtt_ctx.base, 15);
+kmqtt_set_buff(&mqtt, mqtt_buff, sizeof(mqtt_buff));
+kmqtt_set_system(&mqtt, system);
+tio_handler_set_mqtt(handler, &mqtt.base);
+```
+
+| 1.x | 3.0 |
+|---|---|
+| `kii_set_mqtt_buff()`, `tio_handler_set_mqtt_buff()` | `kmqtt_set_buff()` on the `kmqtt_t` |
+| `kii_set_mqtt_to_sock_recv()`, `tio_handler_set_mqtt_to_sock_recv()` | the third argument of `kmqtt_set_socket()`, a `uint32_t` where 1.x took an `unsigned int` |
 
 **`kii_bool_t`, `tio_bool_t` and `jkii_boolean_t` are gone, for C99's
 `bool`.** khc and core take `bool` already, and `kii.h`, `tio.h` and `jkii.h`
@@ -273,7 +301,6 @@ strings, pointers to them, and narrower variables they are stored in.
 | `khc_method_can_have_body()` | result | `int` | `bool` |
 | `khc_enable_insecure()` | `enable_insecure` | `int` | `bool` |
 | `kii_start_push_task()` | keep-alive | `unsigned int` | `uint32_t` |
-| `kii_set_mqtt_to_sock_recv()`, `tio_handler_set_mqtt_to_sock_recv()` | timeout | `unsigned int` | `uint32_t` |
 | `tio_handler_set_keep_alive_interval()`, `tio_updater_set_interval()` | interval | `size_t` | `uint32_t` |
 | `jkii_field_t`, `jkii_primitive_t` | `int_value` | `int` | `int32_t` |
 | `jkii_field_t`, `jkii_primitive_t`, `tio_action_value_t` | `long_value` | `long` | `int64_t` |
@@ -292,7 +319,8 @@ value above `UINT32_MAX` is cut down before anything can check it.
 - The libraries are `libebisu_khc`, `libebisu_jkii`, `libebisu_kii` and
   `libebisu_tio`, all `.so.3.0`, with `libebisu_core` below them, where 1.x's
   were `libkhc`, `libjkii`, `libkii` and `libtio`, and `libkhc` and `libjkii`
-  had no version in their soname. Linking them is under Building.
+  had no version in their soname, and the new `libebisu_kmqtt`. Linking them is
+  under Building.
 - The soname has the major and the minor version, as a minor release may
   change the ABI: an application allocates `khc`, `kii_t`, `tio_handler_t` and
   the like itself, at the size its headers gave them, and a minor release may
@@ -315,6 +343,9 @@ Without CMake, as a vendor's build usually does:
 
 - Add `core/src/*.c`, `kii/kii_clock.c` and `kii/kii_session.c` to the
   sources, and `core/include` to the include path.
+- Add `kmqtt/src/*.c` to the sources, and `kmqtt/include` to the include path,
+  for the MQTT client kii's push task drives, which speaks MQTT as 1.x's task
+  did.
   A port, for a system ebisu has one for, is under `platform/`.
 - `jkii/libs/jsmn` is gone. Leave `jkii/libs/jsmn/jsmn.c` out, and put
   `jkii/libs` on the include path of jkii's sources, whose `jkii_core_json.c`
@@ -369,14 +400,15 @@ Linking:
 - Each library holds its own code alone, and links the ones below it. In 1.x,
   `libkii` held khc's and jkii's code too, and `libtio` all of it, so `-ltio` was
   enough. Against the static libraries, or calling any of them directly, link
-  them all, in this order: `-lebisu_tio -lebisu_kii -lebisu_khc -lebisu_jkii
-  -lebisu_core`.
-- kii doesn't link khc, which the application gives it: link khc where it is
-  set up.
+  them all, in this order: `-lebisu_tio -lebisu_kii -lebisu_kmqtt -lebisu_khc
+  -lebisu_jkii -lebisu_core`.
+- kii links neither khc nor kmqtt, which the application gives it: link each
+  where it is set up.
 - The CMake package's targets, `ebisu::tio` and the others, and the pkg-config
   files, `ebisu-tio` and the others, keep their names, and bring in what each
   library links. `ebisu::kii` and `ebisu-kii` no longer bring in khc: add
-  `ebisu::khc` or `ebisu-khc`.
+  `ebisu::khc` or `ebisu-khc`, and `ebisu::kmqtt` or `ebisu-kmqtt`, which are
+  new.
 
 ### Behaviour changes
 
@@ -390,14 +422,15 @@ Starting tasks:
 - `kii_start_push_task()` and `tio_handler_start()` refuse a keep-alive above
   65535, with `KII_ERR_FAIL` and `TIO_ERR_FAIL`. 1.x sent the broker the value
   cut down to 16 bits.
-- With a keep-alive above 0, `kii_start_push_task()` and `tio_handler_start()`
-  also refuse a receive timeout of 0, the default, or one not below the
-  keep-alive. Set it with `kii_set_mqtt_to_sock_recv()` or
-  `tio_handler_set_mqtt_to_sock_recv()`, as the MQTT socket's own. 1.x
-  started the task with either, and as it sends PINGREQ between receives, on
-  an idle connection one came late or not at all: the broker closed the
-  connection after one and a half keep-alives, and the task connected again. tio's keep-alive is 300 seconds unless set, so a tio
-  application that never set the timeout now fails to start.
+- With a keep-alive above 0, kmqtt refuses to connect with a receive timeout
+  of 0, the default, or one not below the keep-alive, and the push task ends
+  with the new `KII_MQTT_ERR_CLIENT`. Give `kmqtt_set_socket()` the MQTT
+  socket's own. 1.x ran the task with either, and as it sends PINGREQ between
+  receives, on an idle connection one came late or not at all: the broker
+  closed the connection after one and a half keep-alives, and the task
+  connected again. tio's keep-alive is 300 seconds unless set, so a tio
+  application that never set the timeout now has its handler's task end as it
+  first connects.
 - The result of the system's `task_create` counts, so it has to return
   `EBISU_TASK_OK` when it succeeds. Anything else makes `kii_start_push_task()`
   return the new `KII_ERR_CREATE_TASK` and `tio_handler_start()` return
@@ -408,11 +441,16 @@ Starting tasks:
 - `kii_start_push_task()`, `tio_handler_start()` and `tio_updater_start()` return
   `KII_ERR_FAIL` or `TIO_ERR_FAIL` if something the task uses isn't set: the
   callback they are given, or for tio the state reader, the system's
-  `delay_ms`, the HTTP client, the MQTT socket or one of its operations, or a
-  buffer. 1.x started a task that crashed on reaching it. Of the HTTP client
-  they check only that it is set and can perform a request: what khc needs of
-  its own, its socket among them, khc checks for each request, which then fails
-  with `KII_ERR_FAIL`, as the task's requests are tried again.
+  `delay_ms`, the HTTP client, the MQTT client or one of its operations, or the
+  buffer set by `kii_set_buff()` or tio's. 1.x started a task that crashed on
+  reaching it. Of the HTTP client they check only that it is set and can
+  perform a request: what khc needs of its own, its socket among them, khc
+  checks for each request, which then fails with `KII_ERR_FAIL`, as the task's
+  requests are tried again. Of the MQTT client likewise: what kmqtt needs of
+  its own, kmqtt checks as the task connects, which then ends, with
+  `KII_MQTT_ERR_CLIENT` for a socket not set or without one of its operations,
+  and `KII_MQTT_ERR_INSUFFICIENT_BUFF` for a buffer not set or too small for
+  CONNECT.
 - They return the same while the task of an earlier start is still running,
   where 1.x started a second one on the same sockets and buffers. It stops
   running just before its exit callback, which can start it again. A task ended
@@ -424,7 +462,21 @@ The push task:
 - It closes its MQTT connection before calling the exit callback. An exit
   callback that closes it too now closes it twice, so it should only free what
   it owns. On a connection the broker accepted, it sends DISCONNECT first, as
-  1.x never did.
+  1.x never did. So it does before connecting again when the broker accepted
+  the connection but refused the subscription, so that the broker discards the
+  will, if there is one, where 1.x closed the connection and the broker
+  published it.
+- It enters a state for each operation of the MQTT client, as the
+  `kii_mqtt_task_info_t` given to the continue and exit callbacks says:
+  `KII_MQTT_ST_SOCK_CONNECT` for the connection, CONNECT and CONNACK,
+  `KII_MQTT_ST_RECV_SUBACK` for SUBSCRIBE and SUBACK, and
+  `KII_MQTT_ST_RECV_READY` for receiving messages, PINGREQ and PUBACK.
+  `KII_MQTT_ST_SEND_CONNECT`, `KII_MQTT_ST_RECV_CONNACK`,
+  `KII_MQTT_ST_SEND_SUBSCRIBE`, `KII_MQTT_ST_RECV_MSG` and
+  `KII_MQTT_ST_SEND_PINGREQ` keep their values, and are never entered. The
+  detail of `KII_MQTT_EVENT_SEND_FAILED` and `KII_MQTT_EVENT_RECV_FAILED` is
+  one of the states entered, the operation's. A callback that watched for the
+  others, as to count PINGREQs, sees none.
 - A network failure while installing push or fetching the endpoint is tried
   again, where 1.x ended the task. An application no longer sees the exit
   callback for these, and needn't restart the handler.

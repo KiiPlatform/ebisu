@@ -15,7 +15,8 @@ ebisu_configure_target(ebisu_kii_objs)
 
 # kii alone: jkii and ebisu_core are libraries of their own, which it links.
 # It sends its requests through an ebisu_http_t of the application's, such as
-# khc's, so it doesn't link khc.
+# khc's, and its push task drives an ebisu_mqtt_t of the application's, such as
+# kmqtt's, so it links neither.
 add_library(kii $<TARGET_OBJECTS:ebisu_kii_objs>)
 target_include_directories(kii
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

@@ -5,6 +5,7 @@
 #include <khc.h>
 #include <kii.h>
 #include <kii_mqtt_task.h>
+#include <kmqtt.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -154,7 +155,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "app");
     kii_set_buff(&kii, http_buff.data(), http_buff.size());
-    kii_set_mqtt_buff(&kii, mqtt_buff.data(), mqtt_buff.size());
 
     Task task = { { &MQTT_OPS }, { (const uint8_t*)stream.data(), stream.size(), max_read, 0 }, 0, 0,
         &kii, qos_bits, 0 };
@@ -169,7 +169,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     khc_set_socket(&http, &http_socket);
     khc_set_system(&http, &system);
     kii_set_http(&kii, &http.base);
-    kii_set_mqtt_socket(&kii, &task.base);
+    // kmqtt on the MQTT socket, with a receive timeout below the keep-alive.
+    kmqtt_t mqtt;
+    kmqtt_init(&mqtt);
+    kmqtt_set_socket(&mqtt, &task.base, 1);
+    kmqtt_set_buff(&mqtt, mqtt_buff.data(), mqtt_buff.size());
+    kmqtt_set_system(&mqtt, &system);
+    kii_set_mqtt(&kii, &mqtt.base);
     kii_set_system(&kii, &system);
     kii_set_cb_task_continue(&kii, task_continue, &task);
     kii_set_cb_mqtt_message(&kii, on_push, &task);

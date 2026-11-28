@@ -75,7 +75,7 @@ typedef struct ebisu_freertos_tcp_socket_t {
  *
  * \param [out] sock The socket.
  * \param [in] to_recv Receive timeout in seconds, 0 for none. For MQTT, the
- * one given to kii_set_mqtt_to_sock_recv().
+ * one given to kmqtt_set_socket() with it.
  * \param [in] to_send Send timeout in seconds, 0 for none. It bounds each
  * attempt to connect too, unless ebisu_freertos_tcp_socket_set_connect_timeout()
  * sets another.

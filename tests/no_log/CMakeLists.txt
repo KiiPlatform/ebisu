@@ -63,8 +63,9 @@ endif()
 if(TARGET ebisu_dns_probe)
   ebisu_check_no_log(ebisu_dns_probe "failed to look up |answers again")
 endif()
-# A request khc makes and what it gets, kii's MQTT events, and what tio fails
-# at.
+# A request khc makes and what it gets, the packets kmqtt sends and gets, kii's
+# MQTT events, and what tio fails at.
 ebisu_check_no_log(ebisu_khc_objs "connected to |a body of | failed")
+ebisu_check_no_log(ebisu_kmqtt_objs "> CONNECT to |< CONNACK |> PUBLISH at")
 ebisu_check_no_log(ebisu_kii_objs "MQTT task: ")
 ebisu_check_no_log(ebisu_tio_objs "failed to |CMD_PARSE_OK, ")

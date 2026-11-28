@@ -19,8 +19,7 @@ inline void init(
         kii_t* kii,
         char* buffer,
         int buffer_size,
-        ebisu::ltest::ssl::SSLData* http_ssl_ctx,
-        ebisu::ltest::ssl::SSLData* mqtt_ssl_ctx)
+        ebisu::ltest::ssl::SSLData* http_ssl_ctx)
 {
     kii_init(kii);
     kii_set_site(kii, DEFAULT_SITE);
@@ -32,7 +31,6 @@ inline void init(
     kii_enable_insecure_http(kii, true);
 #endif
     kii_set_http(kii, http_ssl_ctx->client());
-    kii_set_mqtt_socket(kii, mqtt_ssl_ctx->tls());
     kii_set_clock(kii, ebisu::ltest::test_clock());
 }
 

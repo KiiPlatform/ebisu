@@ -2,6 +2,7 @@
 #include "kii.h"
 #include "kii_mqtt_task.h"
 #include "http_script.h"
+#include "mqtt_ctx.h"
 #include "test_callbacks.h"
 
 #include <sstream>
@@ -12,21 +13,18 @@
 TEST_CASE( "Simple test" ) {
     const size_t kii_buff_size = 1024;
     char kii_buff[kii_buff_size];
-    const size_t mqtt_buff_size = 1024;
-    char mqtt_buff[mqtt_buff_size];
 
     kii_t kii;
     kii_init(&kii);
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, kii_buff_size);
-    kii_set_mqtt_buff(&kii, mqtt_buff, mqtt_buff_size);
     kii._keep_alive_interval = 300;
 
     khct::cb::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
-    khct::cb::SockCtx mqtt_ctx;
-    kii_set_mqtt_socket(&kii, mqtt_ctx.socket());
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
 
     kii_set_system(&kii, khct::cb::delay_only_system());
 

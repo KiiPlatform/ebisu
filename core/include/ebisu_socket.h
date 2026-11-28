@@ -169,13 +169,13 @@ typedef struct ebisu_socket_ops_t {
 
     /** \brief Whether the last receive failed because its timeout ran out.
      *
-     * Optional, and asked only by the MQTT task. Its recv returns
-     * EBISU_SOCK_FAIL both when its receive timeout runs out with nothing
-     * received, which is routine on an idle connection, and when the
+     * Optional, and asked only by an MQTT client, such as kmqtt. Its recv
+     * returns EBISU_SOCK_FAIL both when its receive timeout runs out with
+     * nothing received, which is routine on an idle connection, and when the
      * connection is lost. This tells the two apart. It is called right after
      * such an EBISU_SOCK_FAIL, before any other operation on the socket. See
-     * kii_set_mqtt_socket() for what the task does with the answer, and
-     * without one.
+     * kmqtt_set_socket() for what kmqtt does with the answer, and without
+     * one.
      *
      * \param [in] self The socket.
      * \return true if the receive failed because its timeout ran out, false if
@@ -198,10 +198,11 @@ typedef struct ebisu_socket_ops_t {
 
     /** \brief Waits for recv to have something to return.
      *
-     * Optional. The MQTT task, when kii_mqtt_publish() may give it a message
-     * to send, waits with it for the next packet a little at a time, rather
-     * than in a recv that can last the receive timeout, so that a message
-     * given meanwhile is sent soon: without it, the task waits in recv. khc
+     * Optional. kmqtt waits with it for the next packet as long as its wait
+     * is asked to, which kii's push task, when kii_mqtt_publish() may give it
+     * a message to send, asks a little at a time, rather than in a recv that
+     * can last the receive timeout, so that a message given meanwhile is sent
+     * soon: without it, kmqtt waits in recv. khc
      * asks it, with a timeout of 0, before each part of a request it sends,
      * and after a send that failed, for a response the server sent before the
      * request ended, which it then reads, as RFC 9112, section 9.5, has a

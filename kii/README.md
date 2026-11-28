@@ -243,14 +243,17 @@ thing:
 
 The push task keeps an MQTT connection to Kii Cloud's broker and hands every
 message it receives to a callback. The application creates the task, and
-supplies the MQTT socket and a buffer for messages:
+supplies the MQTT client, an `ebisu_mqtt_t`, such as kmqtt's, on the MQTT
+socket and with a buffer for messages:
 
 ```c
+    kmqtt_t mqtt;
     char mqtt_buff[2048];
-    kii_set_mqtt_buff(&kii, mqtt_buff, sizeof(mqtt_buff));
-
-    kii_set_mqtt_socket(&kii, &mqtt_sock_ctx.base);
-    kii_set_mqtt_to_sock_recv(&kii, 15);
+    kmqtt_init(&mqtt);
+    kmqtt_set_socket(&mqtt, &mqtt_sock_ctx.base, 15);
+    kmqtt_set_buff(&mqtt, mqtt_buff, sizeof(mqtt_buff));
+    kmqtt_set_system(&mqtt, &system);
+    kii_set_mqtt(&kii, &mqtt.base);
 
     kii_set_system(&kii, &system);
     kii_set_cb_task_continue(&kii, task_continue_cb, NULL);
@@ -277,16 +280,18 @@ void message_cb(const kii_mqtt_message_t* message, void* userdata)
   message, or again, for one the task may have had before; and its packet
   identifier at QoS 1.
 
-- **MQTT sockets**: blocking, with a send timeout, and a receive timeout the
-  same as given to `kii_set_mqtt_to_sock_recv()`.
-  When the receive timeout runs out, recv returns `EBISU_SOCK_FAIL`. The
-  socket's optional `recv_timed_out` tells such a timeout from a lost
-  connection, after which the task connects again.
+- **MQTT client**: `kii_set_mqtt()` sets it, which the task needs. kmqtt's is
+  set up as the [kmqtt README](https://github.com/KiiPlatform/ebisu/blob/master/kmqtt/README.md)
+  describes: its socket is blocking, with a send timeout, and a receive
+  timeout the same as given to `kmqtt_set_socket()`. When the receive timeout
+  runs out, recv returns `EBISU_SOCK_FAIL`. The socket's optional
+  `recv_timed_out` tells such a timeout from a lost connection, after which
+  the task connects again.
 - **Keep-alive**: the second argument of `kii_start_push_task()`, in seconds.
-  Unless 0, it has to be longer than the receive timeout, which then has to be
-  above 0, or the task doesn't start. It should be longer than the send
-  timeout too; a few minutes is recommended. 0 turns it off, and a lost
-  connection may then go unnoticed.
+  Unless 0, kmqtt has it longer than the receive timeout, which then has to be
+  above 0, or the task ends with `KII_MQTT_ERR_CLIENT` as it connects. It
+  should be longer than the send timeout too; a few minutes is recommended. 0
+  turns it off, and a lost connection may then go unnoticed.
 - **System**: an `ebisu_system_t`, whose `task_create` creates the task and
   whose `delay_ms` it waits with. Both are required.
   `kii_set_cb_task_continue()` lets the application stop the task, and
@@ -305,7 +310,8 @@ void message_cb(const kii_mqtt_message_t* message, void* userdata)
   khc logs each request and response, without bodies, to the logger set on it
   with `khc_set_logger()`, as the
   [khc README](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md#logging)
-  shows.
+  shows, and kmqtt each MQTT packet, by its type, to the one set with
+  `kmqtt_set_logger()`.
 
 After onboarding, the task connects with the MQTT endpoint onboarding returned.
 Otherwise it installs push and gets an endpoint from Kii Cloud first. A request
@@ -401,15 +407,15 @@ task starts:
             "{\"on\":true}", 11, KII_MQTT_QOS_1, false, 30000);
 ```
 
-- **When it is sent**: the MQTT socket can't be used by two tasks at once, so
-  the task sends the message between receives, once it is connected and
-  subscribed. With a socket that has the optional `recv_wait`, as platform's
-  ports do, the task waits for each packet `KII_MQTT_RECV_WAIT_TURN_MS` at a
+- **When it is sent**: the MQTT client is used from the task alone, so the
+  task sends the message between waits, once it is connected and subscribed.
+  It asks the client to wait for each packet `KII_MQTT_RECV_WAIT_TURN_MS` at a
   time, 100 milliseconds unless kii is built with it defined otherwise, and
   sends the message at the end of the turn. A shorter turn has it sent sooner,
-  and wakes the task more often. Without `recv_wait`, a receive with nothing
-  arriving lasts the timeout given to `kii_set_mqtt_to_sock_recv()`, so a
-  shorter one has messages sent sooner. While the task reconnects, the message
+  and wakes the task more often. kmqtt waits so on a socket with the optional
+  `recv_wait`, as platform's ports have. Without one, a receive with nothing
+  arriving lasts the timeout given to `kmqtt_set_socket()`, and kmqtt waits the
+  rest of the turn after it, so a shorter timeout has messages sent sooner. While the task reconnects, the message
   waits, up to the call's timeout.
 - **One at a time**: a call made while another's message isn't done waits for
   it, within its own timeout.

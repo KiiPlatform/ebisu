@@ -47,6 +47,13 @@ to use this module directly in your IoT device application.
 
 For more details, please refer to [./khc/README.md](./khc/README.md)
 
+## kmqtt
+
+`kmqtt` is a compact MQTT client library: an `ebisu_mqtt_t` of `core`, which
+kii's push task drives to receive pushes and publish, on the MQTT socket.
+
+For more details, please refer to [./kmqtt/README.md](./kmqtt/README.md)
+
 ## jkii
 
 `jkii` is a simple json parser library.
@@ -60,7 +67,7 @@ For more details, please refer to [./jkii/README.md](./jkii/README.md)
 ## core
 
 `core` is what the other modules are written against: socket, HTTP client,
-system and lock interfaces, which the device or another module implements, a clock that keeps the time of day on
+MQTT client, system and lock interfaces, which the device or another module implements, a clock that keeps the time of day on
 a device without a real-time one, a logger interface, and the bounded string,
 number and memory utilities they all use. It is a library of its own,
 `libebisu_core`, which they link.

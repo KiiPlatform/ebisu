@@ -2,6 +2,7 @@ TARGET_DIR=freertos_ebisu_demo
 CORE_DIR=$(TARGET_DIR)/core
 JKII_DIR=$(TARGET_DIR)/jkii
 KHC_DIR=$(TARGET_DIR)/khc
+KMQTT_DIR=$(TARGET_DIR)/kmqtt
 KII_DIR=$(TARGET_DIR)/kii
 TIO_DIR=$(TARGET_DIR)/tio
 
@@ -16,6 +17,9 @@ all:
 	mkdir -p $(KHC_DIR)
 	cp -r ../../khc/src $(KHC_DIR)
 	cp -r ../../khc/include $(KHC_DIR)
+	mkdir -p $(KMQTT_DIR)
+	cp -r ../../kmqtt/src $(KMQTT_DIR)
+	cp -r ../../kmqtt/include $(KMQTT_DIR)
 	mkdir -p $(KII_DIR)
 	cp ../../kii/*.c $(KII_DIR)
 	cp ../../kii/*.h $(KII_DIR)

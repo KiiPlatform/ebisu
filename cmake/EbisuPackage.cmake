@@ -1,7 +1,7 @@
 # What is installed for other projects to build against: a CMake package, for
 # find_package(ebisu), and a pkg-config file for each library.
 #
-# The package's targets are ebisu::core, ebisu::khc, ebisu::jkii, ebisu::kii and
+# The package's targets are ebisu::core, ebisu::khc, ebisu::kmqtt, ebisu::jkii, ebisu::kii and
 # ebisu::tio, and, where they were built, ebisu::posix and ebisu::openssl, or
 # ebisu::win32 and ebisu::schannel on Windows, the ports, ebisu::loggers, and
 # ebisu::dns_probe on POSIX.
@@ -73,6 +73,7 @@ endfunction()
 _ebisu_pkg_config(core ebisu_core
     "Core of ebisu: the abstractions it is written against, and its utilities")
 _ebisu_pkg_config(khc ebisu_khc "HTTP client of ebisu" REQUIRES ebisu-core)
+_ebisu_pkg_config(kmqtt ebisu_kmqtt "MQTT client of ebisu" REQUIRES ebisu-core)
 # The sizes the libraries were built with go with them, as the targets' do:
 # see the root CMakeLists.txt. ebisu-tio has kii's through ebisu-kii.
 _ebisu_pkg_config(jkii ebisu_jkii "JSON parser of ebisu" REQUIRES_PRIVATE ebisu-core

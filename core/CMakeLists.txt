@@ -1,6 +1,6 @@
 # The core of ebisu: the abstractions the rest is written against -- sockets,
 # the system and locks, the clock and loggers -- and the utilities every
-# component uses. A library of its own, which jkii, khc, kii and tio link, and
+# component uses. A library of its own, which jkii, khc, kmqtt, kii and tio link, and
 # the ports too, so that there is one copy of it however many link it.
 file(GLOB core_srcs CONFIGURE_DEPENDS src/*.c)
 # The tests and fuzzers link the objects, as they do every component's.

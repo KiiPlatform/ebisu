@@ -12,6 +12,9 @@ all:
 	cp ../../khc/src/*.c custom/tio
 	cp ../../khc/src/*.h custom/tio
 	cp ../../khc/include/*.h custom/tio
+	cp ../../kmqtt/src/*.c custom/tio
+	cp ../../kmqtt/src/*.h custom/tio
+	cp ../../kmqtt/include/*.h custom/tio
 	cp ../../kii/*.c custom/tio
 	cp ../../kii/*.h custom/tio
 	cp ../../kii/include/*.h custom/tio
