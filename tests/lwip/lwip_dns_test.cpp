@@ -9,18 +9,6 @@
 
 namespace {
 
-ebisu_dns_addr_t ipv4(const char* address, uint16_t port)
-{
-    ebisu_dns_addr_t addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.family = EBISU_DNS_IPV4;
-    ip4_addr_t a;
-    REQUIRE( ip4addr_aton(address, &a) == 1 );
-    memcpy(addr.bytes, &a.addr, 4);
-    addr.port = port;
-    return addr;
-}
-
 // What an ask's is_answer was given: each datagram, and whether it took it.
 struct Seen {
     std::vector<std::string> datagrams;
@@ -75,79 +63,15 @@ TEST_CASE( "lwIP's name servers are those its DNS client asks, in its order" ) {
 #endif
 }
 
-TEST_CASE( "lwIP's name servers are asked over a UDP socket of lwIP's" ) {
+// How a query is asked, what every system's name servers do, is the suite of
+// tests/small_test/dns_contract's, which tests/lwip builds on lwIP's too: what
+// is lwIP's alone is here.
+TEST_CASE( "lwIP's name servers say what lwIP says" ) {
     ebisu_dns_t* dns = ebisu_lwip_dns();
-    char why[128] = "";
-    Seen seen;
-
-    SECTION("taking its answer") {
-        Responder responder;
-        ebisu_dns_addr_t server = ipv4("127.0.0.1", responder.port);
-        CHECK( dns->ops->ask(dns, &server, (const unsigned char*)QUERY.data(), QUERY.size(), 2000,
-                    Seen::take_responses, &seen, why, sizeof(why)) == EBISU_DNS_ASKED_ANSWERED );
-        REQUIRE( seen.datagrams.size() == 1 );
-        CHECK( seen.datagrams[0] == response_to(QUERY) );
-        CHECK( responder.queries == 1 );
-    }
-    SECTION("past a datagram that isn't the answer") {
-        Responder responder(0, Responder::NOISE_FIRST);
-        ebisu_dns_addr_t server = ipv4("127.0.0.1", responder.port);
-        CHECK( dns->ops->ask(dns, &server, (const unsigned char*)QUERY.data(), QUERY.size(), 2000,
-                    Seen::take_responses, &seen, why, sizeof(why)) == EBISU_DNS_ASKED_ANSWERED );
-        REQUIRE( seen.datagrams.size() == 2 );
-        CHECK( seen.datagrams[0] == "noise" );
-    }
-    // The time given is for them all: one that isn't the answer, just before it
-    // runs out, leaves only what is left of it.
-    SECTION("for no longer than the time given, past a datagram that isn't the answer") {
-        Responder responder(0, Responder::LATE_NOISE);
-        ebisu_dns_addr_t server = ipv4("127.0.0.1", responder.port);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( dns->ops->ask(dns, &server, (const unsigned char*)QUERY.data(), QUERY.size(), 1000,
-                    Seen::take_responses, &seen, why, sizeof(why)) == EBISU_DNS_ASKED_TIMEOUT );
-        long ms = elapsed_ms(start);
-        CHECK( ms >= 950 );
-        CHECK( ms < 1600 );
-        REQUIRE( seen.datagrams.size() == 1 );
-        CHECK( seen.datagrams[0] == "noise" );
-    }
-    SECTION("without one from another port, which isn't the server's") {
-        Responder responder(0, Responder::FROM_ELSEWHERE);
-        ebisu_dns_addr_t server = ipv4("127.0.0.1", responder.port);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( dns->ops->ask(dns, &server, (const unsigned char*)QUERY.data(), QUERY.size(), 500,
-                    Seen::take_responses, &seen, why, sizeof(why)) == EBISU_DNS_ASKED_TIMEOUT );
-        CHECK( elapsed_ms(start) >= 450 );
-        CHECK( seen.datagrams.empty() );
-        CHECK( responder.queries == 1 );
-    }
-    SECTION("for the time given, of a server that never answers") {
-        ebisu_dns_addr_t server = ipv4(SILENT, 53);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( dns->ops->ask(dns, &server, (const unsigned char*)QUERY.data(), QUERY.size(), 300,
-                    Seen::take_responses, &seen, why, sizeof(why)) == EBISU_DNS_ASKED_TIMEOUT );
-        long ms = elapsed_ms(start);
-        CHECK( ms >= 250 );
-        CHECK( ms < 3000 );
-    }
-    SECTION("for the time given, of one where nothing listens, which lwIP doesn't tell") {
-        uint16_t closed = 0;
-        {
-            int s = Responder::bound(0);
-            sockaddr_in addr;
-            socklen_t len = sizeof(addr);
-            REQUIRE( lwip_getsockname(s, (sockaddr*)&addr, &len) == 0 );
-            closed = lwip_ntohs(addr.sin_port);
-            lwip_close(s);
-        }
-        ebisu_dns_addr_t server = ipv4("127.0.0.1", closed);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( dns->ops->ask(dns, &server, (const unsigned char*)QUERY.data(), QUERY.size(), 300,
-                    Seen::take_responses, &seen, why, sizeof(why)) == EBISU_DNS_ASKED_TIMEOUT );
-        CHECK( elapsed_ms(start) >= 250 );
-    }
 #if !LWIP_IPV6
     SECTION("failing for a family lwIP is built without") {
+        char why[128] = "";
+        Seen seen;
         ebisu_dns_addr_t server;
         memset(&server, 0, sizeof(server));
         server.family = EBISU_DNS_IPV6;

@@ -21,6 +21,9 @@ if [ "${3:-}" = memcheck ]; then
     valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=1 \
         "$build/lwip_socket_contract" -r junit \
         -o "$root/test-results/junit/lwip-socket-contract-$lwip-$config-memcheck.xml"
+    valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=1 \
+        "$build/lwip_dns_contract" -r junit \
+        -o "$root/test-results/junit/lwip-dns-contract-$lwip-$config-memcheck.xml"
 else
     ctest --test-dir "$build" --output-on-failure \
         --output-junit "$root/test-results/junit/lwip-$lwip-$config.xml"

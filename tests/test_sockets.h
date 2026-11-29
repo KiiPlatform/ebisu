@@ -190,6 +190,46 @@ inline void reset_socket(socket_t s)
     lwip_close(s);
 }
 
+// A socket of UDP bound to lwIP's 127.0.0.1, at port or one of lwIP's, and
+// its port in out_port; no_socket if it couldn't be.
+inline socket_t bound_datagram_socket(uint16_t port, uint16_t* out_port)
+{
+    socket_t s = lwip_socket(AF_INET, SOCK_DGRAM, 0);
+    if (s == no_socket) {
+        return no_socket;
+    }
+    sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = lwip_htons(port);
+    addr.sin_addr.s_addr = lwip_htonl(0x7f000001u);
+    socklen_t length = sizeof(addr);
+    if (lwip_bind(s, (sockaddr*)&addr, length) != 0 ||
+            lwip_getsockname(s, (sockaddr*)&addr, &length) != 0) {
+        lwip_close(s);
+        return no_socket;
+    }
+    *out_port = lwip_ntohs(addr.sin_port);
+    return s;
+}
+
+inline int receive_datagram(socket_t s, char* buffer, size_t length, sockaddr_in* from)
+{
+    socklen_t from_length = sizeof(*from);
+    return (int)lwip_recvfrom(s, buffer, length, 0, (sockaddr*)from, &from_length);
+}
+
+inline void send_datagram(socket_t s, const char* data, size_t length, const sockaddr_in& to)
+{
+    lwip_sendto(s, data, length, 0, (const sockaddr*)&to, sizeof(to));
+}
+
+// Whether a port nothing listens on is said to refuse: lwIP isn't told.
+inline bool refusal_is_told()
+{
+    return false;
+}
+
 // While it lives, a name server of the tests' that says each name it is asked
 // doesn't exist, on lwIP's 127.0.0.1:53, set as lwIP's: lwIP 1.4's DNS client
 // asks none without one, and fails LWIP_ASSERT("dns server has no IP address
@@ -447,6 +487,53 @@ struct unanswered_port {
     }
 };
 
+// A socket of UDP bound to the loopback's 127.0.0.1, at port or one the system
+// picks, and its port in out_port; no_socket if it couldn't be.
+inline socket_t bound_datagram_socket(uint16_t port, uint16_t* out_port)
+{
+    start_sockets();
+    socket_t s = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s == no_socket) {
+        return no_socket;
+    }
+    sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address_size_t length = sizeof(addr);
+    if (bind(s, (sockaddr*)&addr, length) != 0 ||
+            getsockname(s, (sockaddr*)&addr, &length) != 0) {
+        close_socket(s);
+        return no_socket;
+    }
+    *out_port = ntohs(addr.sin_port);
+    return s;
+}
+
+inline int receive_datagram(socket_t s, char* buffer, size_t length, sockaddr_in* from)
+{
+    address_size_t from_length = sizeof(*from);
+    return (int)recvfrom(s, buffer, (int)length, 0, (sockaddr*)from, &from_length);
+}
+
+inline void send_datagram(socket_t s, const char* data, size_t length, const sockaddr_in& to)
+{
+    sendto(s, data, (int)length, 0, (const sockaddr*)&to, sizeof(to));
+}
+
+// Whether a port nothing listens on is said to refuse, as ICMP's port
+// unreachable says: wine doesn't tell it.
+inline bool refusal_is_told()
+{
+#ifdef _WIN32
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    return ntdll == nullptr || GetProcAddress(ntdll, "wine_get_version") == nullptr;
+#else
+    return true;
+#endif
+}
+
 // The system's own lookups say a name that doesn't exist is so. Of a
 // constructor of its own, so that one kept for its lifetime alone isn't taken
 // for unused.
@@ -491,5 +578,129 @@ inline void reset_socket(socket_t s)
 } // namespace test_sockets
 
 #endif // the system's sockets
+
+#include <atomic>
+#include <chrono>
+#include <string>
+#include <thread>
+
+namespace test_sockets {
+
+// A query's response, as a name server sends it: the query, with QR set and
+// the name not found.
+inline std::string response_to(const std::string& query)
+{
+    std::string response = query;
+    if (response.size() >= 4) {
+        response[2] = (char)(response[2] | 0x80);
+        response[3] = (char)((response[3] & 0xf0) | 3);
+    }
+    return response;
+}
+
+// A name server on the loopback's 127.0.0.1, the system's or lwIP's, on a port
+// of its own, which answers each query as its mode says, from a thread of its
+// own.
+struct name_server {
+    enum mode_t {
+        ANSWER,          // the response
+        NOISE_FIRST,     // a datagram that isn't it, then the response
+        LATE_NOISE,      // a datagram that isn't it, 700 ms after, and nothing else
+        FROM_ELSEWHERE,  // the response, from another port
+        SILENT           // nothing
+    };
+
+    socket_t sock = no_socket;
+    socket_t other = no_socket;
+    uint16_t port = 0;
+    mode_t mode;
+    std::atomic<bool> stop{false};
+    std::atomic<int> queries{0};
+    std::string last_query;
+    std::thread thread;
+
+    explicit name_server(mode_t m) : mode(m) {
+        uint16_t unused = 0;
+        sock = bound_datagram_socket(0, &port);
+        other = bound_datagram_socket(0, &unused);
+        if (sock != no_socket && other != no_socket) {
+            thread = std::thread([this] { serve(); });
+        }
+    }
+    ~name_server() {
+        stop = true;
+        if (thread.joinable()) {
+            thread.join();
+        }
+        if (other != no_socket) {
+            close_socket(other);
+        }
+        if (sock != no_socket) {
+            close_socket(sock);
+        }
+    }
+    name_server(const name_server&) = delete;
+    name_server& operator=(const name_server&) = delete;
+
+    bool ready() const { return thread.joinable(); }
+
+    void serve() {
+        while (!stop) {
+            if (wait_readable(sock, 50) <= 0) {
+                continue;
+            }
+            char buffer[512];
+            sockaddr_in from;
+            int got = receive_datagram(sock, buffer, sizeof(buffer), &from);
+            if (got <= 0) {
+                continue;
+            }
+            const std::string query(buffer, (size_t)got);
+            last_query = query;
+            ++queries;
+            const std::string response = response_to(query);
+            switch (mode) {
+                case ANSWER:
+                    send_datagram(sock, response.data(), response.size(), from);
+                    break;
+                case NOISE_FIRST:
+                    send_datagram(sock, "noise", 5, from);
+                    send_datagram(sock, response.data(), response.size(), from);
+                    break;
+                case LATE_NOISE: {
+                    // By the clock, rather than in so many sleeps, each of
+                    // which may take longer than asked: on Windows, 15.6 ms
+                    // for 10, which put the noise past a second.
+                    const auto when = std::chrono::steady_clock::now() +
+                        std::chrono::milliseconds(700);
+                    while (!stop && std::chrono::steady_clock::now() < when) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    }
+                    send_datagram(sock, "noise", 5, from);
+                    break;
+                }
+                case FROM_ELSEWHERE:
+                    send_datagram(other, response.data(), response.size(), from);
+                    break;
+                case SILENT:
+                    break;
+            }
+        }
+    }
+};
+
+// A port of the loopback's 127.0.0.1 nothing listens on, for UDP: one just
+// bound and let go.
+inline uint16_t unused_datagram_port()
+{
+    uint16_t port = 0;
+    socket_t s = bound_datagram_socket(0, &port);
+    if (s != no_socket) {
+        close_socket(s);
+    }
+    return port;
+}
+
+} // namespace test_sockets
 
 #endif // EBISU_TEST_SOCKETS_H
