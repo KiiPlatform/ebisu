@@ -1048,7 +1048,14 @@ static ebisu_sock_code_t polarssl_recv(
         return EBISU_SOCK_OK;
     }
     if (ret == 0 || ret == POLARSSL_ERR_SSL_PEER_CLOSE_NOTIFY || ret == POLARSSL_ERR_SSL_CONN_EOF) {
-        /* The end of the stream. */
+        /* The end of the stream, which stays the end: kept, as what
+           polarssl_recv_wait() comes to is, for each recv after it, as
+           PolarSSL fails a read after a close_notify. Not for a read of
+           nothing, whose 0 is no end. */
+        if (length_to_read > 0) {
+            sock->_kept_ret = ret;
+            sock->_has_kept = true;
+        }
         return EBISU_SOCK_OK;
     }
     if (ret == POLARSSL_ERR_NET_WANT_READ || ret == POLARSSL_ERR_NET_WANT_WRITE) {
