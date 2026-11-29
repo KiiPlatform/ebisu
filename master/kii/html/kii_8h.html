@@ -3554,7 +3554,7 @@ ebisu_logger_t*)</a>, logs at EBISU_LOG_DEBUG each it sends and receives, by its
 </div><div class="memdoc">
 
 <p>Set how long a request may take. </p>
-<p>From connecting to the end of the response, so that a server that answers a byte at a time, each within the socket's receive timeout, can't hold the request for ever. Once it has passed, the request is KII_ERR_TIMEOUT. It is checked between socket operations, so one that blocks runs to its own timeout first. A request that renews the session's token, and the request sent again after it, are timed each on its own. It applies to the push task's requests too, which try again after a timeout.</p>
+<p>From connecting to the end of the response, so that a server that answers a byte at a time, each within the socket's receive timeout, can't hold the request for ever. Once it has passed, the request is KII_ERR_TIMEOUT. khc waits for the response no longer than it, on a socket with recv_wait, as platform's ports have; a socket operation that blocks otherwise runs to its own timeout first. A request that renews the session's token, and the request sent again after it, are timed each on its own. It applies to the push task's requests too, which try again after a timeout.</p>
 <p>The HTTP client set by <a class="el" href="#a5e9b79f37ce556607a4ba482954e2a9a" title="Set the HTTP client requests are sent through.">kii_set_http()</a> times it, each request carrying it. khc does so by the monotonic_ms of the system set by <a class="elRef" href="../../khc/html/khc_8h.html#ae310e3fc9866494b832a99fb6ab050e9">khc_set_system(khc_t*,
 ebisu_system_t*)</a>: without one, a request fails with KII_ERR_FAIL, sending nothing.</p>
 <dl class="params"><dt>Parameters</dt><dd>
