@@ -572,6 +572,16 @@ struct Client {
             REQUIRE( setsockopt(tls.socket, SOL_SOCKET, option, &tv, sizeof(tv)) == 0 );
         }
     }
+    void set_connect_timeout(unsigned int seconds) {
+        ebisu_openssl_socket_set_connect_timeout(&tls, seconds);
+    }
+    // The port reads the connection's timeouts back from the system, which,
+    // under qemu-user before 5.0, can't tell them.
+    bool tells_timeouts() {
+        struct timeval found;
+        socklen_t length = sizeof(found);
+        return getsockopt(tls.socket, SOL_SOCKET, SO_RCVTIMEO, &found, &length) == 0;
+    }
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
 };
@@ -610,6 +620,11 @@ struct Client {
         ebisu_mbedtls_socket_set_clock(&tls, &clock->base);
     }
     void connected() {}
+    // The transport's, which connects.
+    void set_connect_timeout(unsigned int seconds) {
+        ebisu_posix_tcp_socket_set_connect_timeout(&tcp, seconds);
+    }
+    bool tells_timeouts() { return true; }
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
 };
@@ -644,6 +659,11 @@ struct Client {
         ebisu_polarssl_socket_set_clock(&tls, &clock->base);
     }
     void connected() {}
+    // The transport's, which connects.
+    void set_connect_timeout(unsigned int seconds) {
+        ebisu_posix_tcp_socket_set_connect_timeout(&tcp, seconds);
+    }
+    bool tells_timeouts() { return true; }
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
 };
@@ -664,6 +684,10 @@ struct Client {
     }
     ~Client() { sock->ops->close(sock); }
     void connected() {}
+    void set_connect_timeout(unsigned int seconds) {
+        ebisu_win32_tcp_socket_set_connect_timeout(&tcp, seconds);
+    }
+    bool tells_timeouts() { return true; }
     static const char* host() { return "127.0.0.1"; }
     static long refused() { return WSAECONNREFUSED; }
 };
@@ -680,6 +704,10 @@ struct Client {
     }
     ~Client() { sock->ops->close(sock); }
     void connected() {}
+    void set_connect_timeout(unsigned int seconds) {
+        ebisu_posix_tcp_socket_set_connect_timeout(&tcp, seconds);
+    }
+    bool tells_timeouts() { return true; }
     static const char* host() { return "127.0.0.1"; }
     static long refused() { return ECONNREFUSED; }
 };
@@ -831,7 +859,9 @@ TEST_CASE( "A socket's receive that times out says so, and the connection goes o
     std::string got;
     auto start = steady::now();
     CHECK( recv_once(client, 16, &got) == EBISU_SOCK_FAIL );
-    CHECK( ms_since(start) >= 1900 );
+    const long long ms = ms_since(start);
+    CHECK( ms >= 1900 );
+    CHECK( ms < 6000 );
     CHECK( got.empty() );
     REQUIRE( client.sock->ops->recv_timed_out != nullptr );
     CHECK( client.sock->ops->recv_timed_out(client.sock) );
@@ -861,9 +891,12 @@ TEST_CASE( "A socket takes its peer's close for the end of the stream" ) {
     std::string got;
     CHECK( recv_once(client, 16, &got) == EBISU_SOCK_OK );
     CHECK( got.empty() );
-    // And it stays the end.
+    // And it stays the end, which recv_wait has at once.
     CHECK( recv_once(client, 16, &got) == EBISU_SOCK_OK );
     CHECK( got.empty() );
+    if (client.sock->ops->recv_wait != nullptr) {
+        CHECK( client.sock->ops->recv_wait(client.sock, 0) );
+    }
 }
 
 TEST_CASE( "A socket says its peer reset the connection" ) {
@@ -972,6 +1005,7 @@ TEST_CASE( "A socket's recv_wait waits for something for recv to return" ) {
     auto start = steady::now();
     CHECK( !client.sock->ops->recv_wait(client.sock, 300) );
     CHECK( ms_since(start) >= 280 );
+    CHECK( ms_since(start) < 3000 );
     start = steady::now();
     CHECK( !client.sock->ops->recv_wait(client.sock, 0) );
     CHECK( ms_since(start) < 200 );
@@ -1006,6 +1040,8 @@ TEST_CASE( "A socket says why it failed to connect" ) {
         CHECK( client.sock->ops->connect(client.sock, "nowhere.invalid", 80) ==
                 EBISU_SOCK_FAIL );
         CHECK( error_of(client, &detail) == EBISU_SOCK_ERROR_DNS );
+        // The resolver's.
+        CHECK( detail != 0 );
     }
     // A socket that failed is closed as one that didn't.
     CHECK( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
@@ -1017,6 +1053,194 @@ TEST_CASE( "A socket closes without a connection" ) {
     CHECK( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
     CHECK( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
 }
+
+// Where nothing answers, connect() waited for TCP to give up, about two
+// minutes on Linux.
+TEST_CASE( "A socket gives up connecting at its connect timeout" ) {
+    INFO( KIND );
+    unanswered_port unanswered;
+    REQUIRE( unanswered.ready() );
+    Client client;
+    client.set_connect_timeout(1);
+    auto start = steady::now();
+    // The port's address alone, which a name could add others to.
+    CHECK( client.sock->ops->connect(client.sock, "127.0.0.1", unanswered.port) ==
+            EBISU_SOCK_FAIL );
+    const long long ms = ms_since(start);
+    CHECK( ms >= 900 );
+    CHECK( ms < 5000 );
+    CHECK( error_of(client) == EBISU_SOCK_ERROR_TIMEOUT );
+}
+
+TEST_CASE( "A socket's recv after recv_wait says the peer reset the connection" ) {
+    INFO( KIND );
+    Gate go;
+    Server server([&](Peer& peer) {
+        if (go.wait()) {
+            peer.reset();
+        }
+    });
+    Client client;
+    REQUIRE( connect(client, server.port()) == EBISU_SOCK_OK );
+    REQUIRE( client.sock->ops->recv_wait != nullptr );
+    go.open();
+    CHECK( client.sock->ops->recv_wait(client.sock, 5000) );
+    std::string got;
+    CHECK( recv_once(client, 16, &got) == EBISU_SOCK_FAIL );
+    CHECK( got.empty() );
+    CHECK( error_of(client) == EBISU_SOCK_ERROR_CLOSED );
+}
+
+// Over TLS, what a record held and recv didn't return is the TLS library's,
+// with nothing left for the system's socket to say.
+TEST_CASE( "A socket's recv_wait returns at once for what recv left" ) {
+    INFO( KIND );
+    Server server([](Peer& peer) {
+        peer.write("abcdef");
+        peer.read_to_end();
+    });
+    Client client;
+    REQUIRE( connect(client, server.port()) == EBISU_SOCK_OK );
+    REQUIRE( receive(client, 2) == "ab" );
+    auto start = steady::now();
+    CHECK( client.sock->ops->recv_wait(client.sock, 5000) );
+    CHECK( ms_since(start) < 1000 );
+    CHECK( receive(client, 4) == "cdef" );
+}
+
+#ifndef _WIN32
+namespace {
+
+void on_test_signal(int) {}
+
+// Signals the thread that makes it every period_ms, with a handler that has
+// SA_RESTART, as a timer, or SIGCHLD from children, would: until it goes, or
+// for 10 seconds, so that a timeout signals keep from running out fails the
+// test rather than hang it.
+struct Signaller {
+    pthread_t target;
+    std::atomic<bool> stop;
+    std::thread thread;
+    struct sigaction before;
+
+    explicit Signaller(int period_ms) : target(pthread_self()), stop(false) {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = on_test_signal;
+        sa.sa_flags = SA_RESTART;
+        sigaction(SIGUSR1, &sa, &before);
+        thread = std::thread([this, period_ms]() {
+            for (int t = 0; t < 10000 && !stop; t += period_ms) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(period_ms));
+                if (!stop) {
+                    pthread_kill(target, SIGUSR1);
+                }
+            }
+        });
+    }
+    ~Signaller() {
+        stop = true;
+        thread.join();
+        sigaction(SIGUSR1, &before, nullptr);
+    }
+};
+
+}
+
+// A socket with a timeout set fails with EINTR on a signal, SA_RESTART or not,
+// and one called again starts its timeout over: signals more often than it
+// kept it from ever running out. A TLS library takes EINTR for a read or a
+// write to try again, which took the first signal for the timeout.
+TEST_CASE( "A socket's timeouts run out though signals come meanwhile" ) {
+    INFO( KIND );
+    Gate late;
+    Gate done;
+    Server server([&](Peer& peer) {
+        if (late.wait()) {
+            peer.write("late");
+        }
+        done.wait();
+        peer.reset();
+    });
+    // 2 seconds, which an OpenSSL handshake under valgrind takes within each
+    // of its waits.
+    Client client(2, 2);
+    REQUIRE( connect(client, server.port()) == EBISU_SOCK_OK );
+    if (!client.tells_timeouts()) {
+        late.open();
+        done.open();
+        SKIP( "the system can't tell a socket's timeouts" );
+    }
+
+    SECTION("receiving") {
+        std::string got;
+        ebisu_sock_code_t code = EBISU_SOCK_OK;
+        long long ms = 0;
+        {
+            Signaller signaller(200);
+            auto start = steady::now();
+            code = recv_once(client, 16, &got);
+            ms = ms_since(start);
+        }
+        CHECK( code == EBISU_SOCK_FAIL );
+        CHECK( error_of(client) == EBISU_SOCK_ERROR_TIMEOUT );
+        CHECK( ms >= 1900 );
+        CHECK( ms < 5000 );
+    }
+
+    SECTION("receiving what comes in time") {
+        std::string got;
+        {
+            Signaller signaller(100);
+            std::thread opener([&late]() {
+                std::this_thread::sleep_for(std::chrono::milliseconds(450));
+                late.open();
+            });
+            got = receive(client, 4);
+            opener.join();
+        }
+        CHECK( got == "late" );
+    }
+
+    SECTION("sending, with the peer reading nothing") {
+        const std::string chunk(64 * 1024, 'x');
+        ebisu_sock_code_t code = EBISU_SOCK_OK;
+        long long ms = 0;
+        {
+            Signaller signaller(200);
+            // Each send that doesn't fail sends something, until the buffers
+            // are full: the one that then fails is the one timed.
+            for (int i = 0; i < 4096 && code == EBISU_SOCK_OK; ++i) {
+                size_t sent = 0;
+                auto start = steady::now();
+                code = client.sock->ops->send(client.sock, chunk.data(), chunk.size(), &sent);
+                ms = ms_since(start);
+            }
+        }
+        CHECK( code == EBISU_SOCK_FAIL );
+        CHECK( error_of(client) == EBISU_SOCK_ERROR_TIMEOUT );
+        CHECK( ms >= 1900 );
+        CHECK( ms < 5000 );
+    }
+
+    SECTION("waiting with recv_wait, for the whole of its timeout") {
+        bool ready = true;
+        long long ms = 0;
+        {
+            Signaller signaller(200);
+            auto start = steady::now();
+            ready = client.sock->ops->recv_wait(client.sock, 2000);
+            ms = ms_since(start);
+        }
+        CHECK_FALSE( ready );
+        CHECK( ms >= 1950 );
+        CHECK( ms < 5000 );
+    }
+    // The peer, which waits for neither once the case is done.
+    late.open();
+    done.open();
+}
+#endif
 
 #ifdef EBISU_TEST_TLS
 TEST_CASE( "A TLS socket refuses a certificate its CA didn't issue, or for another host" ) {
@@ -1041,6 +1265,20 @@ TEST_CASE( "A TLS socket refuses a certificate its CA didn't issue, or for anoth
     }
     Server server([](Peer&) {}, options);
     Client client;
+    CHECK( connect(client, server.port()) == EBISU_SOCK_FAIL );
+    CHECK( error_of(client) == EBISU_SOCK_ERROR_VERIFY );
+}
+
+// What the socket can't take is refused, and it checks as it did.
+TEST_CASE( "A TLS socket refuses a verify mode it can't take" ) {
+    INFO( KIND );
+    Server::Options options;
+    options.cert = pki().server("server.example.com");
+    Server server([](Peer&) {}, options);
+    Client client;
+    // A pin without one, and a mode that isn't one.
+    CHECK( !client.set_verify(EBISU_TLS_VERIFY_PIN) );
+    CHECK( !client.set_verify((ebisu_tls_verify_t)42) );
     CHECK( connect(client, server.port()) == EBISU_SOCK_FAIL );
     CHECK( error_of(client) == EBISU_SOCK_ERROR_VERIFY );
 }
@@ -1134,7 +1372,11 @@ TEST_CASE( "A TLS socket's recv_wait doesn't take a TLS 1.3 server's tickets for
     });
     Client client;
     REQUIRE( connect(client, server.port()) == EBISU_SOCK_OK );
+    auto start = steady::now();
     CHECK( !client.sock->ops->recv_wait(client.sock, 300) );
+    CHECK( ms_since(start) >= 280 );
+    CHECK( ms_since(start) < 3000 );
+    CHECK( !client.sock->ops->recv_wait(client.sock, 0) );
     go.open();
     CHECK( client.sock->ops->recv_wait(client.sock, 5000) );
     CHECK( receive(client, 4) == "data" );

@@ -486,19 +486,6 @@ TEST_CASE( "The PolarSSL socket connects, sends and receives over TLS" ) {
 }
 
 
-TEST_CASE( "The PolarSSL socket is used again once closed" ) {
-    Config config;
-    TlsServer server(pki().server(), echo, 2);
-    Client client(&config.tls);
-    for (int i = 0; i < 2; ++i) {
-        REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        client.send("again");
-        CHECK( client.recv(64) == "again" );
-        CHECK( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
-    }
-    CHECK( server.handshakes == 2 );
-}
-
 TEST_CASE( "The PolarSSL socket refuses a certificate its configuration's CA didn't issue" ) {
     Config config;
     TlsServer server(pki().server("localhost", pki().now - DAY, pki().now + DAY, true), nothing);
@@ -839,44 +826,6 @@ TEST_CASE( "The PolarSSL socket's receive times out, and the connection goes on"
     CHECK_FALSE( client.sock->ops->recv_timed_out(client.sock) );
 }
 
-TEST_CASE( "The PolarSSL socket takes the end of the stream" ) {
-    Config config;
-    SECTION("a close_notify") {
-        TlsServer server(pki().server(), [](SSL* ssl, int) {
-            SSL_write(ssl, "bye", 3);
-            SSL_shutdown(ssl);
-        });
-        Client client(&config.tls);
-        REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        CHECK( client.recv(64) == "bye" );
-        ebisu_sock_code_t code;
-        CHECK( client.recv(64, &code).empty() );
-        CHECK( code == EBISU_SOCK_OK );
-        // And it stays the end, as PolarSSL would otherwise fail a read
-        // after it.
-        CHECK( client.recv(64, &code).empty() );
-        CHECK( code == EBISU_SOCK_OK );
-        CHECK( client.sock->ops->recv_wait(client.sock, 0) );
-    }
-    SECTION("the end of the TCP stream, without a close_notify") {
-        TlsServer server(pki().server(), [](SSL* ssl, int fd) {
-            SSL_write(ssl, "bye", 3);
-            shutdown(fd, SHUT_RDWR);
-        });
-        Client client(&config.tls);
-        REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        CHECK( client.recv(64) == "bye" );
-        ebisu_sock_code_t code;
-        CHECK( client.recv(64, &code).empty() );
-        CHECK( code == EBISU_SOCK_OK );
-        // And it stays the end, as PolarSSL would otherwise fail a read
-        // after it.
-        CHECK( client.recv(64, &code).empty() );
-        CHECK( code == EBISU_SOCK_OK );
-        CHECK( client.sock->ops->recv_wait(client.sock, 0) );
-    }
-}
-
 // A read of nothing returns nothing, which is no end of the stream: what comes
 // after it is read as ever.
 TEST_CASE( "The PolarSSL socket's recv of no bytes isn't the end of the stream" ) {
@@ -1079,49 +1028,6 @@ TEST_CASE( "The PolarSSL socket over a socket without recv_wait has none" ) {
     ebisu_polarssl_socket_t tls;
     ebisu_polarssl_socket_init(&tls, &tcp.base, &config.tls);
     CHECK( tls.base.ops->recv_wait == nullptr );
-}
-
-TEST_CASE( "The PolarSSL socket's send to a peer that has gone fails" ) {
-    Config config;
-    std::atomic<bool> gone(false);
-    TlsServer server(pki().server(), [&gone](SSL*, int fd) {
-        // Reset as the server closes it, so that sends fail at once.
-        linger reset = { 1, 0 };
-        setsockopt(fd, SOL_SOCKET, SO_LINGER, &reset, sizeof(reset));
-        gone = true;
-    });
-    Client client(&config.tls);
-    REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-    REQUIRE( wait_for(gone) );
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    ebisu_sock_code_t code = EBISU_SOCK_OK;
-    for (int i = 0; i < 100 && code == EBISU_SOCK_OK; ++i) {
-        size_t sent = 0;
-        code = client.sock->ops->send(client.sock, "data", 4, &sent);
-    }
-    REQUIRE( code == EBISU_SOCK_FAIL );
-    CHECK( client.error() == EBISU_SOCK_ERROR_CLOSED );
-}
-
-TEST_CASE( "The PolarSSL socket says why connecting failed, as the socket under it says" ) {
-    Config config;
-    Client client(&config.tls);
-    SECTION("an address that refuses") {
-        // A port no one listens on: one a server had.
-        uint16_t port;
-        {
-            TlsServer server(pki().server(), nothing, 0);
-            port = server.port;
-        }
-        REQUIRE( client.connect(port, "127.0.0.1") == EBISU_SOCK_FAIL );
-        long detail = 0;
-        CHECK( client.error(&detail) == EBISU_SOCK_ERROR_CONNECT );
-        CHECK( detail == ECONNREFUSED );
-    }
-    SECTION("a host that doesn't resolve") {
-        REQUIRE( client.connect(443, "no-such-host.invalid") == EBISU_SOCK_FAIL );
-        CHECK( client.error() == EBISU_SOCK_ERROR_DNS );
-    }
 }
 
 TEST_CASE( "The PolarSSL socket fails a handshake with a server that doesn't speak TLS" ) {
