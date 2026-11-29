@@ -2,6 +2,7 @@
 #include "ebisu_openssl.h"
 #include "ebisu_posix.h"
 #include "ebisu_server_clock.h"
+#include "test_sockets.h"
 
 #include <openssl/err.h>
 #include <openssl/pem.h>
@@ -1321,14 +1322,17 @@ TEST_CASE( "The OpenSSL socket tries each of the host's addresses" ) {
 // Where nothing answers, connect() waited for TCP to give up, about two
 // minutes on Linux, unless a send timeout cut it short.
 TEST_CASE( "The OpenSSL socket gives up connecting at its connect timeout" ) {
+    test_sockets::unanswered_port unanswered;
+    REQUIRE( unanswered.ready() );
     ebisu_openssl_socket_t sock;
     ebisu_openssl_socket_init(&sock, 0, 0);
     ebisu_openssl_socket_set_connect_timeout(&sock, 1);
     auto start = std::chrono::steady_clock::now();
-    // TEST-NET-1, which nothing answers on.
-    CHECK( sock.base.ops->connect(&sock.base, "192.0.2.1", 443) == EBISU_SOCK_FAIL );
-    auto elapsed = std::chrono::steady_clock::now() - start;
-    CHECK( std::chrono::duration_cast<std::chrono::seconds>(elapsed).count() < 5 );
+    CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", unanswered.port) == EBISU_SOCK_FAIL );
+    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - start).count();
+    CHECK( elapsed >= 900 );
+    CHECK( elapsed < 5000 );
 }
 
 TEST_CASE( "The OpenSSL socket fails on a host that doesn't resolve" ) {
@@ -1391,10 +1395,15 @@ TEST_CASE( "The OpenSSL socket says why it failed" ) {
     }
 
     SECTION("an address that doesn't answer in time") {
+        test_sockets::unanswered_port unanswered;
+        REQUIRE( unanswered.ready() );
         ebisu_openssl_socket_set_connect_timeout(&sock, 1);
-        // TEST-NET-1, which nothing answers on.
-        REQUIRE( sock.base.ops->connect(&sock.base, "192.0.2.1", 443) == EBISU_SOCK_FAIL );
-        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+        REQUIRE( sock.base.ops->connect(&sock.base, "127.0.0.1", unanswered.port) ==
+                EBISU_SOCK_FAIL );
+        const ebisu_sock_error_t why = last_error(&sock, &detail);
+        INFO( "detail " << detail << " (" << strerror((int)detail) << ")" );
+        CHECK( why == EBISU_SOCK_ERROR_TIMEOUT );
+        CHECK( detail == 0 );
     }
 
     SECTION("a certificate refused, with why") {
