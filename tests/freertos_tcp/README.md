@@ -29,8 +29,10 @@ board's support is the [FreeRTOS sample's](../../tio/freertos-sample/board/board
 - **A reset:** a server that resets the connection, for which a receive fails
   as closed, and logs it, and so do the next receive and a send.
 - **Connecting fails:**
-  - to a port nothing listens on, which QEMU's user-mode networking leaves
-    unanswered rather than refuse, within the connect timeout, as a timeout;
+  - to a port nothing listens on, which the host refuses and QEMU's user-mode
+    networking resets, at once, as a refusal;
+  - to a port that doesn't answer, a listener whose queue is full, within the
+    connect timeout, as a timeout;
   - for a host that doesn't resolve, as QEMU's DNS server passes the lookup to
     the host's resolver.
   - Each failure is logged.
