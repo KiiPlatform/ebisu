@@ -114,7 +114,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a296b0ef7f8cc3e9047a903bc31d7dd8e" id="r_a296b0ef7f8cc3e9047a903bc31d7dd8e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a296b0ef7f8cc3e9047a903bc31d7dd8e">ebisu_mosquitto_mqtt_set_cb_set_up</a> (<a class="el" href="structebisu__mosquitto__mqtt__t.html">ebisu_mosquitto_mqtt_t</a> *mqtt, <a class="el" href="#ab6153402f371332f219f7fa4029119fa">EBISU_MOSQUITTO_CB_SET_UP</a> cb, void *userdata)</td></tr>
 <tr class="memdesc:a296b0ef7f8cc3e9047a903bc31d7dd8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the callback that sets up each connection's libmosquitto client.  <br /></td></tr>
 <tr class="memitem:ae362aa07488362681c7784ba6ecbb9fc" id="r_ae362aa07488362681c7784ba6ecbb9fc"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae362aa07488362681c7784ba6ecbb9fc">ebisu_mosquitto_mqtt_set_timeout</a> (<a class="el" href="structebisu__mosquitto__mqtt__t.html">ebisu_mosquitto_mqtt_t</a> *mqtt, uint32_t timeout_ms)</td></tr>
-<tr class="memdesc:ae362aa07488362681c7784ba6ecbb9fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how long connect waits for CONNACK, and subscribe for SUBACK.  <br /></td></tr>
+<tr class="memdesc:ae362aa07488362681c7784ba6ecbb9fc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how long connect waits for its connection and CONNACK, and subscribe for SUBACK.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>An MQTT client over libmosquitto, for a platform that has it: an <a class="elRef" href="../../core/html/structebisu__mqtt__t.html">ebisu_mqtt_t</a>, as core's <a class="elRef" href="../../core/html/ebisu__mqtt_8h.html">ebisu_mqtt.h</a> describes, which kii's push task and tio's handler take in place of kmqtt.</p>
@@ -288,8 +288,8 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>Sets how long connect waits for CONNACK, and subscribe for SUBACK. </p>
-<p>libmosquitto's own connect, which looks the host up and connects, waits as long as the system does.</p>
+<p>Sets how long connect waits for its connection and CONNACK, and subscribe for SUBACK. </p>
+<p>connect's timeout counts from its call, and bounds all of it but looking the host up, which libmosquitto does as long as the C library does: as /etc/resolv.conf's timeout and attempts say, on Linux. Of the host's addresses, it connects to the first one a connection to begins to: one whose connection fails at once is passed over, as libmosquitto does, but not one that refuses it later or doesn't answer.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">mqtt</td><td>The client. </td></tr>
