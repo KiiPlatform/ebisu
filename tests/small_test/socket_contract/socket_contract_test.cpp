@@ -535,10 +535,18 @@ struct Client {
     ebisu_openssl_tls_t config;
     ebisu_openssl_socket_t tls;
     ebisu_socket_t* sock;
+    unsigned int to_recv;
+    unsigned int to_send;
 
-    explicit Client(unsigned int to_recv = 5, unsigned int to_send = 5) {
+    // The socket's receive and send timeouts bound each wait within the
+    // handshake too, which under valgrind, on a slow machine, takes longer
+    // than some cases' short ones: it connects with longer, and the case's
+    // are the socket's once it has, as connected() sets them, which the
+    // socket reads back for each send and receive.
+    explicit Client(unsigned int to_recv = 5, unsigned int to_send = 5)
+        : to_recv(to_recv), to_send(to_send) {
         REQUIRE( ebisu_openssl_tls_init(&config, ca_file(), nullptr, nullptr) );
-        ebisu_openssl_socket_init(&tls, to_recv, to_send);
+        ebisu_openssl_socket_init(&tls, 30, 30);
         // Connecting, the handshake included, to a deadline of its own, rather
         // than the send timeout, which bounds it unless set and which some
         // cases keep short: under valgrind, on a slow machine, the handshake
@@ -557,6 +565,12 @@ struct Client {
     }
     void set_clock(FixedClock* clock) {
         ebisu_openssl_socket_set_clock(&tls, &clock->base);
+    }
+    void connected() {
+        for (int option : { SO_RCVTIMEO, SO_SNDTIMEO }) {
+            timeval tv = { (time_t)(option == SO_RCVTIMEO ? to_recv : to_send), 0 };
+            REQUIRE( setsockopt(tls.socket, SOL_SOCKET, option, &tv, sizeof(tv)) == 0 );
+        }
     }
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
@@ -595,6 +609,7 @@ struct Client {
     void set_clock(FixedClock* clock) {
         ebisu_mbedtls_socket_set_clock(&tls, &clock->base);
     }
+    void connected() {}
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
 };
@@ -628,6 +643,7 @@ struct Client {
     void set_clock(FixedClock* clock) {
         ebisu_polarssl_socket_set_clock(&tls, &clock->base);
     }
+    void connected() {}
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
 };
@@ -647,6 +663,7 @@ struct Client {
         sock = &tcp.base;
     }
     ~Client() { sock->ops->close(sock); }
+    void connected() {}
     static const char* host() { return "127.0.0.1"; }
     static long refused() { return WSAECONNREFUSED; }
 };
@@ -662,14 +679,20 @@ struct Client {
         sock = &tcp.base;
     }
     ~Client() { sock->ops->close(sock); }
+    void connected() {}
     static const char* host() { return "127.0.0.1"; }
     static long refused() { return ECONNREFUSED; }
 };
 #endif
 
+// Connects as a case's client does: with its timeouts once connected.
 ebisu_sock_code_t connect(Client& client, uint16_t port)
 {
-    return client.sock->ops->connect(client.sock, Client::host(), port);
+    ebisu_sock_code_t code = client.sock->ops->connect(client.sock, Client::host(), port);
+    if (code == EBISU_SOCK_OK) {
+        client.connected();
+    }
+    return code;
 }
 
 // Why the socket's last operation failed, and its detail.
