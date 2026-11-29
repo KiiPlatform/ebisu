@@ -150,7 +150,8 @@ Enumerations</h2></td></tr>
 <tr class="memdesc:a87249a7f26fd09c560c84470dd9cf721"><td class="mdescLeft">&#160;</td><td class="mdescRight">How a TLS socket checks the server's certificate.  <a href="#a87249a7f26fd09c560c84470dd9cf721">More...</a><br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>Provides socket abstraction. </p>
+<div class="textblock"><p>A socket: a connection to a server over TCP, plain or over TLS.</p>
+<p>khc and kmqtt connect through one, and so can an application, for a protocol of its own: each of the platform's sockets is an <a class="el" href="structebisu__socket__t.html" title="A socket.">ebisu_socket_t</a>, whose operations anyone may call, in the order a connection takes: connect, then send and recv as the protocol has it, then close. The platform's ports have sockets of plain TCP, POSIX's, Win32's, lwIP's and FreeRTOS-Plus-TCP's, and over TLS, OpenSSL's, mbedTLS's, PolarSSL's and Schannel's. They don't depend on khc or kmqtt: an application that gives kii and tio HTTP and MQTT clients of other libraries can still connect its own sockets through them. </p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="af6e42460441a6c5a4a33d9086aba41e0" name="af6e42460441a6c5a4a33d9086aba41e0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af6e42460441a6c5a4a33d9086aba41e0">&#9670;&#160;</a></span>ebisu_socket_ops_t</h2>
@@ -165,7 +166,7 @@ Enumerations</h2></td></tr>
 </div><div class="memdoc">
 
 <p>What a socket does. </p>
-<p>Applications implement these for the target environment, doing TLS inside them unless the connection is insecure. See <a class="el" href="ebisu__object_8h.html" title="How ebisu calls the objects an application gives it.">ebisu_object.h</a> for how self leads to the socket's state. </p>
+<p>The platform's ports implement these, and an application can for an environment of its own, doing TLS inside them unless the connection is insecure. khc and kmqtt call them, and so can an application, for a protocol of its own. See <a class="el" href="ebisu__object_8h.html" title="How ebisu calls the objects an application gives it.">ebisu_object.h</a> for how self leads to the socket's state. </p>
 
 </div>
 </div>
@@ -207,7 +208,7 @@ Enumerations</h2></td></tr>
 <tr><td class="fieldname"><a id="a7b634b2cbb6bc4349dab223fbee058baa914e89bcb40f7ddc05c46892a3150874" name="a7b634b2cbb6bc4349dab223fbee058baa914e89bcb40f7ddc05c46892a3150874"></a>EBISU_SOCK_FAIL&#160;</td><td class="fielddoc"><p>Return this code when operation failed. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a7b634b2cbb6bc4349dab223fbee058baa3d0e5d85e07a8c0918b3b24ceaa53a44" name="a7b634b2cbb6bc4349dab223fbee058baa3d0e5d85e07a8c0918b3b24ceaa53a44"></a>EBISU_SOCK_AGAIN&#160;</td><td class="fielddoc"><p>Return this code when operation is in progress. </p>
-<p>This code is used when the underlying socket is non-blocking mode. The operation is called again with the same arguments until it returns EBISU_SOCK_OK or EBISU_SOCK_FAIL. A request khc gives up on meanwhile, as it timed out or was cancelled, calls close instead, whichever operation returned this, connect included. </p>
+<p>This code is used when the underlying socket is non-blocking mode, as the mbedTLS and PolarSSL sockets can be over a transport that doesn't block. The operation is called again with the same arguments until it returns EBISU_SOCK_OK or EBISU_SOCK_FAIL. A caller that gives up meanwhile calls close instead, whichever operation returned this, connect included: as khc does for a request that timed out or was cancelled. </p>
 </td></tr>
 </table>
 

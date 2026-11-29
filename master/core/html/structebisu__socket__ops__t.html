@@ -102,7 +102,7 @@ Data Fields</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a socket does. </p>
-<p>Applications implement these for the target environment, doing TLS inside them unless the connection is insecure. See <a class="el" href="ebisu__object_8h.html" title="How ebisu calls the objects an application gives it.">ebisu_object.h</a> for how self leads to the socket's state. </p>
+<p>The platform's ports implement these, and an application can for an environment of its own, doing TLS inside them unless the connection is insecure. khc and kmqtt call them, and so can an application, for a protocol of its own. See <a class="el" href="ebisu__object_8h.html" title="How ebisu calls the objects an application gives it.">ebisu_object.h</a> for how self leads to the socket's state. </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Field Documentation</h2>
 <a id="afab911ce1025829b38f7df1096e67e7b" name="afab911ce1025829b38f7df1096e67e7b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afab911ce1025829b38f7df1096e67e7b">&#9670;&#160;</a></span>close</h2>
@@ -163,7 +163,7 @@ Data Fields</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Why the last operation that returned EBISU_SOCK_FAIL failed. </p>
-<p>Optional. khc asks it right after such a failure of connect, send or recv, before closing the socket, and khc_get_sock_error() gives the answer. An application can ask its MQTT socket from the callback set by kii_set_cb_mqtt_event().</p>
+<p>Optional. Asked right after such a failure of connect, send or recv, before closing the socket. khc asks it so, and khc_get_sock_error() gives the answer. An application can ask its MQTT socket from the callback set by kii_set_cb_mqtt_event(), and a socket of its own after a failure of its own.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">self</td><td>The socket. </td></tr>
@@ -214,7 +214,7 @@ Data Fields</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Whether the last receive failed because its timeout ran out. </p>
-<p>Optional, and asked only by an MQTT client, such as kmqtt. Its recv returns EBISU_SOCK_FAIL both when its receive timeout runs out with nothing received, which is routine on an idle connection, and when the connection is lost. This tells the two apart. It is called right after such an EBISU_SOCK_FAIL, before any other operation on the socket. See kmqtt_set_socket() for what kmqtt does with the answer, and without one.</p>
+<p>Optional. ebisu asks it only of an MQTT client's socket, such as kmqtt's, and an application can of a socket of its own. Its recv returns EBISU_SOCK_FAIL both when its receive timeout runs out with nothing received, which is routine on an idle connection, and when the connection is lost. This tells the two apart. It is called right after such an EBISU_SOCK_FAIL, before any other operation on the socket. See kmqtt_set_socket() for what kmqtt does with the answer, and without one.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">self</td><td>The socket. </td></tr>
@@ -238,7 +238,7 @@ Data Fields</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Waits for recv to have something to return. </p>
-<p>Optional. kmqtt waits with it for the next packet as long as its wait is asked to, which kii's push task, when kii_mqtt_publish() may give it a message to send, asks a little at a time, rather than in a recv that can last the receive timeout, so that a message given meanwhile is sent soon: without it, kmqtt waits in recv. khc asks it, with a timeout of 0, before each part of a request it sends, and after a send that failed, for a response the server sent before the request ended, which it then reads, as RFC 9112, section 9.5, has a client do: without it, khc reads once the request is sent. It is called from the task that calls the other operations, never at the same time as one.</p>
+<p>Optional, and for any caller: of ebisu's, kmqtt waits with it for the next packet as long as its wait is asked to, which kii's push task, when kii_mqtt_publish() may give it a message to send, asks a little at a time, rather than in a recv that can last the receive timeout, so that a message given meanwhile is sent soon: without it, kmqtt waits in recv. khc asks it, with a timeout of 0, before each part of a request it sends, and after a send that failed, for a response the server sent before the request ended, which it then reads, as RFC 9112, section 9.5, has a client do: without it, khc reads once the request is sent. It is called from the task that calls the other operations, never at the same time as one.</p>
 <p>It returns once recv would return without waiting: with data, counting what the socket has received and not yet returned, such as decrypted TLS data, with the end of the stream, or with a failure. What carries no data isn't any of these, such as a TLS record without any, a TLS 1.3 server's session tickets among them, or part of a record: the socket reads it without waiting, and goes on waiting. Waiting must not change what recv then returns, the end of the stream or a failure it came to included.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
