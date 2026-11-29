@@ -244,8 +244,14 @@ static ebisu_sock_code_t tcp_recv(ebisu_socket_t* self, char* buffer, size_t len
         return fail_with(sock, EBISU_SOCK_ERROR_TIMEOUT, 0);
     }
     if (ret == -pdFREERTOS_ERRNO_ENOTCONN) {
-        /* The peer closed or reset the connection: the end of the stream. */
-        return EBISU_SOCK_OK;
+        /* The peer closed its side, which leaves the connection in CLOSE_WAIT:
+           the end of the stream. Or it reset the connection, which
+           FreeRTOS-Plus-TCP closes: the connection lost. */
+        if (FreeRTOS_connstatus(sock->_socket) != (BaseType_t)eCLOSED) {
+            return EBISU_SOCK_OK;
+        }
+        log_to(sock->_logger, EBISU_LOG_ERROR, "failed to receive: the peer reset the connection");
+        return fail_with(sock, EBISU_SOCK_ERROR_CLOSED, (long)-ret);
     }
     log_to(sock->_logger, EBISU_LOG_ERROR, "failed to receive: %ld", (long)-ret);
     return fail_with(sock, EBISU_SOCK_ERROR_OTHER, (long)-ret);
