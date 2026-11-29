@@ -449,6 +449,14 @@ keeps the handle for the client alone while it is in use.
     kii_set_http(&kii, &http.base);
 ```
 
+The request's timeout bounds looking the host up only with a libcurl that
+resolves names itself, with its threaded resolver or c-ares, as `curl -V`'s
+`AsynchDNS` says: the client asks for no signals, `CURLOPT_NOSIGNAL`, which
+the application's other threads would get. With the system's resolver alone,
+a lookup takes as long as the C library's does, and the request's timeout,
+which counts from its start, ends the request only once the lookup has
+returned.
+
 It is built where CMake finds libcurl. Built with `-DEBISU_KHC=OFF`, ebisu
 leaves khc out, which the application then doesn't link.
 

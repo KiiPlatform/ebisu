@@ -43,6 +43,14 @@ typedef struct ebisu_curl_http_t {
  * application set stays as it set it, so it isn't to set those, nor use the
  * handle for anything else while the client is in use.
  *
+ * Its timeouts are without signals, CURLOPT_NOSIGNAL, which the application's
+ * other threads would get. So the request's timeout bounds looking the host up
+ * only where libcurl has a resolver of its own that it can stop, its threaded
+ * one or c-ares: where `curl -V` says AsynchDNS. With the system's resolver
+ * alone, a lookup takes as long as the C library's does, as /etc/resolv.conf's
+ * timeout and attempts say on Linux: the request's timeout, which counts from
+ * its start, ends the request only once the lookup has returned.
+ *
  * \param [out] http The client.
  * \param [in] curl The easy handle, from curl_easy_init(), which has to
  * outlive the client.
