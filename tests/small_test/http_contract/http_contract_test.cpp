@@ -516,6 +516,9 @@ struct KhcClient {
     // What a connection closed before the final response fails the request
     // with.
     static ebisu_http_code_t closed_early() { return EBISU_HTTP_ERR_RECV; }
+    // How much later than its timeout a request the server doesn't answer may
+    // end, beyond what a busy machine adds.
+    static std::chrono::milliseconds timeout_late() { return std::chrono::milliseconds(0); }
 };
 
 #ifdef EBISU_TEST_CURL
@@ -539,6 +542,7 @@ struct CurlClient {
     static long refused() { return SOCKET_REFUSED; }
     static bool keeps_header_order() { return true; }
     static ebisu_http_code_t closed_early() { return EBISU_HTTP_ERR_RECV; }
+    static std::chrono::milliseconds timeout_late() { return std::chrono::milliseconds(0); }
 };
 #endif
 
@@ -577,6 +581,8 @@ struct WinHttpClient {
     // one, as ebisu_winhttp.h has it.
     static bool keeps_header_order() { return false; }
     static ebisu_http_code_t closed_early() { return EBISU_HTTP_ERR_INVALID_RESPONSE; }
+    // WinHTTP checks its timeouts every 4 seconds, as ebisu_winhttp.h has it.
+    static std::chrono::milliseconds timeout_late() { return std::chrono::milliseconds(4000); }
 };
 #endif
 
@@ -1059,7 +1065,7 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client says why a request failed", "[http]", C
         CHECK( timed_out == EBISU_HTTP_ERR_TIMEOUT );
         auto took = std::chrono::steady_clock::now() - start;
         CHECK( took >= std::chrono::milliseconds(250) );
-        CHECK( took < std::chrono::seconds(5) );
+        CHECK( took < std::chrono::seconds(5) + TestType::timeout_late() );
         CHECK( out.status == 0 );
     }
 }
