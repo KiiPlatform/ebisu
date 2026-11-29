@@ -15,6 +15,8 @@
 #include <ws2tcpip.h>
 #endif
 
+#include "test_sockets.h"
+
 #include <ebisu_http.h>
 #include <khc.h>
 #ifdef _WIN32
@@ -54,50 +56,7 @@
 namespace {
 
 // The servers' sockets, as Winsock or POSIX has them.
-#ifdef _WIN32
-using socket_t = SOCKET;
-const socket_t no_socket = INVALID_SOCKET;
-using address_size_t = int;
-const int send_flags = 0;
-
-void close_socket(socket_t s) {
-    closesocket(s);
-}
-
-// Whether s is readable within ms.
-int wait_readable(socket_t s, int ms) {
-    WSAPOLLFD p = { s, POLLRDNORM, 0 };
-    return WSAPoll(&p, 1, ms);
-}
-
-// Winsock, started once, as an application starts it for the port's socket.
-void start_sockets() {
-    static struct Winsock {
-        Winsock() {
-            WSADATA data;
-            WSAStartup(MAKEWORD(2, 2), &data);
-        }
-        ~Winsock() { WSACleanup(); }
-    } winsock;
-}
-#else
-using socket_t = int;
-const socket_t no_socket = -1;
-using address_size_t = socklen_t;
-const int send_flags = MSG_NOSIGNAL;
-
-void close_socket(socket_t s) {
-    close(s);
-}
-
-int wait_readable(socket_t s, int ms) {
-    pollfd p = { s, POLLIN, 0 };
-    return poll(&p, 1, ms);
-}
-
-void start_sockets() {
-}
-#endif
+using namespace test_sockets;
 
 // Whether a and b are the same, their case aside.
 bool same_text(const std::string& a, const char* b) {

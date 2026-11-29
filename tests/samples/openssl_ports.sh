@@ -101,6 +101,7 @@ gcc "${cflags[@]}" "${inc[@]}" -c /src/core/src/ebisu_log.c -o log.o
 gcc "${cflags[@]}" "${inc[@]}" -c /src/core/src/ebisu_server_clock.c -o server_clock.o
 gcc "${cflags[@]}" "${inc[@]}" -c /src/platform/openssl/src/ebisu_openssl.c -o openssl.o
 gcc "${cflags[@]}" "${inc[@]}" -c /src/platform/posix/src/ebisu_posix.c -o posix.o
+gcc "${cflags[@]}" "${inc[@]}" -c /src/platform/posix/src/ebisu_posix_tcp.c -o posix_tcp.o
 
 # Catch2, as tests/CMakeLists.txt builds it: once, and its main() apart.
 g++ -std=c++14 -DCATCH_AMALGAMATED_CUSTOM_MAIN -I/src/tests -c /src/tests/catch_amalgamated.cpp \
@@ -111,6 +112,16 @@ g++ -std=c++14 "${tinc[@]}" -c /src/tests/small_test/tio/posix_test.cpp -o posix
 g++ catch_main.o catch.o openssl_test.o clock.o dns.o log.o openssl.o posix.o server_clock.o \
     "${libs[@]}" -o openssl_test
 g++ catch_main.o catch.o posix_test.o posix.o clock.o -lpthread -o posix_test
+# What every socket does, tests/small_test/socket_contract, on the OpenSSL
+# port's socket and the POSIX port's of plain TCP.
+g++ -std=c++14 "${tinc[@]}" -DEBISU_TEST_SOCKET_OPENSSL \
+    -c /src/tests/small_test/socket_contract/socket_contract_test.cpp -o contract_openssl.o
+g++ catch_main.o catch.o contract_openssl.o clock.o dns.o log.o openssl.o posix.o \
+    server_clock.o "${libs[@]}" -o contract_openssl
+g++ -std=c++14 "${tinc[@]}" -c /src/tests/small_test/socket_contract/socket_contract_test.cpp \
+    -o contract_posix.o
+g++ catch_main.o catch.o contract_posix.o clock.o dns.o log.o posix.o posix_tcp.o \
+    -lpthread -o contract_posix
 # And without logging, as -DEBISU_LOG=OFF builds it, whose test checks that
 # nothing is logged.
 gcc "${cflags[@]}" -DEBISU_NO_LOG "${inc[@]}" -c /src/platform/openssl/src/ebisu_openssl.c \
@@ -126,3 +137,7 @@ echo "OpenSSL port, without logging:"
 timeout 300 ./openssl_no_log_test
 echo "POSIX port:"
 timeout 120 ./posix_test
+echo "What every socket does, the OpenSSL port's:"
+timeout 300 ./contract_openssl
+echo "What every socket does, the POSIX port's:"
+timeout 300 ./contract_posix
