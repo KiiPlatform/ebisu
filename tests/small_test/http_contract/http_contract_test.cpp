@@ -1,6 +1,7 @@
 // What every HTTP client does, as core's ebisu_http.h has it, whichever it is:
-// khc over the POSIX port's socket, and where libcurl is, platform's client
-// over it. Each case runs on each, against an HTTP server of the test's own on
+// khc over the POSIX port's socket, or on Windows the Win32 port's, platform's
+// client over libcurl where libcurl is, and on Windows platform's client over
+// WinHTTP. Each case runs on each, against an HTTP server of the test's own on
 // 127.0.0.1, which reads each request whole and answers as the case says.
 //
 // What a client does of its own, such as khc's buffers and how it reads a
@@ -8,18 +9,33 @@
 
 #include "catch_amalgamated.hpp"
 
+#ifdef _WIN32
+// Before windows.h, which the ports' headers include.
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#endif
+
 #include <ebisu_http.h>
-#include <ebisu_posix.h>
 #include <khc.h>
+#ifdef _WIN32
+#include <ebisu_win32.h>
+#else
+#include <ebisu_posix.h>
+#endif
 #ifdef EBISU_TEST_CURL
 #include <ebisu_curl.h>
 #endif
+#ifdef EBISU_TEST_WINHTTP
+#include <ebisu_winhttp.h>
+#endif
 
+#ifndef _WIN32
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -31,11 +47,70 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+#include <ctype.h>
 #include <errno.h>
 #include <string.h>
-#include <strings.h>
 
 namespace {
+
+// The servers' sockets, as Winsock or POSIX has them.
+#ifdef _WIN32
+using socket_t = SOCKET;
+const socket_t no_socket = INVALID_SOCKET;
+using address_size_t = int;
+const int send_flags = 0;
+
+void close_socket(socket_t s) {
+    closesocket(s);
+}
+
+// Whether s is readable within ms.
+int wait_readable(socket_t s, int ms) {
+    WSAPOLLFD p = { s, POLLRDNORM, 0 };
+    return WSAPoll(&p, 1, ms);
+}
+
+// Winsock, started once, as an application starts it for the port's socket.
+void start_sockets() {
+    static struct Winsock {
+        Winsock() {
+            WSADATA data;
+            WSAStartup(MAKEWORD(2, 2), &data);
+        }
+        ~Winsock() { WSACleanup(); }
+    } winsock;
+}
+#else
+using socket_t = int;
+const socket_t no_socket = -1;
+using address_size_t = socklen_t;
+const int send_flags = MSG_NOSIGNAL;
+
+void close_socket(socket_t s) {
+    close(s);
+}
+
+int wait_readable(socket_t s, int ms) {
+    pollfd p = { s, POLLIN, 0 };
+    return poll(&p, 1, ms);
+}
+
+void start_sockets() {
+}
+#endif
+
+// Whether a and b are the same, their case aside.
+bool same_text(const std::string& a, const char* b) {
+    if (a.size() != strlen(b)) {
+        return false;
+    }
+    for (size_t i = 0; i < a.size(); ++i) {
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) {
+            return false;
+        }
+    }
+    return true;
+}
 
 // A request as the server read it.
 struct Received {
@@ -47,7 +122,7 @@ struct Received {
     // The value of the header of that name, its case aside, or "" if none.
     std::string header(const char* name) const {
         for (const auto& h : headers) {
-            if (strcasecmp(h.first.c_str(), name) == 0) {
+            if (same_text(h.first, name)) {
                 return h.second;
             }
         }
@@ -55,7 +130,7 @@ struct Received {
     }
     bool has(const char* name) const {
         for (const auto& h : headers) {
-            if (strcasecmp(h.first.c_str(), name) == 0) {
+            if (same_text(h.first, name)) {
                 return true;
             }
         }
@@ -81,26 +156,35 @@ Reply reply(const std::string& bytes, bool close = false) {
 
 class Server {
 public:
-    Server() {
-        listener_ = socket(AF_INET, SOCK_STREAM, 0);
-        REQUIRE( listener_ >= 0 );
-        int on = 1;
-        setsockopt(listener_, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
-        sockaddr_in addr;
+    // On 127.0.0.1, or on ::1.
+    explicit Server(bool ipv6 = false) {
+        start_sockets();
+        listener_ = socket(ipv6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
+        REQUIRE( listener_ != no_socket );
+        sockaddr_storage addr;
         memset(&addr, 0, sizeof(addr));
-        addr.sin_family = AF_INET;
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        REQUIRE( bind(listener_, (sockaddr*)&addr, sizeof(addr)) == 0 );
+        address_size_t len;
+        if (ipv6) {
+            sockaddr_in6* in6 = (sockaddr_in6*)&addr;
+            in6->sin6_family = AF_INET6;
+            in6->sin6_addr = in6addr_loopback;
+            len = sizeof(*in6);
+        } else {
+            sockaddr_in* in = (sockaddr_in*)&addr;
+            in->sin_family = AF_INET;
+            in->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            len = sizeof(*in);
+        }
+        REQUIRE( bind(listener_, (sockaddr*)&addr, len) == 0 );
         REQUIRE( listen(listener_, 8) == 0 );
-        socklen_t len = sizeof(addr);
         REQUIRE( getsockname(listener_, (sockaddr*)&addr, &len) == 0 );
-        port_ = ntohs(addr.sin_port);
+        port_ = ntohs(ipv6 ? ((sockaddr_in6*)&addr)->sin6_port : ((sockaddr_in*)&addr)->sin_port);
         thread_ = std::thread([this] { run(); });
     }
     ~Server() {
         stop_ = true;
         thread_.join();
-        close(listener_);
+        close_socket(listener_);
     }
     Server(const Server&) = delete;
     Server& operator=(const Server&) = delete;
@@ -119,10 +203,9 @@ public:
 
 private:
     // Waits for fd to be readable, a turn at a time, until the server stops.
-    bool readable(int fd) {
+    bool readable(socket_t fd) {
         while (!stop_) {
-            pollfd p = { fd, POLLIN, 0 };
-            int n = poll(&p, 1, 20);
+            int n = wait_readable(fd, 20);
             if (n > 0) {
                 return true;
             }
@@ -134,12 +217,12 @@ private:
     }
 
     // More of the connection into buf: false at its end, or the server's.
-    bool fill(int fd, std::string& buf) {
+    bool fill(socket_t fd, std::string& buf) {
         if (!readable(fd)) {
             return false;
         }
         char chunk[4096];
-        ssize_t n = recv(fd, chunk, sizeof(chunk), 0);
+        auto n = recv(fd, chunk, (int)sizeof(chunk), 0);
         if (n <= 0) {
             return false;
         }
@@ -148,7 +231,7 @@ private:
     }
 
     // A line ending with CRLF, taken from the start of buf.
-    bool line(int fd, std::string& buf, std::string* out) {
+    bool line(socket_t fd, std::string& buf, std::string* out) {
         size_t end;
         while ((end = buf.find("\r\n")) == std::string::npos) {
             if (!fill(fd, buf)) {
@@ -160,7 +243,7 @@ private:
         return true;
     }
 
-    bool bytes(int fd, std::string& buf, size_t n, std::string* out) {
+    bool bytes(socket_t fd, std::string& buf, size_t n, std::string* out) {
         while (buf.size() < n) {
             if (!fill(fd, buf)) {
                 return false;
@@ -171,7 +254,7 @@ private:
         return true;
     }
 
-    bool request(int fd, std::string& buf, Received* r) {
+    bool request(socket_t fd, std::string& buf, Received* r) {
         std::string l;
         if (!line(fd, buf, &l)) {
             return false;
@@ -195,7 +278,7 @@ private:
             value.erase(0, value.find_first_not_of(' '));
             r->headers.push_back(std::make_pair(l.substr(0, colon), value));
         }
-        if (strcasecmp(r->header("Transfer-Encoding").c_str(), "chunked") == 0) {
+        if (same_text(r->header("Transfer-Encoding"), "chunked")) {
             while (true) {
                 if (!line(fd, buf, &l)) {
                     return false;
@@ -220,7 +303,7 @@ private:
         return true;
     }
 
-    void serve(int fd) {
+    void serve(socket_t fd) {
         std::string buf;
         while (!stop_) {
             Received r;
@@ -247,8 +330,8 @@ private:
             }
             size_t sent = 0;
             while (sent < next.bytes.size()) {
-                ssize_t n = send(fd, next.bytes.data() + sent, next.bytes.size() - sent,
-                        MSG_NOSIGNAL);
+                auto n = send(fd, next.bytes.data() + sent, (int)(next.bytes.size() - sent),
+                        send_flags);
                 if (n <= 0) {
                     return;
                 }
@@ -262,17 +345,17 @@ private:
 
     void run() {
         while (readable(listener_)) {
-            int fd = accept(listener_, nullptr, nullptr);
-            if (fd < 0) {
+            socket_t fd = accept(listener_, nullptr, nullptr);
+            if (fd == no_socket) {
                 continue;
             }
             ++connections_;
             serve(fd);
-            close(fd);
+            close_socket(fd);
         }
     }
 
-    int listener_ = -1;
+    socket_t listener_ = no_socket;
     uint16_t port_ = 0;
     std::atomic<bool> stop_{false};
     std::atomic<int> connections_{0};
@@ -284,17 +367,65 @@ private:
 
 // A port nobody listens on, as far as anything here knows.
 uint16_t closed_port() {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    start_sockets();
+    socket_t fd = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     bind(fd, (sockaddr*)&addr, sizeof(addr));
-    socklen_t len = sizeof(addr);
+    address_size_t len = sizeof(addr);
     getsockname(fd, (sockaddr*)&addr, &len);
-    close(fd);
+    close_socket(fd);
     return ntohs(addr.sin_port);
 }
+
+// A server that isn't TLS's: it writes text to the first connection as soon
+// as it is made, whatever comes, then reads until the client closes it.
+class Greeter {
+public:
+    explicit Greeter(const std::string& text) {
+        start_sockets();
+        listener_ = socket(AF_INET, SOCK_STREAM, 0);
+        REQUIRE( listener_ != no_socket );
+        sockaddr_in addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        REQUIRE( bind(listener_, (sockaddr*)&addr, sizeof(addr)) == 0 );
+        REQUIRE( listen(listener_, 1) == 0 );
+        address_size_t len = sizeof(addr);
+        REQUIRE( getsockname(listener_, (sockaddr*)&addr, &len) == 0 );
+        port_ = ntohs(addr.sin_port);
+        thread_ = std::thread([this, text] {
+            if (wait_readable(listener_, 5000) <= 0) {
+                return;
+            }
+            socket_t fd = accept(listener_, nullptr, nullptr);
+            if (fd == no_socket) {
+                return;
+            }
+            send(fd, text.data(), (int)text.size(), send_flags);
+            char chunk[4096];
+            while (wait_readable(fd, 5000) > 0 && recv(fd, chunk, (int)sizeof(chunk), 0) > 0) {
+            }
+            close_socket(fd);
+        });
+    }
+    ~Greeter() {
+        thread_.join();
+        close_socket(listener_);
+    }
+    Greeter(const Greeter&) = delete;
+    Greeter& operator=(const Greeter&) = delete;
+
+    uint16_t port() const { return port_; }
+
+private:
+    socket_t listener_ = no_socket;
+    uint16_t port_ = 0;
+    std::thread thread_;
+};
 
 // What the handler is given, and what it gives.
 struct Taken {
@@ -306,6 +437,8 @@ struct Taken {
     bool fail_response = false;
     bool fail_header = false;
     bool fail_body = false;
+    // How long on_response takes.
+    int response_ms = 0;
 
     // The request's body, given read_size at most at a time.
     std::string to_send;
@@ -336,6 +469,7 @@ struct Taken {
     }
     static bool on_response(uint16_t status, void* userdata) {
         Taken* t = (Taken*)userdata;
+        std::this_thread::sleep_for(std::chrono::milliseconds(t->response_ms));
         t->statuses.push_back(status);
         return !t->fail_response;
     }
@@ -381,18 +515,48 @@ ebisu_http_request_t request(const char* method, const char* path, uint16_t port
     return r;
 }
 
-// khc over the POSIX port's socket of plain TCP, timing requests by the POSIX
+// The detail of a connection refused, as the system's sockets give it.
+#ifdef _WIN32
+const long SOCKET_REFUSED = WSAECONNREFUSED;
+#else
+const long SOCKET_REFUSED = ECONNREFUSED;
+#endif
+
+// khc over the port's socket of plain TCP, timing requests by the port's
 // system's clock.
 struct KhcClient {
+#ifdef _WIN32
+    ebisu_win32_tcp_socket_t sock;
+#else
     ebisu_posix_tcp_socket_t sock;
+#endif
     khc_t khc;
     KhcClient() {
+        start_sockets();
+#ifdef _WIN32
+        ebisu_win32_tcp_socket_init(&sock, 1, 1);
+        // Windows tries a port of the loopback that refuses connections again
+        // for some 2 seconds before it says so.
+        ebisu_win32_tcp_socket_set_connect_timeout(&sock, 5);
+#else
         ebisu_posix_tcp_socket_init(&sock, 1, 1);
+#endif
         khc_init(&khc);
         khc_set_socket(&khc, &sock.base);
+#ifdef _WIN32
+        khc_set_system(&khc, ebisu_win32_system());
+#else
         khc_set_system(&khc, ebisu_posix_system());
+#endif
     }
     ebisu_http_t* http() { return &khc.base; }
+    // The detail of a connection refused.
+    static long refused() { return SOCKET_REFUSED; }
+    // Whether the headers reach on_header in the server's order.
+    static bool keeps_header_order() { return true; }
+    // What a connection closed before the final response fails the request
+    // with.
+    static ebisu_http_code_t closed_early() { return EBISU_HTTP_ERR_RECV; }
 };
 
 #ifdef EBISU_TEST_CURL
@@ -413,12 +577,58 @@ struct CurlClient {
     }
     ~CurlClient() { curl_easy_cleanup(curl); }
     ebisu_http_t* http() { return &client.base; }
+    static long refused() { return SOCKET_REFUSED; }
+    static bool keeps_header_order() { return true; }
+    static ebisu_http_code_t closed_early() { return EBISU_HTTP_ERR_RECV; }
 };
-
-using Clients = std::tuple<KhcClient, CurlClient>;
-#else
-using Clients = std::tuple<KhcClient>;
 #endif
+
+#ifdef EBISU_TEST_WINHTTP
+// Whether this is wine, whose WinHTTP is another than Windows'.
+bool under_wine() {
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    return ntdll != nullptr && GetProcAddress(ntdll, "wine_get_version") != nullptr;
+}
+
+// platform's client, in a session as an application opens one, here without
+// a proxy, whatever the machine's settings say. Its cases are skipped under
+// wine, as wine's WinHTTP isn't the one the client is for, unless
+// EBISU_TEST_WINHTTP_UNDER_WINE is set.
+struct WinHttpClient {
+    HINTERNET session;
+    ebisu_winhttp_http_t client;
+    explicit WinHttpClient(DWORD access = WINHTTP_ACCESS_TYPE_NO_PROXY,
+            const wchar_t* proxy = WINHTTP_NO_PROXY_NAME) {
+        if (under_wine() &&
+                GetEnvironmentVariableA("EBISU_TEST_WINHTTP_UNDER_WINE", nullptr, 0) == 0) {
+            SKIP( "wine's WinHTTP is another than Windows'" );
+        }
+        session = WinHttpOpen(L"ebisu-test", access, proxy, WINHTTP_NO_PROXY_BYPASS, 0);
+        REQUIRE( session != nullptr );
+        ebisu_winhttp_http_init(&client, session);
+    }
+    ~WinHttpClient() { WinHttpCloseHandle(session); }
+    WinHttpClient(const WinHttpClient&) = delete;
+    WinHttpClient& operator=(const WinHttpClient&) = delete;
+    ebisu_http_t* http() { return &client.base; }
+    // WinHTTP doesn't say the system's error.
+    static long refused() { return 0; }
+    // WinHTTP keeps headers in an order of its own, and says the same of a
+    // connection closed before the final response as of a response that isn't
+    // one, as ebisu_winhttp.h has it.
+    static bool keeps_header_order() { return false; }
+    static ebisu_http_code_t closed_early() { return EBISU_HTTP_ERR_INVALID_RESPONSE; }
+};
+#endif
+
+using Clients = std::tuple<KhcClient
+#ifdef EBISU_TEST_CURL
+    , CurlClient
+#endif
+#ifdef EBISU_TEST_WINHTTP
+    , WinHttpClient
+#endif
+    >;
 
 ebisu_http_code_t perform(ebisu_http_t* http, const ebisu_http_request_t& r, Taken& taken,
         ebisu_http_response_t* out, bool with_body = false) {
@@ -466,9 +676,16 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client sends the request as given, and hands o
     CHECK( out.sock_error == EBISU_SOCK_ERROR_NONE );
     CHECK( taken.statuses == std::vector<uint16_t>{ 200 } );
     // Each as the server wrote it, its name's case included, and nothing
-    // else: neither the status line nor the empty line that ends them.
-    CHECK( taken.headers == std::vector<std::string>{
-            "Content-Type: text/plain", "X-Case: MiXeD", "Content-Length: 5" } );
+    // else: neither the status line nor the empty line that ends them. In the
+    // server's order, where the client keeps it.
+    std::vector<std::string> expected{
+            "Content-Type: text/plain", "X-Case: MiXeD", "Content-Length: 5" };
+    std::vector<std::string> headers = taken.headers;
+    if (!TestType::keeps_header_order()) {
+        std::sort(expected.begin(), expected.end());
+        std::sort(headers.begin(), headers.end());
+    }
+    CHECK( headers == expected );
     CHECK( taken.body == "hello" );
 }
 
@@ -513,7 +730,7 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client sends a body of unknown length chunked"
     std::vector<Received> got = server.received();
     REQUIRE( got.size() == 1 );
     CHECK( got[0].method == "PUT" );
-    CHECK( strcasecmp(got[0].header("Transfer-Encoding").c_str(), "chunked") == 0 );
+    CHECK( same_text(got[0].header("Transfer-Encoding"), "chunked") );
     CHECK( !got[0].has("Content-Length") );
     // Sent at once: a client that asked for 100 Continue first would wait
     // for one this server never sends.
@@ -573,6 +790,19 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client reads no body where a response has none
         REQUIRE( perform(client.http(), request("DELETE", "/o", server.port()), taken, &out) ==
                 EBISU_HTTP_OK );
         CHECK( server.received()[0].method == "DELETE" );
+    }
+    // A 204 is to give no Content-Length, but one that does still has no body.
+    SECTION("a 204, whatever its Content-Length") {
+        server.answer(reply("HTTP/1.1 204 No Content\r\nContent-Length: 10\r\n\r\n"));
+        REQUIRE( perform(client.http(), request("DELETE", "/o", server.port()), taken, &out) ==
+                EBISU_HTTP_OK );
+    }
+    // A 304's Content-Length is the length the body would have had.
+    SECTION("a 304, whatever its Content-Length") {
+        server.answer(reply("HTTP/1.1 304 Not Modified\r\nContent-Length: 10\r\n\r\n"));
+        REQUIRE( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
+                EBISU_HTTP_OK );
+        CHECK( out.status == 304 );
     }
     CHECK( taken.body_calls == 0 );
     CHECK( taken.statuses.size() == 1 );
@@ -826,8 +1056,8 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client says why a request failed", "[http]", C
         CHECK( perform(client.http(), request("GET", "/", closed_port()), taken, &out) ==
                 EBISU_HTTP_ERR_CONNECT );
         CHECK( out.sock_error == EBISU_SOCK_ERROR_CONNECT );
-        // As errno has it.
-        CHECK( out.sock_error_detail == ECONNREFUSED );
+        // As the system's sockets give it, where the client can tell.
+        CHECK( out.sock_error_detail == TestType::refused() );
         CHECK( out.status == 0 );
     }
     SECTION("the connection closed partway through the body") {
@@ -842,8 +1072,10 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client says why a request failed", "[http]", C
         Server server;
         server.answer(reply("", true));
         CHECK( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
-                EBISU_HTTP_ERR_RECV );
-        CHECK( out.sock_error == EBISU_SOCK_ERROR_CLOSED );
+                TestType::closed_early() );
+        if (TestType::closed_early() == EBISU_HTTP_ERR_RECV) {
+            CHECK( out.sock_error == EBISU_SOCK_ERROR_CLOSED );
+        }
         CHECK( out.status == 0 );
         CHECK( taken.statuses.empty() );
     }
@@ -863,7 +1095,9 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client says why a request failed", "[http]", C
         ebisu_http_request_t r = request("GET", "/", server.port());
         r.timeout_ms = 300;
         auto start = std::chrono::steady_clock::now();
-        CHECK( perform(client.http(), r, taken, &out) == EBISU_HTTP_ERR_TIMEOUT );
+        const ebisu_http_code_t timed_out = perform(client.http(), r, taken, &out);
+        INFO( "sock_error " << out.sock_error << ", detail " << out.sock_error_detail );
+        CHECK( timed_out == EBISU_HTTP_ERR_TIMEOUT );
         auto took = std::chrono::steady_clock::now() - start;
         CHECK( took >= std::chrono::milliseconds(250) );
         CHECK( took < std::chrono::seconds(5) );
@@ -890,7 +1124,7 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client takes a status from 100 to 999, and a f
     SECTION("the connection closed after an interim response") {
         server.answer(reply("HTTP/1.1 100 Continue\r\n\r\n", true));
         CHECK( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
-                EBISU_HTTP_ERR_RECV );
+                TestType::closed_early() );
         CHECK( taken.statuses == std::vector<uint16_t>{ 100 } );
     }
     CHECK( out.status == 0 );
@@ -917,54 +1151,6 @@ struct ConnectTo {
         curl_easy_setopt(curl, CURLOPT_CONNECT_TO, nullptr);
         curl_slist_free_all(list);
     }
-};
-
-// A server that isn't TLS's: it writes text to the first connection as soon
-// as it is made, whatever comes, then reads until the client closes it.
-class Greeter {
-public:
-    explicit Greeter(const std::string& text) {
-        listener_ = socket(AF_INET, SOCK_STREAM, 0);
-        REQUIRE( listener_ >= 0 );
-        sockaddr_in addr;
-        memset(&addr, 0, sizeof(addr));
-        addr.sin_family = AF_INET;
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        REQUIRE( bind(listener_, (sockaddr*)&addr, sizeof(addr)) == 0 );
-        REQUIRE( listen(listener_, 1) == 0 );
-        socklen_t len = sizeof(addr);
-        REQUIRE( getsockname(listener_, (sockaddr*)&addr, &len) == 0 );
-        port_ = ntohs(addr.sin_port);
-        thread_ = std::thread([this, text] {
-            pollfd p = { listener_, POLLIN, 0 };
-            if (poll(&p, 1, 5000) <= 0) {
-                return;
-            }
-            int fd = accept(listener_, nullptr, nullptr);
-            if (fd < 0) {
-                return;
-            }
-            send(fd, text.data(), text.size(), MSG_NOSIGNAL);
-            char chunk[4096];
-            pollfd q = { fd, POLLIN, 0 };
-            while (poll(&q, 1, 5000) > 0 && recv(fd, chunk, sizeof(chunk), 0) > 0) {
-            }
-            close(fd);
-        });
-    }
-    ~Greeter() {
-        thread_.join();
-        close(listener_);
-    }
-    Greeter(const Greeter&) = delete;
-    Greeter& operator=(const Greeter&) = delete;
-
-    uint16_t port() const { return port_; }
-
-private:
-    int listener_ = -1;
-    uint16_t port_ = 0;
-    std::thread thread_;
 };
 
 }
@@ -1116,6 +1302,224 @@ TEST_CASE( "platform's curl client says TLS failed where the server isn't TLS's"
     ebisu_http_request_t r = request("GET", "/", greeter.port());
     r.tls = true;
     CHECK( perform(client.http(), r, taken, &out) == EBISU_HTTP_ERR_CONNECT );
+    CHECK( out.sock_error == EBISU_SOCK_ERROR_TLS );
+    CHECK( taken.statuses.empty() );
+}
+#endif
+
+#ifdef EBISU_TEST_WINHTTP
+// What platform's client over WinHTTP does of its own: what it refuses that
+// WinHTTP would send otherwise than given, what it sets on the request and
+// what it keeps of the session's.
+
+// WinHTTP takes the request as UTF-16, so the client takes ASCII alone, as
+// it can give that as it is, and sends a backslash in the path as a slash.
+TEST_CASE( "platform's WinHTTP client sends nothing of a request it can't send as given",
+        "[winhttp]" ) {
+    Server server;
+    WinHttpClient client;
+    Taken taken;
+    ebisu_http_response_t out;
+    ebisu_http_request_t r = request("GET", "/", server.port());
+    std::string headers;
+    SECTION("in the method") {
+        r.method = "G\xc3\x89T";
+    }
+    SECTION("in the host") {
+        r.host = "h\xc3\xa9.example";
+    }
+    SECTION("in the path") {
+        r.path = "/caf\xc3\xa9";
+    }
+    SECTION("a backslash in the path") {
+        r.path = "/a\\b";
+    }
+    SECTION("in a header") {
+        headers = "X-Name: caf\xc3\xa9\r\n";
+        r.headers = headers.data();
+        r.headers_length = headers.size();
+    }
+    CHECK( perform(client.http(), r, taken, &out) == EBISU_HTTP_ERR_FAIL );
+    CHECK( taken.statuses.empty() );
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK( server.received().empty() );
+}
+
+// ebisu_http.h has the path percent-encoded already, so the client has
+// WinHTTP send it as it is, where WinHTTP would escape what it takes for
+// unsafe, such as these.
+TEST_CASE( "platform's WinHTTP client sends the path as it is given", "[winhttp]" ) {
+    Server server;
+    WinHttpClient client;
+    server.answer(reply(OK_HELLO));
+    Taken taken;
+    ebisu_http_response_t out;
+    const char path[] = "/a\"<b>{c}|d^e`f%41?g=\"<h>\"&i={j}";
+    REQUIRE( perform(client.http(), request("GET", path, server.port()), taken, &out) ==
+            EBISU_HTTP_OK );
+    std::vector<Received> got = server.received();
+    REQUIRE( got.size() == 1 );
+    CHECK( got[0].target == path );
+}
+
+TEST_CASE( "platform's WinHTTP client sends nothing of a request without a method, host or path",
+        "[winhttp]" ) {
+    Server server;
+    WinHttpClient client;
+    Taken taken;
+    ebisu_http_response_t out;
+    ebisu_http_request_t r = request("GET", "/", server.port());
+    SECTION("an empty method") {
+        r.method = "";
+    }
+    SECTION("an empty host") {
+        r.host = "";
+    }
+    SECTION("a path that doesn't start with /") {
+        r.path = "?q=1";
+    }
+    SECTION("headers of a length, but NULL") {
+        r.headers = nullptr;
+        r.headers_length = 5;
+    }
+    CHECK( perform(client.http(), r, taken, &out) == EBISU_HTTP_ERR_FAIL );
+    CHECK( taken.statuses.empty() );
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK( server.received().empty() );
+}
+
+TEST_CASE( "platform's WinHTTP client connects to an IPv6 address, in brackets in Host",
+        "[winhttp]" ) {
+    Server server(true);
+    WinHttpClient client;
+    server.answer(reply(OK_HELLO));
+    Taken taken;
+    ebisu_http_response_t out;
+    ebisu_http_request_t r = request("GET", "/", server.port());
+    r.host = "::1";
+    REQUIRE( perform(client.http(), r, taken, &out) == EBISU_HTTP_OK );
+    std::vector<Received> got = server.received();
+    REQUIRE( got.size() == 1 );
+    CHECK( got[0].header("Host") == "[::1]:" + std::to_string(server.port()) );
+    CHECK( taken.body == "hello" );
+}
+
+// Through a proxy, which the server is, the request goes whatever the host,
+// which needn't resolve: its target is the whole URL, which has the port only
+// if it isn't the scheme's own, as Host does.
+TEST_CASE( "platform's WinHTTP client puts the port in Host only if it isn't the scheme's own",
+        "[winhttp]" ) {
+    Server server;
+    const std::wstring proxy = L"127.0.0.1:" + std::to_wstring(server.port());
+    WinHttpClient client(WINHTTP_ACCESS_TYPE_NAMED_PROXY, proxy.c_str());
+    server.answer(reply(OK_HELLO));
+    Taken taken;
+    ebisu_http_response_t out;
+    ebisu_http_request_t r = request("GET", "/a?b=1", 0);
+    r.host = "server.invalid";
+    std::string target = "http://server.invalid/a?b=1";
+    std::string host = "server.invalid";
+    SECTION("the scheme's own") {
+    }
+    SECTION("another") {
+        r.port = 8080;
+        target = "http://server.invalid:8080/a?b=1";
+        host = "server.invalid:8080";
+    }
+    REQUIRE( perform(client.http(), r, taken, &out) == EBISU_HTTP_OK );
+    std::vector<Received> got = server.received();
+    REQUIRE( got.size() == 1 );
+    CHECK( got[0].target == target );
+    CHECK( got[0].header("Host") == host );
+}
+
+// The request's time runs from the call to perform, the handler's included.
+TEST_CASE( "platform's WinHTTP client times out a request whose handler takes its time",
+        "[winhttp]" ) {
+    Server server;
+    WinHttpClient client;
+    server.answer(reply(OK_HELLO));
+    Taken taken;
+    taken.response_ms = 500;
+    ebisu_http_response_t out;
+    ebisu_http_request_t r = request("GET", "/", server.port());
+    r.timeout_ms = 300;
+    CHECK( perform(client.http(), r, taken, &out) == EBISU_HTTP_ERR_TIMEOUT );
+    CHECK( taken.body.empty() );
+}
+
+// Framing that something else on the way may have read another way (RFC 9112,
+// section 6.3), as khc refuses it.
+TEST_CASE( "platform's WinHTTP client takes no response with both Transfer-Encoding and "
+        "Content-Length", "[winhttp]" ) {
+    Server server;
+    WinHttpClient client;
+    server.answer(reply(
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 50\r\n\r\n"
+            "5\r\nhello\r\n0\r\n\r\n", true));
+    Taken taken;
+    ebisu_http_response_t out;
+    CHECK( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
+            EBISU_HTTP_ERR_INVALID_RESPONSE );
+    CHECK( taken.statuses.empty() );
+    CHECK( taken.body.empty() );
+}
+
+// Each request is the one it is given: a cookie a response set isn't sent.
+TEST_CASE( "platform's WinHTTP client keeps no cookie", "[winhttp]" ) {
+    Server server;
+    WinHttpClient client;
+    server.answer(reply("HTTP/1.1 200 OK\r\nSet-Cookie: id=7; Path=/\r\nContent-Length: 0\r\n\r\n"));
+    server.answer(reply(OK_HELLO));
+    Taken first;
+    Taken second;
+    ebisu_http_response_t out;
+    REQUIRE( perform(client.http(), request("GET", "/", server.port()), first, &out) ==
+            EBISU_HTTP_OK );
+    CHECK( first.has_header("Set-Cookie: id=7; Path=/") );
+    REQUIRE( perform(client.http(), request("GET", "/", server.port()), second, &out) ==
+            EBISU_HTTP_OK );
+    std::vector<Received> got = server.received();
+    REQUIRE( got.size() == 2 );
+    CHECK( !got[1].has("Cookie") );
+}
+
+// The session's timeouts are the application's: a request's own cuts them
+// short, but never makes them longer.
+TEST_CASE( "platform's WinHTTP client keeps the session's timeouts where they are shorter",
+        "[winhttp]" ) {
+    Server server;
+    WinHttpClient client;
+    REQUIRE( WinHttpSetTimeouts(client.session, 0, 60000, 30000, 300) );
+    Reply hang;
+    hang.hang = true;
+    server.answer(hang);
+    Taken taken;
+    ebisu_http_response_t out;
+    ebisu_http_request_t r = request("GET", "/", server.port());
+    r.timeout_ms = 20000;
+    auto start = std::chrono::steady_clock::now();
+    CHECK( perform(client.http(), r, taken, &out) == EBISU_HTTP_ERR_TIMEOUT );
+    auto took = std::chrono::steady_clock::now() - start;
+    CHECK( took >= std::chrono::milliseconds(250) );
+    CHECK( took < std::chrono::seconds(10) );
+}
+
+// Over TLS the request goes to an https URL, and a server that refuses the
+// handshake fails it. One that answers in plain text would leave Schannel
+// waiting for the rest of a record as long as its first bytes say.
+TEST_CASE( "platform's WinHTTP client says TLS failed where the server refuses the handshake",
+        "[winhttp]" ) {
+    // A fatal alert, internal_error, of TLS 1.2.
+    Greeter greeter(std::string("\x15\x03\x03\x00\x02\x02\x50", 7));
+    WinHttpClient client;
+    Taken taken;
+    ebisu_http_response_t out;
+    ebisu_http_request_t r = request("GET", "/", greeter.port());
+    r.tls = true;
+    const ebisu_http_code_t res = perform(client.http(), r, taken, &out);
+    INFO( "sock_error " << out.sock_error << ", detail " << out.sock_error_detail );
+    CHECK( res == EBISU_HTTP_ERR_CONNECT );
     CHECK( out.sock_error == EBISU_SOCK_ERROR_TLS );
     CHECK( taken.statuses.empty() );
 }
