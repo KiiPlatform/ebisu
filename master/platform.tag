@@ -1,6 +1,26 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <tagfile doxygen_version="1.15.0">
   <compound kind="file">
+    <name>ebisu_curl.h</name>
+    <path>curl/include/</path>
+    <filename>ebisu__curl_8h.html</filename>
+    <class kind="struct">ebisu_curl_http_t</class>
+    <member kind="typedef">
+      <type>struct ebisu_curl_http_t</type>
+      <name>ebisu_curl_http_t</name>
+      <anchorfile>ebisu__curl_8h.html</anchorfile>
+      <anchor>aebd49d5ac829df2cc65d295d6df2872a</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_curl_http_init</name>
+      <anchorfile>ebisu__curl_8h.html</anchorfile>
+      <anchor>aba64603aad2d06b0889f43c4f4911a97</anchor>
+      <arglist>(ebisu_curl_http_t *http, CURL *curl)</arglist>
+    </member>
+  </compound>
+  <compound kind="file">
     <name>ebisu_dns_probe.h</name>
     <path>dns_probe/include/</path>
     <filename>ebisu__dns__probe_8h.html</filename>
@@ -984,6 +1004,17 @@
       <anchorfile>ebisu__win32_8h.html</anchorfile>
       <anchor>afcf3ca4aa921959ba600bb9d9337d6b7</anchor>
       <arglist>(void)</arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_curl_http_t</name>
+    <filename>structebisu__curl__http__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_http_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__curl__http__t.html</anchorfile>
+      <anchor>aa615c0fadd1f66fc5f85382b13704f1d</anchor>
+      <arglist></arglist>
     </member>
   </compound>
   <compound kind="struct">
