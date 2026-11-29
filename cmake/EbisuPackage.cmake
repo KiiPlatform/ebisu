@@ -3,7 +3,7 @@
 #
 # The package's targets are ebisu::core, ebisu::jkii, ebisu::kii and ebisu::tio,
 # ebisu::khc and ebisu::kmqtt unless EBISU_KHC or EBISU_KMQTT leaves them out,
-# and, where they were built, ebisu::posix and ebisu::openssl, or
+# and, where they were built, ebisu::curl, ebisu::posix and ebisu::openssl, or
 # ebisu::win32 and ebisu::schannel on Windows, the ports, ebisu::loggers, and
 # ebisu::dns_probe on POSIX.
 # Each library holds its own code alone, and its target, like its pkg-config
@@ -22,6 +22,10 @@ endif()
 set(EBISU_PACKAGE_NEEDS_OPENSSL FALSE)
 if(TARGET ebisu_openssl)
     set(EBISU_PACKAGE_NEEDS_OPENSSL TRUE)
+endif()
+set(EBISU_PACKAGE_NEEDS_CURL FALSE)
+if(TARGET ebisu_curl)
+    set(EBISU_PACKAGE_NEEDS_CURL TRUE)
 endif()
 
 install(EXPORT ebisu-targets
@@ -96,6 +100,11 @@ if(TARGET ebisu_openssl)
     _ebisu_pkg_config(openssl ebisu_openssl
         "OpenSSL port of ebisu: sockets over TLS with OpenSSL"
         REQUIRES ebisu-core openssl LIBS -pthread)
+endif()
+if(TARGET ebisu_curl)
+    _ebisu_pkg_config(curl ebisu_curl
+        "libcurl port of ebisu: an HTTP client over libcurl"
+        REQUIRES ebisu-core libcurl)
 endif()
 if(TARGET ebisu_win32)
     _ebisu_pkg_config(win32 ebisu_win32
