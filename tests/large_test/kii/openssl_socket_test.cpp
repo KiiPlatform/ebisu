@@ -403,6 +403,15 @@ TEST_CASE( "The OpenSSL socket's recv takes a closed transport for the end of th
     size_t received = 1;
     CHECK( c.client.base.ops->recv(&c.client.base, buffer, sizeof(buffer), &received) == EBISU_SOCK_OK );
     CHECK( received == 0 );
+    // And stays the end, which a send then finds closed: before OpenSSL 3,
+    // which reads it as SSL_ERROR_SYSCALL, without asking OpenSSL again.
+    received = 1;
+    CHECK( c.client.base.ops->recv(&c.client.base, buffer, sizeof(buffer), &received) == EBISU_SOCK_OK );
+    CHECK( received == 0 );
+    size_t sent = 0;
+    CHECK( c.client.base.ops->send(&c.client.base, "x", 1, &sent) == EBISU_SOCK_FAIL );
+    long detail = -1;
+    CHECK( c.client.base.ops->last_error(&c.client.base, &detail) == EBISU_SOCK_ERROR_CLOSED );
     CHECK( c.close_client() == EBISU_SOCK_OK );
 }
 
@@ -546,6 +555,48 @@ TEST_CASE( "A connection that failed is closed without SSL_shutdown" ) {
     CHECK( c.close_client() == EBISU_SOCK_OK );
 }
 
+// The end of the stream recv_wait came to, without a close_notify, which a send
+// then finds closed: before OpenSSL 3, which reads it as SSL_ERROR_SYSCALL,
+// without asking OpenSSL again. From 3.0 on, the first send may still go.
+TEST_CASE( "The OpenSSL socket's send after recv_wait came to the end of the stream fails as closed" ) {
+    Connection c;
+    ebisu_socket_t* sock = &c.client.base;
+    c.close_server_socket();
+    REQUIRE( sock->ops->recv_wait(sock, 10000) );
+    size_t sent = 0;
+    ebisu_sock_code_t res = EBISU_SOCK_OK;
+    for (int i = 0; i < 2 && res == EBISU_SOCK_OK; ++i) {
+        res = sock->ops->send(sock, "x", 1, &sent);
+    }
+    CHECK( res == EBISU_SOCK_FAIL );
+    long detail = -1;
+    CHECK( sock->ops->last_error(sock, &detail) == EBISU_SOCK_ERROR_CLOSED );
+    CHECK( c.close_client() == EBISU_SOCK_OK );
+}
+
+// What recv_wait came to is what the connection came to: a send before the
+// recv that returns it fails as it does, without asking OpenSSL again.
+TEST_CASE( "The OpenSSL socket's send after recv_wait came to a failure fails as it did" ) {
+    Connection c(true);
+    ebisu_socket_t* sock = &c.client.base;
+    if (!c.reset_server_socket()) {
+        SKIP( "SO_LINGER can't be set here: no reset to check" );
+    }
+    REQUIRE( sock->ops->recv_wait(sock, 10000) );
+    const char data[] = "hello";
+    size_t sent = 0;
+    CHECK( sock->ops->send(sock, data, sizeof(data), &sent) == EBISU_SOCK_FAIL );
+    long detail = 0;
+    CHECK( sock->ops->last_error(sock, &detail) == EBISU_SOCK_ERROR_CLOSED );
+    CHECK( detail == ECONNRESET );
+    char buffer[16];
+    size_t received = 0;
+    CHECK( sock->ops->recv(sock, buffer, sizeof(buffer), &received) == EBISU_SOCK_FAIL );
+    CHECK( sock->ops->last_error(sock, &detail) == EBISU_SOCK_ERROR_CLOSED );
+    CHECK( detail == ECONNRESET );
+    CHECK( c.close_client() == EBISU_SOCK_OK );
+}
+
 TEST_CASE( "The OpenSSL socket's send reports a connection that has gone" ) {
     Connection c;
     c.close_server_socket();
@@ -559,6 +610,24 @@ TEST_CASE( "The OpenSSL socket's send reports a connection that has gone" ) {
     }
     CHECK( res == EBISU_SOCK_FAIL );
     CHECK( c.client.ssl_failed == true );
+    long detail = 0;
+    const ebisu_sock_error_t gone = c.client.base.ops->last_error(&c.client.base, &detail);
+    CHECK( gone == EBISU_SOCK_ERROR_CLOSED );
+    const long gone_detail = detail;
+
+    // OpenSSL takes no more of the connection, which OpenSSL 4 says is TLS's
+    // failure: each operation after it fails as the first did.
+    CHECK( c.client.base.ops->send(&c.client.base, data, sizeof(data), &sent) ==
+            EBISU_SOCK_FAIL );
+    CHECK( c.client.base.ops->last_error(&c.client.base, &detail) == gone );
+    CHECK( detail == gone_detail );
+    CHECK( c.client.base.ops->recv_wait(&c.client.base, 0) );
+    char buffer[16];
+    size_t received = 0;
+    CHECK( c.client.base.ops->recv(&c.client.base, buffer, sizeof(buffer), &received) ==
+            EBISU_SOCK_FAIL );
+    CHECK( c.client.base.ops->last_error(&c.client.base, &detail) == gone );
+    CHECK( detail == gone_detail );
     CHECK( c.close_client() == EBISU_SOCK_OK );
 }
 
