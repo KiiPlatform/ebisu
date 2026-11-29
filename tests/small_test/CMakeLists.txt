@@ -341,14 +341,22 @@ if(TARGET ebisu_posix OR TARGET ebisu_win32)
     endforeach()
 endif()
 
-# platform's system, the POSIX port's, or on Windows the Win32 port's: the locks
-# it makes, and the inline calls over its operations.
+# platform's system, the POSIX port's, on Windows the Win32 port's, or in
+# tests/freertos_small the FreeRTOS port's: the tasks it runs, the locks it
+# makes, and the inline calls over its operations.
 if(small_test_tcp_socket_port)
     ebisu_add_test_suite(small_test_system
         LABEL small
         WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
         SOURCES system/system_test.cpp
         LINK ${small_test_tcp_socket_port} ebisu_core_objs Threads::Threads)
+elseif(TARGET ebisu_freertos)
+    ebisu_add_test_suite(small_test_system
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+        SOURCES system/system_test.cpp
+        LINK ebisu_freertos ebisu_core_objs
+        DEFINES EBISU_TEST_SYSTEM_FREERTOS)
 endif()
 
 # platform's mbedTLS port, over the POSIX port's socket, against TLS servers of
