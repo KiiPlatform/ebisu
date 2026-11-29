@@ -852,6 +852,11 @@ TEST_CASE( "The PolarSSL socket takes the end of the stream" ) {
         ebisu_sock_code_t code;
         CHECK( client.recv(64, &code).empty() );
         CHECK( code == EBISU_SOCK_OK );
+        // And it stays the end, as PolarSSL would otherwise fail a read
+        // after it.
+        CHECK( client.recv(64, &code).empty() );
+        CHECK( code == EBISU_SOCK_OK );
+        CHECK( client.sock->ops->recv_wait(client.sock, 0) );
     }
     SECTION("the end of the TCP stream, without a close_notify") {
         TlsServer server(pki().server(), [](SSL* ssl, int fd) {
@@ -864,7 +869,30 @@ TEST_CASE( "The PolarSSL socket takes the end of the stream" ) {
         ebisu_sock_code_t code;
         CHECK( client.recv(64, &code).empty() );
         CHECK( code == EBISU_SOCK_OK );
+        // And it stays the end, as PolarSSL would otherwise fail a read
+        // after it.
+        CHECK( client.recv(64, &code).empty() );
+        CHECK( code == EBISU_SOCK_OK );
+        CHECK( client.sock->ops->recv_wait(client.sock, 0) );
     }
+}
+
+// A read of nothing returns nothing, which is no end of the stream: what comes
+// after it is read as ever.
+TEST_CASE( "The PolarSSL socket's recv of no bytes isn't the end of the stream" ) {
+    Config config;
+    TlsServer server(pki().server(), [](SSL* ssl, int) {
+        SSL_write(ssl, "data", 4);
+        char buffer[16];
+        SSL_read(ssl, buffer, sizeof(buffer));
+    });
+    Client client(&config.tls);
+    REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
+    char buffer[1];
+    size_t received = 1;
+    CHECK( client.sock->ops->recv(client.sock, buffer, 0, &received) == EBISU_SOCK_OK );
+    CHECK( received == 0 );
+    CHECK( client.recv(64) == "data" );
 }
 
 TEST_CASE( "The PolarSSL socket's recv_wait waits for something for recv to return" ) {
