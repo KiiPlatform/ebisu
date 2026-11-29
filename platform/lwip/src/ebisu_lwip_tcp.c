@@ -357,6 +357,27 @@ static ebisu_sock_code_t tcp_recv(ebisu_socket_t* self, char* buffer, size_t len
         return EBISU_SOCK_OK;
     }
     long received = (long)lwip_recv(sock->_socket, buffer, length_to_read, 0);
+#if LWIP_VERSION_MAJOR < 2
+    /* lwIP 1.4 tells the connection of a reset that comes while the receive
+       waits as it tells it of the peer's close, and the receive returns 0 for
+       either. The connection's own error tells them apart: ERR_RST, or
+       ERR_CLSD for the close. SO_ERROR gives it once the socket's, which the
+       receive set to ENOTCONN, has been read. */
+    if (received == 0 && length_to_read > 0) {
+        int err = 0;
+        for (int i = 0; i < 2 && (i == 0 || err == ENOTCONN); ++i) {
+            socklen_t len = sizeof(err);
+            if (lwip_getsockopt(sock->_socket, SOL_SOCKET, SO_ERROR, &err, &len) != 0) {
+                err = 0;
+                break;
+            }
+        }
+        if (err == ECONNRESET || err == ECONNABORTED) {
+            log_to(sock->_logger, EBISU_LOG_ERROR, "failed to receive: errno=%d", err);
+            return fail_with(sock, EBISU_SOCK_ERROR_CLOSED, err);
+        }
+    }
+#endif
     if (received >= 0) {
         /* 0 is the end of the stream. */
         if (received == 0) {

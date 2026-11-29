@@ -271,6 +271,33 @@ TEST_CASE( "The lwIP socket says a peer reset the connection" ) {
     CHECK( is_gone(detail) );
 }
 
+// A reset that comes while the receive waits: lwIP 1.4 tells the connection of
+// it as it tells it of the peer's close, and its receive took it for the end
+// of the stream.
+TEST_CASE( "The lwIP socket says a peer reset the connection while it received" ) {
+    Connected c(5);
+    size_t sent = 0;
+    REQUIRE( c.ops->send(&c.sock.base, "x", 1, &sent) == EBISU_SOCK_OK );
+    std::thread resetter([&c]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        c.server.reset_peer();
+    });
+    ebisu_sock_code_t code = EBISU_SOCK_OK;
+    std::string got = c.receive(16, &code);
+    resetter.join();
+    CHECK( got.empty() );
+    long detail = 0;
+#if LWIP_VERSION_MAJOR == 2 && LWIP_VERSION_MINOR == 0
+    // lwIP 2.0's receive takes a reset for the end of the stream, as above.
+    CHECK( code == EBISU_SOCK_OK );
+#else
+    CHECK( code == EBISU_SOCK_FAIL );
+    CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_CLOSED );
+    INFO( "errno " << detail );
+    CHECK( is_gone(detail) );
+#endif
+}
+
 TEST_CASE( "The lwIP socket's send to a peer that has gone fails" ) {
     Connected c;
     size_t sent = 0;
