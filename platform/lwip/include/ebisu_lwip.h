@@ -82,6 +82,9 @@ typedef struct ebisu_lwip_tcp_socket_t {
     unsigned int _keepalive_count; /**< \private */
     /** \private What ebisu_lwip_tcp_socket_set_nodelay() sets. */
     bool _nodelay;
+    /** \private Whether a receive came to the end of the stream, which each
+     * one after it returns again. */
+    bool _ended;
 } ebisu_lwip_tcp_socket_t;
 
 /**

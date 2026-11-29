@@ -197,6 +197,7 @@ static ebisu_sock_code_t tcp_connect(ebisu_socket_t* self, const char* host, uin
     sock->_error = EBISU_SOCK_ERROR_NONE;
     sock->_error_detail = 0;
     sock->_recv_timed_out = false;
+    sock->_ended = false;
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
@@ -279,9 +280,18 @@ static ebisu_sock_code_t tcp_recv(ebisu_socket_t* self, char* buffer, size_t len
     ebisu_lwip_tcp_socket_t* sock = EBISU_CONTAINER_OF(self, ebisu_lwip_tcp_socket_t, base);
     *out_actual_length = 0;
     sock->_recv_timed_out = false;
+    /* Nothing, at once, as a POSIX socket gives it: lwIP fails a receive of
+       nothing. The end of the stream stays the end: lwIP fails a receive
+       after it. */
+    if (length_to_read == 0 || sock->_ended) {
+        return EBISU_SOCK_OK;
+    }
     long received = (long)lwip_recv(sock->_socket, buffer, length_to_read, 0);
     if (received >= 0) {
         /* 0 is the end of the stream. */
+        if (received == 0) {
+            sock->_ended = true;
+        }
         *out_actual_length = (size_t)received;
         return EBISU_SOCK_OK;
     }
@@ -325,6 +335,9 @@ static ebisu_sock_error_t tcp_last_error(ebisu_socket_t* self, long* out_detail)
 static bool tcp_recv_wait(ebisu_socket_t* self, uint32_t timeout_ms)
 {
     ebisu_lwip_tcp_socket_t* sock = EBISU_CONTAINER_OF(self, ebisu_lwip_tcp_socket_t, base);
+    if (sock->_ended) {
+        return true;
+    }
     return ebisu_lwip_wait(sock->_socket, false, (long)(timeout_ms > 0x7fffffffu ? 0x7fffffffu :
                 timeout_ms)) != 0;
 }

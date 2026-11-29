@@ -222,6 +222,27 @@ TEST_CASE( "The lwIP socket takes a peer's close for the end of the stream" ) {
     CHECK( code == EBISU_SOCK_OK );
     CHECK( c.receive(16, &code).empty() );
     CHECK( code == EBISU_SOCK_OK );
+    // And it stays the end, which recv_wait has at once.
+    CHECK( c.receive(16, &code).empty() );
+    CHECK( code == EBISU_SOCK_OK );
+    CHECK( c.ops->recv_wait(&c.sock.base, 0) );
+}
+
+// A read of nothing returns nothing, at once, as a POSIX socket's does, and is
+// no end of the stream: what comes after it is read as ever. lwIP fails it.
+TEST_CASE( "The lwIP socket's recv of no bytes isn't the end of the stream" ) {
+    Connected c;
+    char buffer[1];
+    size_t received = 1;
+    auto start = std::chrono::steady_clock::now();
+    CHECK( c.ops->recv(&c.sock.base, buffer, 0, &received) == EBISU_SOCK_OK );
+    CHECK( received == 0 );
+    // At once, rather than wait for data.
+    CHECK( elapsed_ms(start) < 500 );
+    c.server.send_text("data");
+    ebisu_sock_code_t code = EBISU_SOCK_FAIL;
+    CHECK( c.receive(16, &code) == "data" );
+    CHECK( code == EBISU_SOCK_OK );
 }
 
 TEST_CASE( "The lwIP socket says a peer reset the connection" ) {
