@@ -1285,6 +1285,13 @@
       <arglist>(kii_t *kii, long *out_detail)</arglist>
     </member>
     <member kind="function">
+      <type>ebisu_sock_error_t</type>
+      <name>kii_get_mqtt_sock_error</name>
+      <anchorfile>kii_8h.html</anchorfile>
+      <anchor>a8a74a27af13c7ceca75cf37905a7840f</anchor>
+      <arglist>(kii_t *kii, long *out_detail)</arglist>
+    </member>
+    <member kind="function">
       <type>int64_t</type>
       <name>kii_get_resp_date</name>
       <anchorfile>kii_8h.html</anchorfile>

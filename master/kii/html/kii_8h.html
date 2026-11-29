@@ -504,6 +504,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:ae61dfefd97935dd1d068dd640ec30af1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get HTTP status code.  <br /></td></tr>
 <tr class="memitem:ae1cd89c32442e3df563ec4a17fe58208" id="r_ae1cd89c32442e3df563ec4a17fe58208"><td class="memItemLeft" align="right" valign="top"><a class="elRef" href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae1cd89c32442e3df563ec4a17fe58208">kii_get_sock_error</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, long *out_detail)</td></tr>
 <tr class="memdesc:ae1cd89c32442e3df563ec4a17fe58208"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the HTTP socket failed, in the last call.  <br /></td></tr>
+<tr class="memitem:a8a74a27af13c7ceca75cf37905a7840f" id="r_a8a74a27af13c7ceca75cf37905a7840f"><td class="memItemLeft" align="right" valign="top"><a class="elRef" href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8a74a27af13c7ceca75cf37905a7840f">kii_get_mqtt_sock_error</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii, long *out_detail)</td></tr>
+<tr class="memdesc:a8a74a27af13c7ceca75cf37905a7840f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the MQTT task's connection failed.  <br /></td></tr>
 <tr class="memitem:ab36c0a18982d688d8a5c5307f1307ebc" id="r_ab36c0a18982d688d8a5c5307f1307ebc"><td class="memItemLeft" align="right" valign="top">int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab36c0a18982d688d8a5c5307f1307ebc">kii_get_resp_date</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii)</td></tr>
 <tr class="memdesc:ab36c0a18982d688d8a5c5307f1307ebc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Get the server's time, from the Date header of the last response.  <br /></td></tr>
 <tr class="memitem:acc772d67b6d4f9cf53e0c5ea864ceb5d" id="r_acc772d67b6d4f9cf53e0c5ea864ceb5d"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acc772d67b6d4f9cf53e0c5ea864ceb5d">kii_get_resp_body_length</a> (<a class="el" href="structkii__t.html">kii_t</a> *kii)</td></tr>
@@ -716,7 +718,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Told what happens in the MQTT task, for diagnostics. </p>
-<p>Called in the task, as it happens, before what follows: the reconnection, the wait or the exit. It must return soon, and not use the <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a>. After KII_MQTT_EVENT_CONNECT_FAILED, _SEND_FAILED or _RECV_FAILED, the last_error of the MQTT client's socket, asked from here, says why.</p>
+<p>Called in the task, as it happens, before what follows: the reconnection, the wait or the exit. It must return soon, and not use the <a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> but with <a class="el" href="#a8a74a27af13c7ceca75cf37905a7840f" title="Why the MQTT task&#39;s connection failed.">kii_get_mqtt_sock_error()</a>, which, after KII_MQTT_EVENT_CONNECT_FAILED, _SEND_FAILED or _RECV_FAILED, says why, whatever the MQTT client.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">event</td><td>What happened. </td></tr>
@@ -1876,6 +1878,38 @@ char*, size_t)</a>. An empty ETag given to <a class="el" href="#ae6940b66d1a2158
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><a class="el" href="#a79eab5c5f48e03121033d6291619c7de" title="Error codes definition.">kii_code_t</a> </dd></dl>
+
+</div>
+</div>
+<a id="a8a74a27af13c7ceca75cf37905a7840f" name="a8a74a27af13c7ceca75cf37905a7840f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8a74a27af13c7ceca75cf37905a7840f">&#9670;&#160;</a></span>kii_get_mqtt_sock_error()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="elRef" href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a> kii_get_mqtt_sock_error </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structkii__t.html">kii_t</a> *</td>          <td class="paramname"><span class="paramname"><em>kii</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">long *</td>          <td class="paramname"><span class="paramname"><em>out_detail</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Why the MQTT task's connection failed. </p>
+<p>Called from the callback set by <a class="el" href="#a853c3e530701ed2821591d8e04572606" title="Set the callback the MQTT task tells why it reconnects, waits or drops a message.">kii_set_cb_mqtt_event()</a>, in the task, after KII_MQTT_EVENT_CONNECT_FAILED, KII_MQTT_EVENT_SEND_FAILED or KII_MQTT_EVENT_RECV_FAILED: why, as the MQTT client set by <a class="el" href="#a26f7d64cd64e0ecf117a40d7984864e5" title="Set the MQTT client the push task drives.">kii_set_mqtt()</a> told it in <a class="elRef" href="../../core/html/structebisu__mqtt__status__t.html#a55988677dd17b4e8d9a0406ec9620219">ebisu_mqtt_status_t::sock_error</a>. For kmqtt, that is what its socket's last_error said; for another client, what it makes of its own library's error. Such as a host that didn't resolve, a connection refused, a certificate refused, a timeout, a connection closed.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">kii</td><td><a class="el" href="structkii__t.html" title="Stores data/ callbacks used by kii module.">kii_t</a> instance. </td></tr>
+    <tr><td class="paramdir">[out]</td><td class="paramname">out_detail</td><td>More of it, or 0. May be NULL. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Why, or EBISU_SOCK_ERROR_NONE when the client can't tell. </dd></dl>
 
 </div>
 </div>
