@@ -61,6 +61,22 @@ if(UNIX)
             ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
             INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     endif()
+    # An HTTP client over libcurl, for kii and tio in place of khc, where
+    # libcurl is.
+    find_package(CURL)
+    if(CURL_FOUND)
+        add_library(ebisu_curl STATIC curl/src/ebisu_curl.c)
+        target_include_directories(ebisu_curl
+            PUBLIC
+                $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/curl/include>)
+        target_link_libraries(ebisu_curl PUBLIC ebisu_core CURL::libcurl)
+        ebisu_configure_target(ebisu_curl)
+        install(FILES curl/include/ebisu_curl.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+        set_target_properties(ebisu_curl PROPERTIES EXPORT_NAME curl)
+        install(TARGETS ebisu_curl EXPORT ebisu-targets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    endif()
 endif()
 
 # The Windows ports: the system, a lock and plain TCP on the Win32 API and

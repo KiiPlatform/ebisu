@@ -255,6 +255,24 @@ if(small_test_tcp_socket_port)
         LINK ${small_test_tcp_socket_port} ebisu_core_objs Threads::Threads)
 endif()
 
+# What every HTTP client does, as core's ebisu_http.h has it: khc, and where
+# libcurl is, platform's client over it, against an HTTP server of the test's
+# own on the loopback, which is POSIX's.
+if(TARGET ebisu_khc_objs AND TARGET ebisu_posix)
+    set(small_test_http_contract_libs ebisu_posix)
+    set(small_test_http_contract_defines "")
+    if(TARGET ebisu_curl)
+        list(APPEND small_test_http_contract_libs ebisu_curl)
+        set(small_test_http_contract_defines EBISU_TEST_CURL)
+    endif()
+    ebisu_add_test_suite(small_test_http_contract
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+        SOURCES http_contract/http_contract_test.cpp
+        LINK ${EBISU_KHC_OBJS} ${small_test_http_contract_libs} Threads::Threads
+        DEFINES ${small_test_http_contract_defines})
+endif()
+
 # platform's system, the POSIX port's, or on Windows the Win32 port's: the locks
 # it makes, and the inline calls over its operations.
 if(small_test_tcp_socket_port)

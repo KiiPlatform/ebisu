@@ -377,6 +377,35 @@ whole, by the system's `monotonic_ms`. The OpenSSL and Schannel sockets, which
 connect themselves, bound theirs by their connect timeout.
 
 
+## An HTTP client over libcurl
+
+On a system with libcurl 7.54.0 or later, `ebisu_curl` (`ebisu_curl.h`) is an
+`ebisu_http_t`, as core's `ebisu_http.h` describes, which kii and tio take in
+place of khc: `ebisu_curl_http_t` performs each request on an easy handle of
+the application's. What the application sets on the handle stays, such as
+the CA to verify servers against, a proxy or the TLS versions it allows, and
+so does the connection, for the next request to the same server. Each request
+sets its URL, method, headers and body, the callbacks that take the response,
+and its timeout, and has libcurl follow no redirect, as the body is given only
+once. The application calls `curl_global_init()` first, as libcurl asks, and
+keeps the handle for the client alone while it is in use.
+
+```c
+#include <ebisu_curl.h>
+#include <kii.h>
+
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+    CURL* curl = curl_easy_init();
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
+
+    ebisu_curl_http_t http;
+    ebisu_curl_http_init(&http, curl);
+    kii_set_http(&kii, &http.base);
+```
+
+It is built where CMake finds libcurl. Built with `-DEBISU_KHC=OFF`, ebisu
+leaves khc out, which the application then doesn't link.
+
 ## Hosts given as addresses
 
 A certificate names the IP addresses it's issued for separately from its DNS
