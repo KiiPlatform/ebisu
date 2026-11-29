@@ -347,6 +347,49 @@ TEST_CASE( "A response too large for the buffer is reported as such" ) {
 // Written in the header buffer, after the headers before it: a header takes
 // what is left of it, and one that doesn't fit fails the request, whose
 // headers are cleared.
+// A download's body goes nowhere but the callback it is given: without one,
+// the call is refused, nothing sent, rather than calling none with the body.
+TEST_CASE( "A download without a write callback is refused, nothing sent" ) {
+    char kii_buff[256];
+
+    kii_t kii;
+    kii_init(&kii);
+    kii_set_site(&kii, "api.kii.com");
+    kii_set_app_id(&kii, "dummyAppID");
+    kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
+
+    const std::string resp = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody";
+    size_t resp_pos = 0;
+    int connects = 0;
+    khct::cb::HttpCtx http_ctx;
+    http_ctx.on_connect = [&](void*, const char*, unsigned int) {
+        ++connects;
+        resp_pos = 0;
+        return EBISU_SOCK_OK;
+    };
+    http_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
+        *out_sent_length = length;
+        return EBISU_SOCK_OK;
+    };
+    http_ctx.on_recv = [&](void*, char* buffer, size_t length_to_read, size_t* out_actual_length) {
+        *out_actual_length = resp.copy(buffer, length_to_read, resp_pos);
+        resp_pos += *out_actual_length;
+        return EBISU_SOCK_OK;
+    };
+    http_ctx.on_close = [](void*) { return EBISU_SOCK_OK; };
+    kii_set_http(&kii, http_ctx.http());
+
+    kii_bucket_t bucket = { KII_SCOPE_THING, "th.1", "b" };
+    CHECK( kii_download_object_body(&kii, &bucket, "o", nullptr, nullptr) == KII_ERR_FAIL );
+    CHECK( connects == 0 );
+
+    // And the next request goes as ever.
+    REQUIRE( kii_api_call_start(&kii, "GET", "/api/x", NULL, false) == KII_ERR_OK );
+    CHECK( kii_api_call_run(&kii) == KII_ERR_OK );
+    CHECK( connects == 1 );
+    CHECK( std::string(kii_buff, kii_get_resp_body_length(&kii)) == "body" );
+}
+
 TEST_CASE( "kii_api_call_append_header takes what fits in the header buffer" ) {
     char kii_buff[256];
 

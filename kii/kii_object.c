@@ -234,6 +234,11 @@ kii_code_t kii_download_object_body(
         void* userdata)
 
 {
+    // The object's body goes to the callback alone: without one, nothing is
+    // sent, rather than the body given to no callback.
+    if (write_cb == NULL) {
+        return KII_ERR_FAIL;
+    }
     _kii_req_reset(kii);
     _reset_buff(kii);
     // The caller's callback gets the object's body alone, behind kii's own:
