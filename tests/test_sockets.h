@@ -10,6 +10,7 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -118,6 +119,66 @@ inline bool send_all(socket_t s, const char* data, size_t length)
     }
     return true;
 }
+
+// A port of the loopback that doesn't answer a connection, as no address
+// outside can be relied on not to: a router may answer a SYN, to TEST-NET-1
+// for one, with an ICMP unreachable, which fails the connect at once. Its
+// listener, of a backlog of 0, accepts nothing, and two connections begun to
+// it fill its queue, as some systems take one more than the backlog: the
+// system then drops the SYN of the next, as it does for a full queue. end()
+// closes the port, which then refuses what comes.
+struct unanswered_port {
+    socket_t listener = no_socket;
+    socket_t fillers[2] = { no_socket, no_socket };
+    uint16_t port = 0;
+
+    unanswered_port() {
+        listener = bound_socket(&port, false, false);
+        if (listener == no_socket || listen(listener, 0) != 0) {
+            end();
+            return;
+        }
+        sockaddr_in addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = htons(port);
+        for (socket_t& filler : fillers) {
+            filler = socket(AF_INET, SOCK_STREAM, 0);
+            if (filler == no_socket) {
+                end();
+                return;
+            }
+            // Without waiting: the second may never connect.
+#ifdef _WIN32
+            u_long nonblocking = 1;
+            ioctlsocket(filler, FIONBIO, &nonblocking);
+#else
+            fcntl(filler, F_SETFL, fcntl(filler, F_GETFL, 0) | O_NONBLOCK);
+#endif
+            connect(filler, (sockaddr*)&addr, sizeof(addr));
+        }
+    }
+    ~unanswered_port() { end(); }
+    unanswered_port(const unanswered_port&) = delete;
+    unanswered_port& operator=(const unanswered_port&) = delete;
+
+    // Whether it was made: a port that doesn't answer.
+    bool ready() const { return listener != no_socket; }
+
+    void end() {
+        for (socket_t& filler : fillers) {
+            if (filler != no_socket) {
+                close_socket(filler);
+                filler = no_socket;
+            }
+        }
+        if (listener != no_socket) {
+            close_socket(listener);
+            listener = no_socket;
+        }
+    }
+};
 
 // Closes s with a reset rather than a FIN: a linger of 0.
 inline void reset_socket(socket_t s)
