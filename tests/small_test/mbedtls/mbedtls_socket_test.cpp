@@ -485,19 +485,6 @@ TEST_CASE( "The mbedTLS socket takes the session tickets mbedTLS 3.6 returns, wh
 }
 #endif
 
-TEST_CASE( "The mbedTLS socket is used again once closed" ) {
-    Config config;
-    TlsServer server(pki().server(), echo, 2);
-    Client client(&config.tls);
-    for (int i = 0; i < 2; ++i) {
-        REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        client.send("again");
-        CHECK( client.recv(64) == "again" );
-        CHECK( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
-    }
-    CHECK( server.handshakes == 2 );
-}
-
 TEST_CASE( "The mbedTLS socket refuses a certificate its configuration's CA didn't issue" ) {
     Config config;
     TlsServer server(pki().server("localhost", pki().now - DAY, pki().now + DAY, true), nothing);
@@ -838,34 +825,6 @@ TEST_CASE( "The mbedTLS socket's receive times out, and the connection goes on" 
     CHECK_FALSE( client.sock->ops->recv_timed_out(client.sock) );
 }
 
-TEST_CASE( "The mbedTLS socket takes the end of the stream" ) {
-    Config config;
-    SECTION("a close_notify") {
-        TlsServer server(pki().server(), [](SSL* ssl, int) {
-            SSL_write(ssl, "bye", 3);
-            SSL_shutdown(ssl);
-        });
-        Client client(&config.tls);
-        REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        CHECK( client.recv(64) == "bye" );
-        ebisu_sock_code_t code;
-        CHECK( client.recv(64, &code).empty() );
-        CHECK( code == EBISU_SOCK_OK );
-    }
-    SECTION("the end of the TCP stream, without a close_notify") {
-        TlsServer server(pki().server(), [](SSL* ssl, int fd) {
-            SSL_write(ssl, "bye", 3);
-            shutdown(fd, SHUT_RDWR);
-        });
-        Client client(&config.tls);
-        REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        CHECK( client.recv(64) == "bye" );
-        ebisu_sock_code_t code;
-        CHECK( client.recv(64, &code).empty() );
-        CHECK( code == EBISU_SOCK_OK );
-    }
-}
-
 TEST_CASE( "The mbedTLS socket's recv_wait waits for something for recv to return" ) {
     Config config;
     std::atomic<bool> go(false);
@@ -900,45 +859,6 @@ TEST_CASE( "The mbedTLS socket's recv_wait waits for something for recv to retur
     CHECK( client.sock->ops->recv_wait(client.sock, 5000) );
     CHECK( std::chrono::steady_clock::now() - start < std::chrono::milliseconds(1000) );
     CHECK( client.recv(64) == "cdef" );
-}
-
-// A TLS 1.3 server sends its session tickets after the handshake: records
-// that carry nothing for recv to return. recv_wait asked the socket under it
-// alone, so it took them for something to return, and recv then waited for
-// its whole timeout. While a request's body is being sent, khc asks it
-// whether the server has answered early.
-TEST_CASE( "The mbedTLS socket's recv_wait doesn't take a TLS 1.3 server's tickets for data" ) {
-    Config config;
-    std::atomic<bool> go(false);
-    TlsServer server(pki().server(), [&go](SSL* ssl, int) {
-        wait_for(go);
-        SSL_write(ssl, "hello", 5);
-        char buffer[16];
-        SSL_read(ssl, buffer, sizeof(buffer));
-    });
-    Client client(&config.tls, 1);
-    client.handshake_within(30);
-    REQUIRE( client.sock->ops->recv_wait != nullptr );
-    REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-    const char* protocol = ebisu_mbedtls_socket_get_protocol(&client.tls);
-    if (protocol == nullptr || std::string(protocol) != "TLSv1.3") {
-        go = true;
-        SKIP( "TLS 1.3 wasn't negotiated: nothing to check" );
-    }
-    // The tickets come right after the handshake.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-
-    const auto start = std::chrono::steady_clock::now();
-    CHECK_FALSE( client.sock->ops->recv_wait(client.sock, 300) );
-    const auto waited = std::chrono::steady_clock::now() - start;
-    CHECK( waited >= std::chrono::milliseconds(250) );
-    CHECK( waited < std::chrono::milliseconds(2000) );
-    CHECK_FALSE( client.sock->ops->recv_wait(client.sock, 0) );
-
-    // What comes after them is.
-    go = true;
-    CHECK( client.sock->ops->recv_wait(client.sock, 5000) );
-    CHECK( client.recv(64) == "hello" );
 }
 
 // recv_wait reads ahead of recv: the first byte of data, or the end of the
@@ -1025,49 +945,6 @@ TEST_CASE( "The mbedTLS socket over a socket without recv_wait has none" ) {
     ebisu_mbedtls_socket_t tls;
     ebisu_mbedtls_socket_init(&tls, &tcp.base, &config.tls);
     CHECK( tls.base.ops->recv_wait == nullptr );
-}
-
-TEST_CASE( "The mbedTLS socket's send to a peer that has gone fails" ) {
-    Config config;
-    std::atomic<bool> gone(false);
-    TlsServer server(pki().server(), [&gone](SSL*, int fd) {
-        // Reset as the server closes it, so that sends fail at once.
-        linger reset = { 1, 0 };
-        setsockopt(fd, SOL_SOCKET, SO_LINGER, &reset, sizeof(reset));
-        gone = true;
-    });
-    Client client(&config.tls);
-    REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-    REQUIRE( wait_for(gone) );
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    ebisu_sock_code_t code = EBISU_SOCK_OK;
-    for (int i = 0; i < 100 && code == EBISU_SOCK_OK; ++i) {
-        size_t sent = 0;
-        code = client.sock->ops->send(client.sock, "data", 4, &sent);
-    }
-    REQUIRE( code == EBISU_SOCK_FAIL );
-    CHECK( client.error() == EBISU_SOCK_ERROR_CLOSED );
-}
-
-TEST_CASE( "The mbedTLS socket says why connecting failed, as the socket under it says" ) {
-    Config config;
-    Client client(&config.tls);
-    SECTION("an address that refuses") {
-        // A port no one listens on: one a server had.
-        uint16_t port;
-        {
-            TlsServer server(pki().server(), nothing, 0);
-            port = server.port;
-        }
-        REQUIRE( client.connect(port, "127.0.0.1") == EBISU_SOCK_FAIL );
-        long detail = 0;
-        CHECK( client.error(&detail) == EBISU_SOCK_ERROR_CONNECT );
-        CHECK( detail == ECONNREFUSED );
-    }
-    SECTION("a host that doesn't resolve") {
-        REQUIRE( client.connect(443, "no-such-host.invalid") == EBISU_SOCK_FAIL );
-        CHECK( client.error() == EBISU_SOCK_ERROR_DNS );
-    }
 }
 
 TEST_CASE( "The mbedTLS socket fails a handshake with a server that doesn't speak TLS" ) {

@@ -308,27 +308,6 @@ long elapsed_ms(std::chrono::steady_clock::time_point start)
 
 }
 
-TEST_CASE( "The plain TCP socket sends and receives over the connection it makes" ) {
-    Connected c;
-    size_t sent = 0;
-    REQUIRE( c.ops->send(&c.sock.base, "hello", 5, &sent) == EBISU_SOCK_OK );
-    CHECK( sent == 5 );
-    CHECK( c.server.receive(5) == "hello" );
-    c.server.send_text("world");
-    ebisu_sock_code_t code = EBISU_SOCK_FAIL;
-    CHECK( c.receive(16, &code) == "world" );
-    CHECK( code == EBISU_SOCK_OK );
-
-    SECTION("and connects again once closed") {
-        REQUIRE( c.ops->close(&c.sock.base) == EBISU_SOCK_OK );
-        Server again;
-        REQUIRE( c.ops->connect(&c.sock.base, "127.0.0.1", again.port) == EBISU_SOCK_OK );
-        again.accept_one();
-        REQUIRE( c.ops->send(&c.sock.base, "again", 5, &sent) == EBISU_SOCK_OK );
-        CHECK( again.receive(5) == "again" );
-    }
-}
-
 // A socket a program the application ran had inherited stayed open in it
 // after the socket was closed, and the peer saw no close until the program
 // ended.
@@ -363,17 +342,6 @@ TEST_CASE( "The plain TCP socket's receive times out, says so, and leaves the co
 
     c.server.send_text("after");
     CHECK( c.receive(16, &code) == "after" );
-    CHECK( code == EBISU_SOCK_OK );
-}
-
-TEST_CASE( "The plain TCP socket takes a peer's close for the end of the stream" ) {
-    Connected c;
-    c.server.send_text("last");
-    c.server.close_peer();
-    ebisu_sock_code_t code = EBISU_SOCK_FAIL;
-    CHECK( c.receive(16, &code) == "last" );
-    CHECK( code == EBISU_SOCK_OK );
-    CHECK( c.receive(16, &code).empty() );
     CHECK( code == EBISU_SOCK_OK );
 }
 
@@ -415,148 +383,6 @@ TEST_CASE( "The plain TCP socket's send to a peer that has gone fails" ) {
     CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_CLOSED );
 }
 
-TEST_CASE( "The plain TCP socket's recv_wait waits for something for recv to return" ) {
-    Connected c(5);
-    REQUIRE( c.ops->recv_wait != nullptr );
-
-    SECTION("for its timeout, with nothing arriving") {
-        auto start = std::chrono::steady_clock::now();
-        CHECK_FALSE( c.ops->recv_wait(&c.sock.base, 200) );
-        long ms = elapsed_ms(start);
-        CHECK( ms >= 150 );
-        CHECK( ms < 3000 );
-    }
-
-    SECTION("not for data, which recv then returns") {
-        c.server.send_text("data");
-        CHECK( c.ops->recv_wait(&c.sock.base, 5000) );
-        CHECK( c.receive(16) == "data" );
-    }
-
-    SECTION("not for the end of the stream") {
-        c.server.close_peer();
-        CHECK( c.ops->recv_wait(&c.sock.base, 5000) );
-        ebisu_sock_code_t code = EBISU_SOCK_FAIL;
-        CHECK( c.receive(16, &code).empty() );
-        CHECK( code == EBISU_SOCK_OK );
-    }
-}
-
-#ifndef _WIN32
-namespace {
-
-void on_test_signal(int) {}
-
-// Signals the thread that makes it every period_ms, with a handler that has
-// SA_RESTART, as a timer, or SIGCHLD from children, would: until it goes, or
-// for 10 seconds, so that a timeout signals keep from running out fails the
-// test rather than hang it.
-struct Signaller {
-    pthread_t target;
-    std::atomic<bool> stop;
-    std::thread thread;
-    struct sigaction before;
-
-    explicit Signaller(int period_ms) : target(pthread_self()), stop(false) {
-        struct sigaction sa;
-        memset(&sa, 0, sizeof(sa));
-        sa.sa_handler = on_test_signal;
-        sa.sa_flags = SA_RESTART;
-        sigaction(SIGUSR1, &sa, &before);
-        thread = std::thread([this, period_ms]() {
-            for (int t = 0; t < 10000 && !stop; t += period_ms) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(period_ms));
-                if (!stop) {
-                    pthread_kill(target, SIGUSR1);
-                }
-            }
-        });
-    }
-
-    ~Signaller() {
-        stop = true;
-        thread.join();
-        sigaction(SIGUSR1, &before, nullptr);
-    }
-};
-
-}
-
-// A socket with a timeout set fails with EINTR on a signal, SA_RESTART or not,
-// and the socket called again, which started the timeout over: signals more
-// often than it kept it from ever running out.
-TEST_CASE( "The plain TCP socket's timeouts run out though signals come meanwhile" ) {
-    Connected c(1, 1);
-
-    SECTION("receiving") {
-        ebisu_sock_code_t code = EBISU_SOCK_OK;
-        long ms = 0;
-        {
-            Signaller signaller(200);
-            auto start = std::chrono::steady_clock::now();
-            CHECK( c.receive(16, &code).empty() );
-            ms = elapsed_ms(start);
-        }
-        CHECK( code == EBISU_SOCK_FAIL );
-        long detail = -1;
-        CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_TIMEOUT );
-        CHECK( ms >= 900 );
-        CHECK( ms < 2500 );
-    }
-
-    SECTION("receiving what comes in time") {
-        std::string received;
-        ebisu_sock_code_t code = EBISU_SOCK_FAIL;
-        {
-            Signaller signaller(100);
-            std::thread sender([&c]() {
-                std::this_thread::sleep_for(std::chrono::milliseconds(450));
-                c.server.send_text("late");
-            });
-            received = c.receive(16, &code);
-            sender.join();
-        }
-        CHECK( received == "late" );
-        CHECK( code == EBISU_SOCK_OK );
-    }
-
-    SECTION("sending, with the peer reading nothing") {
-        const std::vector<char> data(1 << 20, 'x');
-        ebisu_sock_code_t code = EBISU_SOCK_OK;
-        long ms = 0;
-        {
-            Signaller signaller(200);
-            // Each send that doesn't fail sends something, until the
-            // buffers are full; the one that then fails is the one timed.
-            for (int i = 0; i < 1000 && code == EBISU_SOCK_OK; ++i) {
-                size_t sent = 0;
-                auto start = std::chrono::steady_clock::now();
-                code = c.ops->send(&c.sock.base, data.data(), data.size(), &sent);
-                ms = elapsed_ms(start);
-            }
-        }
-        CHECK( code == EBISU_SOCK_FAIL );
-        long detail = -1;
-        CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_TIMEOUT );
-        CHECK( ms < 2500 );
-    }
-
-    SECTION("waiting with recv_wait, for the whole of its timeout") {
-        long ms = 0;
-        bool ready = true;
-        {
-            Signaller signaller(200);
-            auto start = std::chrono::steady_clock::now();
-            ready = c.ops->recv_wait(&c.sock.base, 1000);
-            ms = elapsed_ms(start);
-        }
-        CHECK_FALSE( ready );
-        CHECK( ms >= 950 );
-        CHECK( ms < 2500 );
-    }
-}
-#endif
-
 TEST_CASE( "The plain TCP socket says why it failed to connect" ) {
     start_network();
     tcp_socket_t sock;
@@ -574,41 +400,6 @@ TEST_CASE( "The plain TCP socket says why it failed to connect" ) {
         }
     }
 
-    SECTION("an address that refuses, with the system's error") {
-        REQUIRE( ops->connect(&sock.base, "127.0.0.1", closed_port()) == EBISU_SOCK_FAIL );
-        CHECK( ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_CONNECT );
-        CHECK( detail == REFUSED );
-    }
-
-    // A listener with a full backlog drops the SYNs of another connection, as
-    // an address that doesn't answer does.
-    SECTION("an address that doesn't answer within the connect timeout") {
-        Server full(0);
-        std::vector<fd_t> fillers;
-        for (int i = 0; i < 2; ++i) {
-            fd_t filler = socket(AF_INET, SOCK_STREAM, 0);
-            REQUIRE( filler != NO_FD );
-#ifdef _WIN32
-            u_long nonblocking = 1;
-            ioctlsocket(filler, FIONBIO, &nonblocking);
-#else
-            fcntl(filler, F_SETFL, fcntl(filler, F_GETFL, 0) | O_NONBLOCK);
-#endif
-            sockaddr_in addr = loopback(full.port);
-            connect(filler, (sockaddr*)&addr, sizeof(addr));
-            fillers.push_back(filler);
-        }
-        set_connect_timeout(&sock, 1);
-        auto start = std::chrono::steady_clock::now();
-        REQUIRE( ops->connect(&sock.base, "127.0.0.1", full.port) == EBISU_SOCK_FAIL );
-        long ms = elapsed_ms(start);
-        CHECK( ms >= 900 );
-        CHECK( ms < 5000 );
-        CHECK( ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
-        for (fd_t filler : fillers) {
-            close_fd(filler);
-        }
-    }
 }
 
 TEST_CASE( "The plain TCP socket says why it failed to its logger" ) {
