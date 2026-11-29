@@ -33,6 +33,10 @@ function(ebisu_check_no_log target messages)
       target_compile_definitions(${objs} PRIVATE EBISU_NO_LOG)
     endif()
     ebisu_configure_target(${objs})
+    # Without debug information, which names what the headers declare too:
+    # GCC 7 there kept glibc 2.27's stderr and _IO_2_1_stderr_, which the
+    # sources never use, and the look took them for a write to stderr.
+    target_compile_options(${objs} PRIVATE $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-g0>)
   endforeach()
   # The objects as one argument, which a list would not be.
   add_test(NAME no_log_${target}
