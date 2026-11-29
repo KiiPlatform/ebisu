@@ -406,6 +406,42 @@ keeps the handle for the client alone while it is in use.
 It is built where CMake finds libcurl. Built with `-DEBISU_KHC=OFF`, ebisu
 leaves khc out, which the application then doesn't link.
 
+## An MQTT client over libmosquitto
+
+On a system with libmosquitto 1.6 or later, `ebisu_mosquitto`
+(`ebisu_mosquitto.h`) is an `ebisu_mqtt_t`, as core's `ebisu_mqtt.h`
+describes, which kii's push task and tio's handler take in place of kmqtt.
+libmosquitto fixes a client's identifier and clean session when it makes it,
+so `ebisu_mosquitto_mqtt_t` makes a libmosquitto client for each connection,
+from what the task connects with: over TLS, with the CA certificates set by
+`ebisu_mosquitto_mqtt_set_ca()`, without which it doesn't connect over TLS,
+and set up besides by the callback set by
+`ebisu_mosquitto_mqtt_set_cb_set_up()`. libmosquitto sends PINGREQ as the
+keep-alive asks, at least 5 seconds, and the client waits for CONNACK and
+SUBACK as long as `ebisu_mosquitto_mqtt_set_timeout()` says, 30 seconds unless
+set. The application calls `mosquitto_lib_init()` first, as libmosquitto
+asks, and `ebisu_mosquitto_mqtt_destroy()` once done with it.
+
+```c
+#include <ebisu_mosquitto.h>
+#include <kii.h>
+
+    mosquitto_lib_init();
+    ebisu_mosquitto_mqtt_t mqtt;
+    ebisu_mosquitto_mqtt_init(&mqtt);
+    ebisu_mosquitto_mqtt_set_ca(&mqtt, "/etc/ssl/certs/ca-certificates.crt", NULL);
+    kii_set_mqtt(&kii, &mqtt.base);
+```
+
+Unlike kmqtt, libmosquitto acknowledges a message received at QoS 1 before it
+hands it over, so one lost while the push callback has it isn't sent again; a
+message given to `kii_mqtt_publish()` is sent again, after a connection lost,
+with an identifier of libmosquitto's, not the one it had. It is built where
+CMake finds libmosquitto's header and library, or where
+`EBISU_MOSQUITTO_INCLUDE_DIR` and `EBISU_MOSQUITTO_LIBRARY` say. Built with
+`-DEBISU_KMQTT=OFF`, ebisu leaves kmqtt out, which the application then
+doesn't link.
+
 ## Hosts given as addresses
 
 A certificate names the IP addresses it's issued for separately from its DNS

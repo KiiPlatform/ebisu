@@ -3,7 +3,8 @@
 #
 # The package's targets are ebisu::core, ebisu::jkii, ebisu::kii and ebisu::tio,
 # ebisu::khc and ebisu::kmqtt unless EBISU_KHC or EBISU_KMQTT leaves them out,
-# and, where they were built, ebisu::curl, ebisu::posix and ebisu::openssl, or
+# and, where they were built, ebisu::curl, ebisu::mosquitto, ebisu::posix and
+# ebisu::openssl, or
 # ebisu::win32 and ebisu::schannel on Windows, the ports, ebisu::loggers, and
 # ebisu::dns_probe on POSIX.
 # Each library holds its own code alone, and its target, like its pkg-config
@@ -105,6 +106,11 @@ if(TARGET ebisu_curl)
     _ebisu_pkg_config(curl ebisu_curl
         "libcurl port of ebisu: an HTTP client over libcurl"
         REQUIRES ebisu-core libcurl)
+endif()
+if(TARGET ebisu_mosquitto)
+    _ebisu_pkg_config(mosquitto ebisu_mosquitto
+        "libmosquitto port of ebisu: an MQTT client over libmosquitto"
+        REQUIRES ebisu-core libmosquitto)
 endif()
 if(TARGET ebisu_win32)
     _ebisu_pkg_config(win32 ebisu_win32

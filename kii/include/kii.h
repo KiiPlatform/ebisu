@@ -2109,9 +2109,11 @@ void kii_set_http(kii_t* kii, ebisu_http_t* http);
  * \brief Set the quality of service the push task subscribes with.
  *
  * QoS 0 by default. With QoS 1, a message the sender asks to be sent at QoS 1
- * is sent until the task acknowledges it, which the task does once the push
- * callback has returned, so a message sent as the connection is lost arrives
- * after the task reconnects, and may arrive twice. Kii Cloud sends a push
+ * is sent until the task acknowledges it, which with kmqtt the task does once
+ * the push callback has returned, so a message sent as the connection is lost
+ * arrives after the task reconnects, and may arrive twice. An MQTT client that
+ * acknowledges it before, as libmosquitto's does, loses one lost while the
+ * callback has it. Kii Cloud sends a push
  * message at QoS 1 when its "mqtt" object has "qos": 1. A message is sent at
  * the lower of the two. Set it before starting the task.
  *

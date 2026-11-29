@@ -45,9 +45,10 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           # libmbedtls-dev for the mbedTLS port, its small tests and its API
-          # reference: Ubuntu's, 3.6. libcurl4-openssl-dev for the HTTP client
-          # over libcurl, which the HTTP clients' shared tests run.
-          packages: g++ doxygen cmake libssl-dev libmbedtls-dev libcurl4-openssl-dev git valgrind rsync
+          # reference: Ubuntu's, 3.6. libcurl4-openssl-dev and libmosquitto-dev
+          # for the HTTP and MQTT clients over them, which the clients' shared
+          # tests run.
+          packages: g++ doxygen cmake libssl-dev libmbedtls-dev libcurl4-openssl-dev libmosquitto-dev git valgrind rsync
       # The same presets developers use, so CI cannot drift from them. Only the
       # JUnit reporting is CI-specific.
       - name: configure
@@ -216,7 +217,7 @@ jobs:
       - name: Setup build env
         uses: ./.github/actions/apt-install
         with:
-          packages: g++ cmake libssl-dev git ${{ matrix.bits == 32 && 'gcc-multilib g++-multilib' || 'libcurl4-openssl-dev' }}
+          packages: g++ cmake libssl-dev git ${{ matrix.bits == 32 && 'gcc-multilib g++-multilib' || 'libcurl4-openssl-dev libmosquitto-dev' }}
       # jkii's tests read numbers in a locale whose decimal point is a comma,
       # and in Pashto's, whose decimal point is two bytes; khc's compare header
       # names in a Turkish one, whose i and I aren't each other's case. The
@@ -496,10 +497,10 @@ jobs:
         include:
           - name: static analysis (clang-tidy)
             preset: tidy
-            packages: cmake clang clang-tidy libssl-dev libmbedtls-dev libcurl4-openssl-dev
+            packages: cmake clang clang-tidy libssl-dev libmbedtls-dev libcurl4-openssl-dev libmosquitto-dev
           - name: static analysis (GCC -fanalyzer)
             preset: analyzer
-            packages: gcc cmake libssl-dev libmbedtls-dev libcurl4-openssl-dev
+            packages: gcc cmake libssl-dev libmbedtls-dev libcurl4-openssl-dev libmosquitto-dev
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -537,7 +538,7 @@ jobs:
       - name: Setup build env
         uses: ./.github/actions/apt-install
         with:
-          packages: g++ cmake libssl-dev libmbedtls-dev libcurl4-openssl-dev gcovr
+          packages: g++ cmake libssl-dev libmbedtls-dev libcurl4-openssl-dev libmosquitto-dev gcovr
       - name: Generate the locales the tests use
         run: sudo locale-gen de_DE.UTF-8 tr_TR.UTF-8 ps_AF.UTF-8
       - name: configure

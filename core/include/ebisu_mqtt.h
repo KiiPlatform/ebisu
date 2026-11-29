@@ -140,8 +140,9 @@ typedef struct ebisu_mqtt_subscription_t {
 /** \brief What the client calls with what the broker sends. */
 typedef struct ebisu_mqtt_handler_t {
     /** \brief A message the broker sent. The client acknowledges one at QoS
-     * 1 once this returns, so that one lost on its way is sent again. What it
-     * points to is good until then. Required. */
+     * 1, once this returns where it can, so that one lost on its way is sent
+     * again, as kmqtt does: libmosquitto's client acknowledges it before.
+     * What it points to is good until this returns. Required. */
     void (*on_message)(const ebisu_mqtt_message_t* message, void* userdata);
     /** \brief The broker acknowledged the message sent at QoS 1 with
      * packet_id, on this connection. Required. */
@@ -203,8 +204,9 @@ typedef struct ebisu_mqtt_ops_t {
     ebisu_mqtt_code_t (*connect)(ebisu_mqtt_t* self, const ebisu_mqtt_connect_t* connect,
             ebisu_mqtt_status_t* out_status);
     /**
-     * \brief Subscribes to count topic filters in one SUBSCRIBE, and waits
-     * for its SUBACK.
+     * \brief Subscribes to count topic filters, in one SUBSCRIBE where the
+     * client can, and waits for its SUBACK: libmosquitto's client sends one
+     * for each filter when they aren't all at the same QoS.
      *
      * \param [out] out_granted count bytes, which get SUBACK's return code
      * for each filter, in order: the QoS granted, which is no higher than the

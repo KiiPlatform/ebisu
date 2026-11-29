@@ -273,6 +273,24 @@ if(TARGET ebisu_khc_objs AND TARGET ebisu_posix)
         DEFINES ${small_test_http_contract_defines})
 endif()
 
+# What every MQTT client does, as core's ebisu_mqtt.h has it: kmqtt, and where
+# libmosquitto is, platform's client over it, against a broker of the test's
+# own on the loopback, which is POSIX's.
+if(TARGET ebisu_kmqtt_objs AND TARGET ebisu_posix)
+    set(small_test_mqtt_contract_libs ebisu_posix)
+    set(small_test_mqtt_contract_defines "")
+    if(TARGET ebisu_mosquitto)
+        list(APPEND small_test_mqtt_contract_libs ebisu_mosquitto)
+        set(small_test_mqtt_contract_defines EBISU_TEST_MOSQUITTO)
+    endif()
+    ebisu_add_test_suite(small_test_mqtt_contract
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+        SOURCES mqtt_contract/mqtt_contract_test.cpp
+        LINK ${EBISU_KMQTT_OBJS} ${small_test_mqtt_contract_libs} Threads::Threads
+        DEFINES ${small_test_mqtt_contract_defines})
+endif()
+
 # platform's system, the POSIX port's, or on Windows the Win32 port's: the locks
 # it makes, and the inline calls over its operations.
 if(small_test_tcp_socket_port)
