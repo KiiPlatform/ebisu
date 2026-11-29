@@ -129,6 +129,7 @@ Functions</h2></td></tr>
 
 <p>Sets up the client on an easy handle. </p>
 <p>Each request sets on the handle what it is: its URL, method, headers and body, the callbacks that hand over the response, and its timeout. It also has libcurl follow no redirect, as the body is given only once, and leave out the proxy's response to CONNECT, which isn't the server's. What else the application set stays as it set it, so it isn't to set those, nor use the handle for anything else while the client is in use.</p>
+<p>Its timeouts are without signals, CURLOPT_NOSIGNAL, which the application's other threads would get. So the request's timeout bounds looking the host up only where libcurl has a resolver of its own that it can stop, its threaded one or c-ares: where <span class="tt">curl -V</span> says AsynchDNS. With the system's resolver alone, a lookup takes as long as the C library's does, as /etc/resolv.conf's timeout and attempts say on Linux: the request's timeout, which counts from its start, ends the request only once the lookup has returned.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">http</td><td>The client. </td></tr>
