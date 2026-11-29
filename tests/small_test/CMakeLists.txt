@@ -317,6 +317,13 @@ if(TARGET ebisu_posix OR TARGET ebisu_win32)
         WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
         SOURCES socket_contract/socket_contract_test.cpp
         LINK ${small_test_socket_contract_port} ebisu_core_objs Threads::Threads)
+    # What every system's name servers do when asked, as core's ebisu_dns.h
+    # has it, on the same port's.
+    ebisu_add_test_suite(small_test_dns_contract_${small_test_socket_contract_plain}
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+        SOURCES dns_contract/dns_contract_test.cpp
+        LINK ${small_test_socket_contract_port} ebisu_core_objs Threads::Threads)
     if(TARGET ebisu_posix)
         find_package(OpenSSL)
     endif()

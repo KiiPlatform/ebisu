@@ -92,8 +92,21 @@ target_compile_definitions(lwip_socket_contract PRIVATE ${LWIP_DEFINITIONS}
 target_link_libraries(lwip_socket_contract PRIVATE lwip_catch ebisu_lwip lwipcore
     lwip_test_port)
 
+# What every system's name servers do when asked, tests/small_test/dns_contract,
+# on lwIP's, against a name server on lwIP's sockets.
+add_executable(lwip_dns_contract lwip_test_main.cpp
+    ${ebisu_root}/tests/small_test/dns_contract/dns_contract_test.cpp)
+target_compile_options(lwip_dns_contract PRIVATE -Wall)
+target_include_directories(lwip_dns_contract SYSTEM PRIVATE ${LWIP_INCLUDE_DIRS})
+target_compile_definitions(lwip_dns_contract PRIVATE ${LWIP_DEFINITIONS}
+    EBISU_TEST_SOCKET_LWIP)
+target_link_libraries(lwip_dns_contract PRIVATE lwip_catch ebisu_lwip lwipcore
+    lwip_test_port)
+
 enable_testing()
 add_test(NAME lwip COMMAND lwip_test)
 set_tests_properties(lwip PROPERTIES TIMEOUT 120)
 add_test(NAME lwip_socket_contract COMMAND lwip_socket_contract)
 set_tests_properties(lwip_socket_contract PROPERTIES TIMEOUT 300)
+add_test(NAME lwip_dns_contract COMMAND lwip_dns_contract)
+set_tests_properties(lwip_dns_contract PROPERTIES TIMEOUT 120)
