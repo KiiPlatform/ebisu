@@ -1,10 +1,11 @@
 #!/bin/bash
-# Builds platform's OpenSSL and POSIX ports against the oldest OpenSSL of each
-# series the target devices have, which no runner has, and runs their tests.
-# The OpenSSL is built from its release tarball, checked against the SHA-256
-# openssl.org publishes, and the ports as the libraries' CMake builds them --
-# C99, -pedantic-errors, -Wall -Werror, hidden visibility -- in Ubuntu 18.04.
-# By hand, as CMake there is too old for the project.
+# Builds ebisu against the oldest OpenSSL of each series the target devices
+# have, which no runner has, with the oldest toolchain of theirs, Ubuntu 18.04's
+# GCC 7 and glibc 2.27, and runs its small tests and the OpenSSL port's large
+# ones. The OpenSSL is built from its release tarball, checked against the
+# SHA-256 openssl.org publishes, and ebisu with its own CMake, as every other
+# job builds it: CMake's release, checked against the SHA-256 Kitware
+# publishes, as 18.04's CMake, 3.10, is older than the 3.15 the project takes.
 #
 # Usage: openssl_ports.sh <version>
 #   1.0.2p, the oldest 1.0.2 of the targets, or 1.1.1i, the oldest 1.1.1. A
@@ -28,10 +29,11 @@ case $version in
 esac
 
 if [ "${OPENSSL_PORTS_INSIDE:-}" != 1 ]; then
-    # The version header, which needs git, is written out here.
+    # The version, which the container has no git to tell, is told here, as
+    # version/VERSION says it for a copy without git.
     out=$(mktemp -d)
     trap 'rm -rf "$out"' EXIT
-    "$root/version/ebisu_version.sh" "$out/ebisu_version.h"
+    git -C "$root" describe --tags > "$out/VERSION"
     # shellcheck disable=SC2086
     "${DOCKER:-docker}" run --rm ${DOCKER_OPTS:-} -e OPENSSL_PORTS_INSIDE=1 -e UBUNTU_MIRROR \
         -v "$root:/src:ro" -v "$out:/out" docker.io/library/ubuntu:18.04 \
@@ -87,57 +89,46 @@ make -j"$(nproc)" > /tmp/openssl-build.log 2>&1 || { tail -30 /tmp/openssl-build
 make install_sw > /tmp/openssl-install.log
 /opt/openssl/bin/openssl version
 
-cflags=(-std=c99 -pedantic-errors -Wall -Werror -fvisibility=hidden -fPIC -D_DEFAULT_SOURCE)
-inc=(-I/opt/openssl/include -I/src/core/include -I/src/platform/openssl/include
-    -I/src/platform/posix/include -I/out)
-tinc=("${inc[@]}" -I/src/tests -I/src/tests/large_test -I/src/kii/include -I/src/kii
-    -I/src/khc/include -I/src/jkii/include)
-libs=(/opt/openssl/lib/libssl.a /opt/openssl/lib/libcrypto.a -ldl -lpthread)
-mkdir -p /tmp/b
-cd /tmp/b
-gcc "${cflags[@]}" "${inc[@]}" -c /src/core/src/ebisu_clock.c -o clock.o
-gcc "${cflags[@]}" "${inc[@]}" -c /src/core/src/ebisu_dns.c -o dns.o
-gcc "${cflags[@]}" "${inc[@]}" -c /src/core/src/ebisu_log.c -o log.o
-gcc "${cflags[@]}" "${inc[@]}" -c /src/core/src/ebisu_server_clock.c -o server_clock.o
-gcc "${cflags[@]}" "${inc[@]}" -c /src/platform/openssl/src/ebisu_openssl.c -o openssl.o
-gcc "${cflags[@]}" "${inc[@]}" -c /src/platform/posix/src/ebisu_posix.c -o posix.o
-gcc "${cflags[@]}" "${inc[@]}" -c /src/platform/posix/src/ebisu_posix_tcp.c -o posix_tcp.o
+# CMake's release, for x86-64 Linux, which runs on a glibc as old as 18.04's.
+cmake_version=3.31.12
+cmake_sha256=0dc2e9a6860f06bf10bd8fadc03e35d9eeb4df46e33763a7e480e987758f385c
+cmake_tarball=cmake-$cmake_version-linux-x86_64.tar.gz
+cd /tmp
+timeout 300 wget -q --tries=3 --timeout=30 \
+    "https://github.com/Kitware/CMake/releases/download/v$cmake_version/$cmake_tarball"
+echo "$cmake_sha256  $cmake_tarball" | sha256sum -c -
+tar xzf "$cmake_tarball" -C /opt
+export PATH="/opt/cmake-$cmake_version-linux-x86_64/bin:$PATH"
+cmake --version | head -1
 
-# Catch2, as tests/CMakeLists.txt builds it: once, and its main() apart.
-g++ -std=c++14 -DCATCH_AMALGAMATED_CUSTOM_MAIN -I/src/tests -c /src/tests/catch_amalgamated.cpp \
-    -o catch.o
-g++ -std=c++14 -I/src/tests -c /src/tests/catch_main.cpp -o catch_main.o
-g++ -std=c++14 "${tinc[@]}" -c /src/tests/large_test/kii/openssl_socket_test.cpp -o openssl_test.o
-g++ -std=c++14 "${tinc[@]}" -c /src/tests/small_test/tio/posix_test.cpp -o posix_test.o
-g++ catch_main.o catch.o openssl_test.o clock.o dns.o log.o openssl.o posix.o server_clock.o \
-    "${libs[@]}" -o openssl_test
-g++ catch_main.o catch.o posix_test.o posix.o clock.o -lpthread -o posix_test
-# What every socket does, tests/small_test/socket_contract, on the OpenSSL
-# port's socket and the POSIX port's of plain TCP.
-g++ -std=c++14 "${tinc[@]}" -DEBISU_TEST_SOCKET_OPENSSL \
-    -c /src/tests/small_test/socket_contract/socket_contract_test.cpp -o contract_openssl.o
-g++ catch_main.o catch.o contract_openssl.o clock.o dns.o log.o openssl.o posix.o \
-    server_clock.o "${libs[@]}" -o contract_openssl
-g++ -std=c++14 "${tinc[@]}" -c /src/tests/small_test/socket_contract/socket_contract_test.cpp \
-    -o contract_posix.o
-g++ catch_main.o catch.o contract_posix.o clock.o dns.o log.o posix.o posix_tcp.o \
-    -lpthread -o contract_posix
-# And without logging, as -DEBISU_LOG=OFF builds it, whose test checks that
-# nothing is logged.
-gcc "${cflags[@]}" -DEBISU_NO_LOG "${inc[@]}" -c /src/platform/openssl/src/ebisu_openssl.c \
-    -o openssl_no_log.o
-g++ -std=c++14 -DEBISU_NO_LOG "${tinc[@]}" -c /src/tests/large_test/kii/openssl_socket_test.cpp \
-    -o openssl_no_log_test.o
-g++ catch_main.o catch.o openssl_no_log_test.o clock.o dns.o openssl_no_log.o posix.o \
-    server_clock.o "${libs[@]}" -o openssl_no_log_test
+# The source, with the version told outside, and without the build trees and
+# worktrees a checkout of one's own may hold.
+mkdir /tmp/src
+tar -C /src --exclude=./build --exclude=./.claude --exclude=./.git -cf - . | tar -C /tmp/src -xf -
+cp /out/VERSION /tmp/src/version/VERSION
 
-echo "OpenSSL port:"
-timeout 300 ./openssl_test
-echo "OpenSSL port, without logging:"
-timeout 300 ./openssl_no_log_test
-echo "POSIX port:"
-timeout 120 ./posix_test
-echo "What every socket does, the OpenSSL port's:"
-timeout 300 ./contract_openssl
-echo "What every socket does, the POSIX port's:"
-timeout 300 ./contract_posix
+# The large tests are configured with an application of no one's, as only the
+# OpenSSL port's are run, which need no server but the test's own.
+configure() {
+    local build=$1
+    shift
+    cmake -S /tmp/src -B "$build" -DCMAKE_BUILD_TYPE=Debug -DEBISU_WERROR=ON \
+        -DOPENSSL_ROOT_DIR=/opt/openssl -DOPENSSL_USE_STATIC_LIBS=TRUE \
+        -DEBISU_APP_ID=placeholder -DEBISU_DEFAULT_SITE=api.example.com "$@" \
+        > "$build.log" 2>&1 || { cat "$build.log"; exit 1; }
+}
+configure /tmp/b
+cmake --build /tmp/b --parallel "$(nproc)" > /tmp/build.log 2>&1 || { tail -60 /tmp/build.log; exit 1; }
+# And without logging, as -DEBISU_LOG=OFF builds it, whose OpenSSL tests check
+# that nothing is logged.
+configure /tmp/b-no-log -DEBISU_LOG=OFF
+cmake --build /tmp/b-no-log --parallel "$(nproc)" --target large_test_kii \
+    > /tmp/build-no-log.log 2>&1 || { tail -60 /tmp/build-no-log.log; exit 1; }
+
+openssl_cases="The OpenSSL socket*,A TLS configuration*,OpenSSL sockets*,A connection that failed*"
+echo "The small tests:"
+ctest --test-dir /tmp/b -L small --parallel "$(nproc)" --output-on-failure
+echo "The OpenSSL port's large tests:"
+(cd /tmp/b/tests/large_test && timeout 300 ./large_test_kii "$openssl_cases")
+echo "The OpenSSL port's large tests, without logging:"
+(cd /tmp/b-no-log/tests/large_test && timeout 300 ./large_test_kii "$openssl_cases")
