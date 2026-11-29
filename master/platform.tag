@@ -1061,6 +1061,26 @@
       <arglist>(void)</arglist>
     </member>
   </compound>
+  <compound kind="file">
+    <name>ebisu_winhttp.h</name>
+    <path>winhttp/include/</path>
+    <filename>ebisu__winhttp_8h.html</filename>
+    <class kind="struct">ebisu_winhttp_http_t</class>
+    <member kind="typedef">
+      <type>struct ebisu_winhttp_http_t</type>
+      <name>ebisu_winhttp_http_t</name>
+      <anchorfile>ebisu__winhttp_8h.html</anchorfile>
+      <anchor>a9e0a47c638d1fe7d9ca74a0422fa6684</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_winhttp_http_init</name>
+      <anchorfile>ebisu__winhttp_8h.html</anchorfile>
+      <anchor>aa450dcfe49d9f62dce20eceeb15b31df</anchor>
+      <arglist>(ebisu_winhttp_http_t *http, HINTERNET session)</arglist>
+    </member>
+  </compound>
   <compound kind="struct">
     <name>ebisu_curl_http_t</name>
     <filename>structebisu__curl__http__t.html</filename>
@@ -1297,6 +1317,17 @@
       <name>base</name>
       <anchorfile>structebisu__win32__tcp__socket__t.html</anchorfile>
       <anchor>a7cca05bd1fe58ab71349699992f1bcda</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_winhttp_http_t</name>
+    <filename>structebisu__winhttp__http__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_http_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__winhttp__http__t.html</anchorfile>
+      <anchor>a42fea02aafb997e88f035c00ad62060d</anchor>
       <arglist></arglist>
     </member>
   </compound>

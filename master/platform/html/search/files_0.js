@@ -26,5 +26,6 @@ var searchData=
   ['ebisu_5fstr_2eh_23',['ebisu_str.h',['../../../core/html/ebisu__str_8h.html',1,'']]],
   ['ebisu_5fsystem_2eh_24',['ebisu_system.h',['../../../core/html/ebisu__system_8h.html',1,'']]],
   ['ebisu_5ftime_2eh_25',['ebisu_time.h',['../../../core/html/ebisu__time_8h.html',1,'']]],
-  ['ebisu_5fwin32_2eh_26',['ebisu_win32.h',['../ebisu__win32_8h.html',1,'']]]
+  ['ebisu_5fwin32_2eh_26',['ebisu_win32.h',['../ebisu__win32_8h.html',1,'']]],
+  ['ebisu_5fwinhttp_2eh_27',['ebisu_winhttp.h',['../ebisu__winhttp_8h.html',1,'']]]
 ];

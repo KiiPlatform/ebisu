@@ -55,5 +55,6 @@ var searchData=
   ['ebisu_5fsystem_5fops_5ft_52',['ebisu_system_ops_t',['../../../core/html/structebisu__system__ops__t.html',1,'']]],
   ['ebisu_5fsystem_5ft_53',['ebisu_system_t',['../../../core/html/structebisu__system__t.html',1,'']]],
   ['ebisu_5fwin32_5flock_5ft_54',['ebisu_win32_lock_t',['../structebisu__win32__lock__t.html',1,'']]],
-  ['ebisu_5fwin32_5ftcp_5fsocket_5ft_55',['ebisu_win32_tcp_socket_t',['../structebisu__win32__tcp__socket__t.html',1,'']]]
+  ['ebisu_5fwin32_5ftcp_5fsocket_5ft_55',['ebisu_win32_tcp_socket_t',['../structebisu__win32__tcp__socket__t.html',1,'']]],
+  ['ebisu_5fwinhttp_5fhttp_5ft_56',['ebisu_winhttp_http_t',['../structebisu__winhttp__http__t.html',1,'']]]
 ];
