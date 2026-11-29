@@ -607,6 +607,17 @@ static ebisu_sock_code_t fail_with(ebisu_openssl_socket_t* ctx,
     return EBISU_SOCK_FAIL;
 }
 
+/* After SSL_ERROR_SYSCALL or SSL_ERROR_SSL, OpenSSL is to be asked nothing
+   more of the connection, and OpenSSL 4 says a write then is TLS's failure:
+   each operation after it gives what the connection came to, in error and
+   error_detail. The end of the stream, from a peer that sent no
+   close_notify, is EBISU_SOCK_ERROR_CLOSED without a detail: recv gives it
+   as the end again, and send as closed. */
+static bool ended_without_notify(const ebisu_openssl_socket_t* ctx)
+{
+    return ctx->error == EBISU_SOCK_ERROR_CLOSED && ctx->error_detail == 0;
+}
+
 /* The header of the first record the server sent in a handshake, as OpenSSL
    reads it, before it checks its version. */
 typedef struct first_record_t {
@@ -1114,6 +1125,9 @@ static ebisu_sock_code_t
             size_t* out_sent_length)
 {
     ebisu_openssl_socket_t* ctx = EBISU_CONTAINER_OF(self, ebisu_openssl_socket_t, base);
+    if (ctx->ssl_failed) {
+        return fail_with(ctx, ctx->error, ctx->error_detail);
+    }
     const int64_t deadline_ms = deadline_of(ctx->socket, SO_SNDTIMEO);
     int ret;
     int saved_errno;
@@ -1163,6 +1177,12 @@ static ebisu_sock_code_t
         }
         return fail_with(ctx, ctx->kept_error, ctx->kept_detail);
     }
+    if (ctx->ssl_failed) {
+        if (ended_without_notify(ctx)) {
+            return EBISU_SOCK_OK;
+        }
+        return fail_with(ctx, ctx->error, ctx->error_detail);
+    }
     const int64_t deadline_ms = deadline_of(ctx->socket, SO_RCVTIMEO);
     int ret;
     for (;;) {
@@ -1196,6 +1216,8 @@ static ebisu_sock_code_t
         ctx->ssl_failed = true;
         /* The end of the stream, from a peer that sent no close_notify. */
         if (ctx->recv_errno == 0) {
+            ctx->error = EBISU_SOCK_ERROR_CLOSED;
+            ctx->error_detail = 0;
             return EBISU_SOCK_OK;
         }
         break;
@@ -1274,11 +1296,15 @@ static bool has_data_now(ebisu_openssl_socket_t* ctx)
     ctx->ssl_failed = true;
     if (ssl_error == SSL_ERROR_SYSCALL && saved_errno == 0) {
         ctx->kept = KEPT_END;
+        ctx->error = EBISU_SOCK_ERROR_CLOSED;
+        ctx->error_detail = 0;
         return true;
     }
     log_ssl_failure(ctx->logger, "receive", ssl_error, saved_errno);
     ctx->kept_error = io_error(ssl_error, saved_errno, &ctx->kept_detail);
     ctx->kept = KEPT_FAILURE;
+    ctx->error = ctx->kept_error;
+    ctx->error_detail = ctx->kept_detail;
     return true;
 }
 
@@ -1292,7 +1318,7 @@ static bool
     openssl_recv_wait(ebisu_socket_t* self, uint32_t timeout_ms)
 {
     ebisu_openssl_socket_t* ctx = EBISU_CONTAINER_OF(self, ebisu_openssl_socket_t, base);
-    if (ctx->kept != KEPT_NOTHING || SSL_pending(ctx->ssl) > 0) {
+    if (ctx->kept != KEPT_NOTHING || ctx->ssl_failed || SSL_pending(ctx->ssl) > 0) {
         return true;
     }
     const int64_t deadline_ms = monotonic_ms() + (int64_t)timeout_ms;
