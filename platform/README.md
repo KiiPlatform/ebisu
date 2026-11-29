@@ -500,7 +500,9 @@ server. WinHTTP verifies servers against Windows' certificate store. Each
 request sets its method, path, headers and body, follows no redirect, as the
 body is given only once, and keeps no cookie and answers no challenge to
 authenticate. The session's timeouts bound each step of a request, cut to
-what is left of the request's own.
+what is left of the request's own. WinHTTP checks them every few seconds, every
+4 on Windows Server 2025, so a request a server doesn't answer ends at the
+first check after its timeout: one of 300 ms after 4 seconds.
 
 ```c
 #include <ebisu_winhttp.h>

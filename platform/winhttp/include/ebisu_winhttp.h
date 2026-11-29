@@ -74,6 +74,14 @@ typedef struct ebisu_winhttp_http_t {
  * alone: WinHTTP's own, unless the application set others, are 60 seconds to
  * connect, and 30 to send, to receive and to receive a response's head.
  *
+ * WinHTTP checks those timeouts at times of its own: a server that doesn't
+ * answer has the request end at WinHTTP's first check after the timeout. On
+ * Windows Server 2025, where it checks every 4 seconds, a request of 300 ms
+ * ends after 4 seconds, and one of 5 seconds after 8. The client can't end a
+ * request sooner: closing a request's handle ends an asynchronous request,
+ * and WinHTTP's documentation has it never done to a synchronous one, as the
+ * client's are.
+ *
  * \param [out] http The client.
  * \param [in] session The session, from WinHttpOpen() without
  * WINHTTP_FLAG_ASYNC, which has to outlive the client. The application closes
