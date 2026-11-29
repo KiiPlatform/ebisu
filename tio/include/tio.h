@@ -423,6 +423,19 @@ void tio_handler_set_cb_task_exit(tio_handler_t* handler, KII_CB_TASK_EXIT cb_ex
  * \param [in] userdata Given to cb.
  */
 void tio_handler_set_cb_mqtt_event(tio_handler_t* handler, KII_CB_MQTT_EVENT cb, void* userdata);
+
+/**
+ * \brief Why the handler's MQTT connection failed.
+ *
+ * See kii_get_mqtt_sock_error(). Call it from the callback set by
+ * tio_handler_set_cb_mqtt_event(), after KII_MQTT_EVENT_CONNECT_FAILED,
+ * KII_MQTT_EVENT_SEND_FAILED or KII_MQTT_EVENT_RECV_FAILED.
+ *
+ * \param [in] handler tio_handler_t instance.
+ * \param [out] out_detail More of it, or 0. May be NULL.
+ * \return Why, or EBISU_SOCK_ERROR_NONE.
+ */
+ebisu_sock_error_t tio_handler_get_mqtt_sock_error(tio_handler_t* handler, long* out_detail);
 /**
  * \brief Set callback propagates error.
  * You can use it for debugging, etc or you can skip calling this API.

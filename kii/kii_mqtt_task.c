@@ -434,6 +434,16 @@ static void _handler(mqtt_state_t* state, ebisu_mqtt_handler_t* handler)
     handler->userdata = state;
 }
 
+// The event of a connection that failed, with why, as the client said, for
+// kii_get_mqtt_sock_error() from the callback.
+static void _failed(kii_t* kii, kii_mqtt_event_t event, uint32_t detail,
+        const ebisu_mqtt_status_t* status)
+{
+    kii->_mqtt_sock_error = status->sock_error;
+    kii->_mqtt_sock_error_detail = status->sock_error_detail;
+    _event(kii, event, detail);
+}
+
 // After the client lost the connection, or ended it, with code: the event that
 // says why, a wait, and a new connection. The task's state at the time is the
 // detail of a send or a receive that failed.
@@ -442,10 +452,10 @@ static void _lost(mqtt_state_t* state, ebisu_mqtt_code_t code, const ebisu_mqtt_
     kii_t* kii = state->kii;
     switch (code) {
         case EBISU_MQTT_ERR_SEND:
-            _event(kii, KII_MQTT_EVENT_SEND_FAILED, state->info.task_state);
+            _failed(kii, KII_MQTT_EVENT_SEND_FAILED, state->info.task_state, status);
             break;
         case EBISU_MQTT_ERR_RECV:
-            _event(kii, KII_MQTT_EVENT_RECV_FAILED, state->info.task_state);
+            _failed(kii, KII_MQTT_EVENT_RECV_FAILED, state->info.task_state, status);
             break;
         case EBISU_MQTT_ERR_CLOSED:
             _event(kii, KII_MQTT_EVENT_CLOSED_BY_BROKER, 0);
@@ -522,7 +532,7 @@ void _mqtt_state_sock_connect(mqtt_state_t* state)
         return;
     }
     if (res == EBISU_MQTT_ERR_CONNECT) {
-        _event(kii, KII_MQTT_EVENT_CONNECT_FAILED, state->connect_failures + 1);
+        _failed(kii, KII_MQTT_EVENT_CONNECT_FAILED, state->connect_failures + 1, &status);
         _schedule_retry(state);
         if (++state->connect_failures >= MAX_CONNECT_FAILURES) {
             state->connect_failures = 0;

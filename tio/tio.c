@@ -256,6 +256,11 @@ ebisu_sock_error_t tio_handler_get_sock_error(tio_handler_t* handler, long* out_
     return kii_get_sock_error(&handler->_kii, out_detail);
 }
 
+ebisu_sock_error_t tio_handler_get_mqtt_sock_error(tio_handler_t* handler, long* out_detail)
+{
+    return kii_get_mqtt_sock_error(&handler->_kii, out_detail);
+}
+
 tio_code_t tio_handler_set_clock(tio_handler_t* handler, ebisu_clock_t* clock)
 {
     return _tio_convert_code(kii_set_clock(&handler->_kii, clock));
