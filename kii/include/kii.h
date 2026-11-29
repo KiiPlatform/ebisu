@@ -1261,7 +1261,8 @@ kii_code_t kii_upload_object_body(
  * \param [in,out] kii kii_t instance.
  * \param [in] bucket Specify the bucket to which the object is stored.
  * \param [in] object_id Specify the id of the object to which the body is stored.
- * \param [in] write_cb Callback writes body data.
+ * \param [in] write_cb Callback writes body data. Required: without one, the
+ * call returns KII_ERR_FAIL, nothing sent.
  * \param [in] userdata write_cb Context object passed to write_cb.
  * \return kii_code_t
  */
