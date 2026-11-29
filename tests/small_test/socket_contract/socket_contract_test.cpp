@@ -539,6 +539,11 @@ struct Client {
     explicit Client(unsigned int to_recv = 5, unsigned int to_send = 5) {
         REQUIRE( ebisu_openssl_tls_init(&config, ca_file(), nullptr, nullptr) );
         ebisu_openssl_socket_init(&tls, to_recv, to_send);
+        // Connecting, the handshake included, to a deadline of its own, rather
+        // than the send timeout, which bounds it unless set and which some
+        // cases keep short: under valgrind, on a slow machine, the handshake
+        // takes longer.
+        ebisu_openssl_socket_set_connect_timeout(&tls, 30);
         ebisu_openssl_socket_set_tls(&tls, &config);
         sock = &tls.base;
     }
