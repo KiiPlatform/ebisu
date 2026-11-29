@@ -442,6 +442,46 @@ CMake finds libmosquitto's header and library, or where
 `-DEBISU_KMQTT=OFF`, ebisu leaves kmqtt out, which the application then
 doesn't link.
 
+## An HTTP client over WinHTTP
+
+On Windows, `ebisu_winhttp` (`ebisu_winhttp.h`) is an `ebisu_http_t` over
+WinHTTP, Windows' own HTTP client, which kii and tio take in place of khc:
+`ebisu_winhttp_http_t` performs each request in a WinHTTP session of the
+application's, opened without `WINHTTP_FLAG_ASYNC`. What the application sets
+on the session stays, such as the proxy, the user agent and the TLS versions
+it allows, and so do its connections, for the next request to the same
+server. WinHTTP verifies servers against Windows' certificate store. Each
+request sets its method, path, headers and body, follows no redirect, as the
+body is given only once, and keeps no cookie and answers no challenge to
+authenticate. The session's timeouts bound each step of a request, cut to
+what is left of the request's own.
+
+```c
+#include <ebisu_winhttp.h>
+#include <kii.h>
+
+    HINTERNET session = WinHttpOpen(L"my-thing/1.0",
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+            WINHTTP_NO_PROXY_BYPASS, 0);
+
+    ebisu_winhttp_http_t http;
+    ebisu_winhttp_http_init(&http, session);
+    kii_set_http(&kii, &http.base);
+```
+
+WinHTTP takes a request as UTF-16 and doesn't say how it writes it, and sends a
+backslash in the path as a slash, so the client sends only a method, host,
+path and headers of ASCII, with no backslash in the path, and fails any other
+request before anything is sent. A response's headers come in WinHTTP's order
+and converted from the system's code page, and an interim response's status
+reaches `on_response`, but none of its headers. A connection closed before the
+final response fails the request as a response that isn't one would, as
+WinHTTP can't tell the two apart. `WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY`
+needs Windows 8.1 or later, and a body sent chunked, of a length unknown,
+Windows Vista. With khc left out, `-DEBISU_KHC=OFF`, and the push task given
+kmqtt over the Schannel socket, an application on Windows needs no HTTP
+client of ebisu's own.
+
 ## Hosts given as addresses
 
 A certificate names the IP addresses it's issued for separately from its DNS

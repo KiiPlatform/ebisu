@@ -4,9 +4,8 @@
 # The package's targets are ebisu::core, ebisu::jkii, ebisu::kii and ebisu::tio,
 # ebisu::khc and ebisu::kmqtt unless EBISU_KHC or EBISU_KMQTT leaves them out,
 # and, where they were built, ebisu::curl, ebisu::mosquitto, ebisu::posix and
-# ebisu::openssl, or
-# ebisu::win32 and ebisu::schannel on Windows, the ports, ebisu::loggers, and
-# ebisu::dns_probe on POSIX.
+# ebisu::openssl, or ebisu::win32, ebisu::schannel and ebisu::winhttp on
+# Windows, the ports, ebisu::loggers, and ebisu::dns_probe on POSIX.
 # Each library holds its own code alone, and its target, like its pkg-config
 # file, brings in the ones it links. Like the libraries, the headers are all
 # installed in one directory, which each target adds to the include path.
@@ -137,4 +136,9 @@ if(TARGET ebisu_schannel)
     _ebisu_pkg_config(schannel ebisu_schannel
         "Schannel port of ebisu: sockets over TLS with Schannel"
         REQUIRES ebisu-core LIBS "-lws2_32 -lsecur32 -lcrypt32")
+endif()
+if(TARGET ebisu_winhttp)
+    _ebisu_pkg_config(winhttp ebisu_winhttp
+        "WinHTTP port of ebisu: an HTTP client over WinHTTP"
+        REQUIRES ebisu-core LIBS -lwinhttp)
 endif()

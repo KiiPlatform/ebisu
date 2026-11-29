@@ -136,6 +136,21 @@ if(WIN32)
     install(TARGETS ebisu_schannel EXPORT ebisu-targets
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+    # An HTTP client over WinHTTP, for kii and tio in place of khc.
+    add_library(ebisu_winhttp STATIC winhttp/src/ebisu_winhttp.c)
+    target_include_directories(ebisu_winhttp
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/winhttp/include>)
+    target_link_libraries(ebisu_winhttp PUBLIC ebisu_core winhttp)
+    target_compile_definitions(ebisu_winhttp PUBLIC WIN32_LEAN_AND_MEAN)
+    ebisu_configure_target(ebisu_winhttp)
+    install(FILES winhttp/include/ebisu_winhttp.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    # ebisu::winhttp in the CMake package.
+    set_target_properties(ebisu_winhttp PROPERTIES EXPORT_NAME winhttp)
+    install(TARGETS ebisu_winhttp EXPORT ebisu-targets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 endif()
 
 # Loggers, for a system with a C library and sockets: to a stdio stream, to a

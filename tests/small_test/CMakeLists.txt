@@ -255,15 +255,24 @@ if(small_test_tcp_socket_port)
         LINK ${small_test_tcp_socket_port} ebisu_core_objs Threads::Threads)
 endif()
 
-# What every HTTP client does, as core's ebisu_http.h has it: khc, and where
-# libcurl is, platform's client over it, against an HTTP server of the test's
-# own on the loopback, which is POSIX's.
-if(TARGET ebisu_khc_objs AND TARGET ebisu_posix)
-    set(small_test_http_contract_libs ebisu_posix)
+# What every HTTP client does, as core's ebisu_http.h has it: khc, platform's
+# client over libcurl where libcurl is, and on Windows platform's client over
+# WinHTTP, against an HTTP server of the test's own on the loopback, over POSIX
+# sockets or Winsock.
+if(TARGET ebisu_khc_objs AND (TARGET ebisu_posix OR TARGET ebisu_win32))
+    if(TARGET ebisu_posix)
+        set(small_test_http_contract_libs ebisu_posix)
+    else()
+        set(small_test_http_contract_libs ebisu_win32)
+    endif()
     set(small_test_http_contract_defines "")
     if(TARGET ebisu_curl)
         list(APPEND small_test_http_contract_libs ebisu_curl)
-        set(small_test_http_contract_defines EBISU_TEST_CURL)
+        list(APPEND small_test_http_contract_defines EBISU_TEST_CURL)
+    endif()
+    if(TARGET ebisu_winhttp)
+        list(APPEND small_test_http_contract_libs ebisu_winhttp)
+        list(APPEND small_test_http_contract_defines EBISU_TEST_WINHTTP)
     endif()
     ebisu_add_test_suite(small_test_http_contract
         LABEL small
