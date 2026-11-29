@@ -14,8 +14,8 @@ struct Connected {
     ebisu_lwip_tcp_socket_t sock;
     const ebisu_socket_ops_t* ops;
 
-    explicit Connected(unsigned int to_recv = 1) {
-        ebisu_lwip_tcp_socket_init(&sock, to_recv, 5);
+    explicit Connected(unsigned int to_recv = 1, unsigned int to_send = 5) {
+        ebisu_lwip_tcp_socket_init(&sock, to_recv, to_send);
         ops = sock.base.ops;
         REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_OK );
         server.accept_one();
@@ -292,6 +292,37 @@ TEST_CASE( "The lwIP socket's send to a peer that has gone fails" ) {
     CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_CLOSED );
 }
 
+// lwIP 1.4's SO_SNDTIMEO, run out partway through a write, kept where the
+// write had come to: the next write on the connection started there, and it
+// and the connection's close failed LWIP_ASSERT("already writing or closing").
+TEST_CASE( "The lwIP socket's send that times out says so and leaves a connection that closes" ) {
+    // A peer that reads nothing, so that what is sent fills lwIP's buffers,
+    // and a send waits.
+    Connected c(1, 1);
+    const std::string chunk(16 * 1024, 'x');
+    ebisu_sock_code_t code = EBISU_SOCK_OK;
+    long ms = 0;
+    for (int i = 0; i < 64 && code == EBISU_SOCK_OK; ++i) {
+        size_t sent = 0;
+        auto start = std::chrono::steady_clock::now();
+        code = c.ops->send(&c.sock.base, chunk.data(), chunk.size(), &sent);
+        ms = elapsed_ms(start);
+        if (code == EBISU_SOCK_OK) {
+            REQUIRE( sent > 0 );
+        }
+    }
+    REQUIRE( code == EBISU_SOCK_FAIL );
+    long detail = 0;
+    CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_TIMEOUT );
+    CHECK( ms >= 900 );
+    CHECK( ms < 3000 );
+    // The next times out as the first did, rather than start where it ended.
+    size_t sent = 0;
+    CHECK( c.ops->send(&c.sock.base, chunk.data(), chunk.size(), &sent) == EBISU_SOCK_FAIL );
+    CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_TIMEOUT );
+    CHECK( c.ops->close(&c.sock.base) == EBISU_SOCK_OK );
+}
+
 TEST_CASE( "The lwIP socket's recv_wait waits for something for recv to return" ) {
     Connected c(5);
     REQUIRE( c.ops->recv_wait != nullptr );
@@ -502,7 +533,12 @@ TEST_CASE( "The lwIP socket sets its timeouts as lwIP takes them" ) {
     REQUIRE( lwip_getsockopt(sock._socket, SOL_SOCKET, SO_RCVTIMEO, &recv_ms, &len) == 0 );
     REQUIRE( lwip_getsockopt(sock._socket, SOL_SOCKET, SO_SNDTIMEO, &send_ms, &len) == 0 );
     CHECK( recv_ms == 7000 );
+#if LWIP_VERSION_MAJOR < 2
+    // lwIP 1.4's breaks the connection it runs out on: the socket keeps it.
+    CHECK( send_ms == 0 );
+#else
     CHECK( send_ms == 3000 );
+#endif
 #else
     timeval recv_tv = { 0, 0 };
     timeval send_tv = { 0, 0 };

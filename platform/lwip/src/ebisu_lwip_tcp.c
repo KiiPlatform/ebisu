@@ -93,7 +93,10 @@ static void set_int_option(int s, int level, int option, const char* name, int v
 static void set_options(ebisu_lwip_tcp_socket_t* sock, int s)
 {
     set_timeout(s, SO_RCVTIMEO, sock->_to_recv);
+#if LWIP_VERSION_MAJOR >= 2
+    /* lwIP 1.4's, run out, breaks the connection: tcp_send() keeps it. */
     set_timeout(s, SO_SNDTIMEO, sock->_to_send);
+#endif
     if (sock->_keepalive_idle > 0) {
         set_int_option(s, SOL_SOCKET, SO_KEEPALIVE, "SO_KEEPALIVE", 1, sock->_logger);
 #if LWIP_TCP_KEEPALIVE
@@ -258,13 +261,80 @@ static ebisu_sock_error_t io_error(int err)
     return EBISU_SOCK_ERROR_OTHER;
 }
 
+#if LWIP_VERSION_MAJOR < 2
+/* lwIP 1.4 ends a write cleanly only when it writes all it was given. One it
+   ends otherwise, for SO_SNDTIMEO, or without blocking for want of room or of
+   buffers, keeps where it had come to, write_offset, which lwIP 2.0 resets:
+   the next write on the connection starts there, into the next buffer, and
+   lwIP built with its assertions fails LWIP_ASSERT("already writing or
+   closing") on it and on the connection's close. So on lwIP 1.4 the socket
+   sets no SO_SNDTIMEO, waits for room itself, with lwIP's wait, up to its send
+   timeout, and then writes no more than TCP_SNDLOWAT bytes: lwIP 1.4 takes a
+   socket for writable once it has more room than that, so that a write which
+   doesn't block takes them whole. 0 when there is room, or -1 with errno's
+   error in out_err, ETIMEDOUT for the timeout. */
+static int wait_for_room(ebisu_lwip_tcp_socket_t* sock, u32_t started, int* out_err)
+{
+    long timeout_ms = -1;
+    if (sock->_to_send > 0) {
+        const u32_t waited = sys_now() - started;
+        const u32_t limit = sock->_to_send > (unsigned int)INT_MAX / 1000u ?
+            (u32_t)INT_MAX : (u32_t)sock->_to_send * 1000u;
+        if (waited >= limit) {
+            *out_err = ETIMEDOUT;
+            return -1;
+        }
+        timeout_ms = (long)(limit - waited);
+    }
+    int ready = ebisu_lwip_wait(sock->_socket, true, timeout_ms);
+    if (ready == 0) {
+        *out_err = ETIMEDOUT;
+        return -1;
+    }
+    if (ready < 0) {
+        *out_err = ebisu_lwip_error(sock->_socket);
+        return -1;
+    }
+    return 0;
+}
+#endif
+
 static ebisu_sock_code_t tcp_send(ebisu_socket_t* self, const char* buffer, size_t length,
         size_t* out_sent_length)
 {
     ebisu_lwip_tcp_socket_t* sock = EBISU_CONTAINER_OF(self, ebisu_lwip_tcp_socket_t, base);
     *out_sent_length = 0;
+#if LWIP_VERSION_MAJOR < 2
+    const u32_t started = sys_now();
+    long sent;
+    if (length == 0) {
+        return EBISU_SOCK_OK;
+    }
+    for (;;) {
+        int err = 0;
+        if (wait_for_room(sock, started, &err) != 0) {
+            if (err == ETIMEDOUT) {
+                return fail_with(sock, EBISU_SOCK_ERROR_TIMEOUT, 0);
+            }
+            log_to(sock->_logger, EBISU_LOG_ERROR, "failed to send: errno=%d", err);
+            return fail_with(sock, io_error(err), err);
+        }
+        sent = (long)lwip_send(sock->_socket, buffer,
+                length < (size_t)TCP_SNDLOWAT ? length : (size_t)TCP_SNDLOWAT, MSG_DONTWAIT);
+        if (sent >= 0) {
+            break;
+        }
+        err = ebisu_lwip_error(sock->_socket);
+        /* Room another took first, or buffers lwIP ran out of: wait again. */
+        if (err != EAGAIN && err != EWOULDBLOCK && err != ENOMEM) {
+            log_to(sock->_logger, EBISU_LOG_ERROR, "failed to send: errno=%d", err);
+            return fail_with(sock, io_error(err), err);
+        }
+    }
+#else
     /* An int in lwIP 2.0, an ssize_t from 2.1. */
     long sent = (long)lwip_send(sock->_socket, buffer, length, 0);
+#endif
     if (sent >= 0) {
         *out_sent_length = (size_t)sent;
         return EBISU_SOCK_OK;
