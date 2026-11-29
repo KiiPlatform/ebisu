@@ -1,10 +1,11 @@
 // What every socket does, as core's ebisu_socket.h has it, whichever it is: a
 // socket of plain TCP, the POSIX port's or on Windows the Win32 port's, or one
 // over TLS, the OpenSSL, mbedTLS or PolarSSL port's, these two over the POSIX
-// port's socket. The suite is built once for each, as an executable of its own
-// that tests the one EBISU_TEST_SOCKET_* names, against peers of the test's
-// own on 127.0.0.1: over TLS, with OpenSSL, and certificates issued here, by a
-// CA of the test's own.
+// port's socket; or the lwIP port's, on lwIP run in the program, as
+// tests/lwip builds it. The suite is built once for each, as an executable of
+// its own that tests the one EBISU_TEST_SOCKET_* names, against peers of the
+// test's own on 127.0.0.1, the system's or lwIP's: over TLS, with OpenSSL, and
+// certificates issued here, by a CA of the test's own.
 //
 // What a socket does of its own, such as its logger, its lookups and the TLS
 // library's options, is in its own suite.
@@ -30,11 +31,13 @@
 #include <ebisu_socket.h>
 #ifdef _WIN32
 #include <ebisu_win32.h>
-#else
+#elif !defined(EBISU_TEST_SOCKET_LWIP)
 #include <ebisu_posix.h>
 #endif
 
-#if defined(EBISU_TEST_SOCKET_OPENSSL)
+#if defined(EBISU_TEST_SOCKET_LWIP)
+#include <ebisu_lwip.h>
+#elif defined(EBISU_TEST_SOCKET_OPENSSL)
 #include <ebisu_openssl.h>
 #elif defined(EBISU_TEST_SOCKET_MBEDTLS)
 #include <ebisu_mbedtls.h>
@@ -309,6 +312,12 @@ public:
 
 private:
     int read_some(char* buffer, size_t length) {
+        // Nothing of a connection closed here: its descriptor may be another
+        // socket's by now, and lwIP 1.4's select fails an assertion on one
+        // closed.
+        if (closed_) {
+            return -1;
+        }
 #ifdef EBISU_TEST_TLS
         if (ssl_ != nullptr) {
             // What a record already read has left, or the next: the socket's
@@ -320,7 +329,7 @@ private:
         if (wait_readable(fd_, 10000) <= 0) {
             return -1;
         }
-        return (int)recv(fd_, buffer, (int)length, 0);
+        return recv_some(fd_, buffer, length);
     }
 
     socket_t fd_;
@@ -419,16 +428,13 @@ private:
             if (wait_readable(listener_, 20) <= 0) {
                 continue;
             }
-            socket_t fd = accept(listener_, nullptr, nullptr);
+            socket_t fd = accept_socket(listener_);
             ++i;
             if (fd == no_socket) {
                 continue;
             }
-#ifndef _WIN32
             // A read that waits for a client that has gone ends.
-            timeval tv = { 10, 0 };
-            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-#endif
+            set_receive_timeout(fd, 10);
             void* ssl = nullptr;
 #ifdef EBISU_TEST_TLS
             if (ctx_ != nullptr) {
@@ -666,6 +672,27 @@ struct Client {
     bool tells_timeouts() { return true; }
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
+};
+#elif defined(EBISU_TEST_SOCKET_LWIP)
+const char* const KIND = "the lwIP socket";
+
+struct Client {
+    ebisu_lwip_tcp_socket_t tcp;
+    ebisu_socket_t* sock;
+
+    explicit Client(unsigned int to_recv = 5, unsigned int to_send = 5) {
+        ebisu_lwip_tcp_socket_init(&tcp, to_recv, to_send);
+        sock = &tcp.base;
+    }
+    ~Client() { sock->ops->close(sock); }
+    void set_connect_timeout(unsigned int seconds) {
+        ebisu_lwip_tcp_socket_set_connect_timeout(&tcp, seconds);
+    }
+    void connected() {}
+    bool tells_timeouts() { return true; }
+    static const char* host() { return "127.0.0.1"; }
+    // lwIP says a refusal as a reset of the connection it began.
+    static long refused() { return ECONNRESET; }
 };
 #elif defined(_WIN32)
 const char* const KIND = "the Win32 socket of plain TCP";
@@ -1037,6 +1064,7 @@ TEST_CASE( "A socket says why it failed to connect" ) {
         CHECK( detail == Client::refused() );
     }
     SECTION("a host that doesn't resolve") {
+        unknown_names names;
         CHECK( client.sock->ops->connect(client.sock, "nowhere.invalid", 80) ==
                 EBISU_SOCK_FAIL );
         CHECK( error_of(client, &detail) == EBISU_SOCK_ERROR_DNS );
@@ -1064,7 +1092,7 @@ TEST_CASE( "A socket gives up connecting at its connect timeout" ) {
     client.set_connect_timeout(1);
     auto start = steady::now();
     // The port's address alone, which a name could add others to.
-    CHECK( client.sock->ops->connect(client.sock, "127.0.0.1", unanswered.port) ==
+    CHECK( client.sock->ops->connect(client.sock, unanswered.host, unanswered.port) ==
             EBISU_SOCK_FAIL );
     const long long ms = ms_since(start);
     CHECK( ms >= 900 );
