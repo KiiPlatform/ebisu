@@ -467,9 +467,9 @@ typedef enum kii_mqtt_event_t {
  * \brief Told what happens in the MQTT task, for diagnostics.
  *
  * Called in the task, as it happens, before what follows: the reconnection,
- * the wait or the exit. It must return soon, and not use the kii_t. After
- * KII_MQTT_EVENT_CONNECT_FAILED, _SEND_FAILED or _RECV_FAILED, the last_error
- * of the MQTT client's socket, asked from here, says why.
+ * the wait or the exit. It must return soon, and not use the kii_t but with
+ * kii_get_mqtt_sock_error(), which, after KII_MQTT_EVENT_CONNECT_FAILED,
+ * _SEND_FAILED or _RECV_FAILED, says why, whatever the MQTT client.
  *
  * \param [in] event What happened.
  * \param [in] detail More of it, as the event says.
@@ -646,6 +646,10 @@ typedef struct kii_t {
 
     KII_CB_MQTT_EVENT _cb_mqtt_event; /**< \private */
     void* _mqtt_event_data; /**< \private */
+    /** \private Why the MQTT client's connection failed, as it said, for
+     * kii_get_mqtt_sock_error(). */
+    ebisu_sock_error_t _mqtt_sock_error;
+    long _mqtt_sock_error_detail; /**< \private */
     ebisu_logger_t* _logger; /**< \private */
 
     KII_CB_MQTT_MESSAGE _cb_mqtt_message; /**< \private */
@@ -2420,6 +2424,23 @@ uint16_t kii_get_resp_status(kii_t* kii);
  * failed.
  */
 ebisu_sock_error_t kii_get_sock_error(kii_t* kii, long* out_detail);
+
+/**
+ * \brief Why the MQTT task's connection failed.
+ *
+ * Called from the callback set by kii_set_cb_mqtt_event(), in the task, after
+ * KII_MQTT_EVENT_CONNECT_FAILED, KII_MQTT_EVENT_SEND_FAILED or
+ * KII_MQTT_EVENT_RECV_FAILED: why, as the MQTT client set by kii_set_mqtt()
+ * told it in ebisu_mqtt_status_t::sock_error. For kmqtt, that is what its
+ * socket's last_error said; for another client, what it makes of its own
+ * library's error. Such as a host that didn't resolve, a connection refused,
+ * a certificate refused, a timeout, a connection closed.
+ *
+ * \param [in] kii kii_t instance.
+ * \param [out] out_detail More of it, or 0. May be NULL.
+ * \return Why, or EBISU_SOCK_ERROR_NONE when the client can't tell.
+ */
+ebisu_sock_error_t kii_get_mqtt_sock_error(kii_t* kii, long* out_detail);
 
 /**
  * \brief Get the server's time, from the Date header of the last response.

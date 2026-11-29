@@ -5351,6 +5351,108 @@ TEST_CASE( "The MQTT task tells the event callback why" ) {
     }
 }
 
+// Why a connection failed, which kmqtt has from its socket's last_error and
+// another MQTT client from its own library, reaches the event callback the
+// same: from kii_get_mqtt_sock_error(), asked there.
+TEST_CASE( "The MQTT task's event callback can ask why the connection failed" ) {
+    char mqtt_buff[256];
+    kii_t kii;
+    kii_init(&kii);
+    khct::cb::MqttCtx mqtt_ctx;
+    kii_set_mqtt(&kii, mqtt_ctx.mqtt());
+    mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
+    kii_set_system(&kii, khct::cb::delay_only_system());
+    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii._keep_alive_interval = 300;
+    mqtt_ctx.set_to_recv(15);
+
+    struct Told {
+        kii_t* kii;
+        kii_mqtt_event_t event;
+        ebisu_sock_error_t why;
+        long detail;
+        int times;
+    } told = { &kii, KII_MQTT_EVENT_CONNACK, EBISU_SOCK_ERROR_NONE, 0, 0 };
+    kii_set_cb_mqtt_event(&kii, [](kii_mqtt_event_t event, uint32_t, void* userdata) {
+        Told* t = (Told*)userdata;
+        t->event = event;
+        t->why = kii_get_mqtt_sock_error(t->kii, &t->detail);
+        ++t->times;
+    }, &told);
+
+    mqtt_state_t state;
+    _init_mqtt_state(&kii, &state);
+
+    SECTION("kmqtt's socket refusing to connect") {
+        mqtt_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_FAIL; };
+        mqtt_ctx.on_last_error = [](long* out_detail) {
+            *out_detail = ECONNREFUSED;
+            return EBISU_SOCK_ERROR_CONNECT;
+        };
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        CHECK( told.times == 1 );
+        CHECK( told.event == KII_MQTT_EVENT_CONNECT_FAILED );
+        CHECK( told.why == EBISU_SOCK_ERROR_CONNECT );
+        CHECK( told.detail == ECONNREFUSED );
+    }
+
+    SECTION("kmqtt's socket failing to send CONNECT") {
+        mqtt_ctx.on_send = [](void*, const char*, size_t, size_t*) { return EBISU_SOCK_FAIL; };
+        mqtt_ctx.on_last_error = [](long* out_detail) {
+            *out_detail = EPIPE;
+            return EBISU_SOCK_ERROR_CLOSED;
+        };
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        CHECK( told.times == 1 );
+        CHECK( told.event == KII_MQTT_EVENT_SEND_FAILED );
+        CHECK( told.why == EBISU_SOCK_ERROR_CLOSED );
+        CHECK( told.detail == EPIPE );
+    }
+
+    SECTION("kmqtt's socket failing to receive CONNACK") {
+        mqtt_ctx.on_recv = [](void*, char*, size_t, size_t*) { return EBISU_SOCK_FAIL; };
+        mqtt_ctx.on_recv_timed_out = [](void*) { return false; };
+        mqtt_ctx.on_last_error = [](long* out_detail) {
+            *out_detail = 20;
+            return EBISU_SOCK_ERROR_TLS;
+        };
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        CHECK( told.times == 1 );
+        CHECK( told.event == KII_MQTT_EVENT_RECV_FAILED );
+        CHECK( told.why == EBISU_SOCK_ERROR_TLS );
+        CHECK( told.detail == 20 );
+    }
+
+    SECTION("a client of another kind, then one that can't tell") {
+        static int calls;
+        calls = 0;
+        mqtt_ctx.mqtt_ops.connect = [](ebisu_mqtt_t*, const ebisu_mqtt_connect_t*,
+                ebisu_mqtt_status_t* status) {
+            status->connack = -1;
+            status->session_present = false;
+            status->detail = 0;
+            // A certificate expired, the first time, and nothing said after.
+            status->sock_error = ++calls == 1 ? EBISU_SOCK_ERROR_VERIFY : EBISU_SOCK_ERROR_NONE;
+            status->sock_error_detail = calls == 1 ? 10 : 0;
+            status->waited_ms = 0;
+            return EBISU_MQTT_ERR_CONNECT;
+        };
+        ready_to_connect(&state, mqtt_ctx);
+        _mqtt_state_sock_connect(&state);
+        CHECK( told.times == 1 );
+        CHECK( told.event == KII_MQTT_EVENT_CONNECT_FAILED );
+        CHECK( told.why == EBISU_SOCK_ERROR_VERIFY );
+        CHECK( told.detail == 10 );
+        _mqtt_state_sock_connect(&state);
+        CHECK( told.times == 2 );
+        CHECK( told.why == EBISU_SOCK_ERROR_NONE );
+        CHECK( told.detail == 0 );
+    }
+}
+
 // The task estimated the time since its last packet by adding up its waits and
 // receive timeouts, so time spent elsewhere, such as in the push callback, went
 // uncounted, and a receive that returned at once counted for its whole timeout.

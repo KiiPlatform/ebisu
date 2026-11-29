@@ -296,6 +296,22 @@ TEST_CASE( "tio_handler and tio_updater say why their socket failed" ) {
     CHECK( tio_updater_get_sock_error(&updater, NULL) == EBISU_SOCK_ERROR_TIMEOUT );
 }
 
+// What kii_get_mqtt_sock_error() gives, for the handler's MQTT task.
+TEST_CASE( "tio_handler says why its MQTT connection failed" ) {
+    tio_handler_t handler;
+    tio_handler_init(&handler);
+    long detail = -1;
+    CHECK( tio_handler_get_mqtt_sock_error(&handler, &detail) == EBISU_SOCK_ERROR_NONE );
+    CHECK( detail == 0 );
+    handler._kii._mqtt_sock_error = EBISU_SOCK_ERROR_DNS;
+    handler._kii._mqtt_sock_error_detail = -2;
+    CHECK( tio_handler_get_mqtt_sock_error(&handler, &detail) == EBISU_SOCK_ERROR_DNS );
+    CHECK( detail == -2 );
+    // The HTTP socket's is another.
+    CHECK( tio_handler_get_sock_error(&handler, NULL) == EBISU_SOCK_ERROR_NONE );
+    CHECK( tio_handler_get_mqtt_sock_error(&handler, NULL) == EBISU_SOCK_ERROR_DNS );
+}
+
 TEST_CASE( "tio_updater_start without an interval" ) {
     tio_updater_t updater;
     tio_updater_init(&updater);

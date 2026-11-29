@@ -303,6 +303,9 @@ void message_cb(const kii_mqtt_message_t* message, void* userdata)
   why it reconnects, waits or drops a message, as it happens: a request that
   failed, with its HTTP status, CONNACK's and SUBACK's codes, which send or
   receive failed, an unanswered PINGREQ, a message too large or malformed.
+  After a connect, a send or a receive that failed, `kii_get_mqtt_sock_error()`,
+  called from the callback, says why, whatever the MQTT client: a host that
+  didn't resolve, a connection refused, a certificate refused, a timeout.
   Logging them is how to tell, in the field, a network that comes and goes from
   credentials the broker refuses.
 - **Logging**: optional, `kii_set_logger()` gives kii a logger, an

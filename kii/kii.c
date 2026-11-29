@@ -503,6 +503,13 @@ const char* kii_get_etag(kii_t* kii) {
     return kii->_etag;
 }
 
+ebisu_sock_error_t kii_get_mqtt_sock_error(kii_t* kii, long* out_detail) {
+    if (out_detail != NULL) {
+        *out_detail = kii->_mqtt_sock_error_detail;
+    }
+    return kii->_mqtt_sock_error;
+}
+
 ebisu_sock_error_t kii_get_sock_error(kii_t* kii, long* out_detail) {
     if (out_detail != NULL) {
         *out_detail = kii->_resp.sock_error_detail;
