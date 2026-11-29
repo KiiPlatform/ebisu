@@ -6,6 +6,9 @@
 # program against the installed copy, through its CMake package and through
 # pkg-config, with an HTTP client and an MQTT client of its own, and runs both:
 # kii sends a request, and its push task receives a message, through them.
+# Last, builds a program that connects through the ports' sockets alone, plain
+# TCP and over TLS, as an application does for a protocol of its own, and runs
+# it: neither the ports nor the sockets need the clients.
 # Needs CMake, a C compiler, pkg-config, nm and OpenSSL's headers, for the
 # OpenSSL port.
 #
@@ -277,3 +280,155 @@ cc -std=c99 -Wall -Werror -o "$work/consumer/consumer-pc" "$work/consumer/main.c
     $(PKG_CONFIG_PATH="$libdir/pkgconfig" pkg-config --cflags --libs ebisu-tio)
 echo "pkg-config:"
 LD_LIBRARY_PATH="$libdir" "$work/consumer/consumer-pc"
+
+# The ports' sockets are the application's to use too, for connections of its
+# own: they are installed, need neither client, and connect without them.
+for lib in "$libdir"/libebisu_posix.a "$libdir"/libebisu_openssl.a; do
+    if [ ! -f "$lib" ]; then
+        echo "$(basename "$lib") isn't installed" >&2
+        exit 1
+    fi
+    if nm --undefined-only "$lib" | grep -E ' (khc|kmqtt)_'; then
+        echo "$(basename "$lib") needs khc's or kmqtt's symbols" >&2
+        exit 1
+    fi
+done
+
+mkdir "$work/sockets"
+cat > "$work/sockets/main.c" <<'SOURCE'
+/* accept(), close() and the like, which -std=c99 leaves out. */
+#define _POSIX_C_SOURCE 200809L
+
+#include <ebisu_openssl.h>
+#include <ebisu_posix.h>
+
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+/* A socket on 127.0.0.1, listening or not, and its port: one that doesn't
+   listen holds a port that refuses connections. */
+static int bound(int listening, uint16_t* out_port)
+{
+    struct sockaddr_in addr;
+    socklen_t length = sizeof(addr);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (fd < 0 || bind(fd, (struct sockaddr*)&addr, sizeof(addr)) != 0 ||
+            (listening && listen(fd, 1) != 0) ||
+            getsockname(fd, (struct sockaddr*)&addr, &length) != 0) {
+        return -1;
+    }
+    *out_port = ntohs(addr.sin_port);
+    return fd;
+}
+
+int main(void)
+{
+    uint16_t port = 0;
+    uint16_t refusing_port = 0;
+    int listener = bound(1, &port);
+    int refusing = bound(0, &refusing_port);
+    ebisu_posix_tcp_socket_t tcp;
+    ebisu_openssl_socket_t tls;
+    ebisu_socket_t* s = &tcp.base;
+    ebisu_socket_t* t = &tls.base;
+    static const char ping[] = "ping";
+    char got[4];
+    char reply[16];
+    size_t total = 0;
+    size_t at = 0;
+    long detail = 0;
+    int peer;
+
+    if (listener < 0 || refusing < 0) {
+        printf("no socket to connect to\n");
+        return 1;
+    }
+
+    /* Plain TCP: a ping the listener answers, then closes. */
+    ebisu_posix_tcp_socket_init(&tcp, 5, 5);
+    if (s->ops->connect(s, "127.0.0.1", port) != EBISU_SOCK_OK) {
+        printf("the TCP socket didn't connect\n");
+        return 1;
+    }
+    while (at < 4) {
+        size_t sent = 0;
+        if (s->ops->send(s, ping + at, 4 - at, &sent) != EBISU_SOCK_OK) {
+            printf("the TCP socket didn't send\n");
+            return 1;
+        }
+        at += sent;
+    }
+    peer = accept(listener, NULL, NULL);
+    for (at = 0; peer >= 0 && at < 4; ) {
+        ssize_t n = read(peer, got + at, 4 - at);
+        if (n <= 0) {
+            break;
+        }
+        at += (size_t)n;
+    }
+    if (peer < 0 || at != 4 || memcmp(got, "ping", 4) != 0 || write(peer, "pong", 4) != 4) {
+        printf("the listener didn't get the ping\n");
+        return 1;
+    }
+    close(peer);
+    for (;;) {
+        size_t n = 0;
+        if (s->ops->recv(s, reply + total, sizeof(reply) - total, &n) != EBISU_SOCK_OK) {
+            printf("the TCP socket didn't receive\n");
+            return 1;
+        }
+        if (n == 0) {
+            break;
+        }
+        total += n;
+    }
+    s->ops->close(s);
+    if (total != 4 || memcmp(reply, "pong", 4) != 0) {
+        printf("the TCP socket got %u bytes, not the pong\n", (unsigned)total);
+        return 1;
+    }
+
+    /* TLS: a port that refuses the connection, as last_error says. */
+    ebisu_openssl_socket_init(&tls, 5, 5);
+    if (t->ops->connect(t, "127.0.0.1", refusing_port) != EBISU_SOCK_FAIL ||
+            t->ops->last_error(t, &detail) != EBISU_SOCK_ERROR_CONNECT ||
+            detail != ECONNREFUSED) {
+        printf("the TLS socket didn't say the connection was refused\n");
+        return 1;
+    }
+    t->ops->close(t);
+    close(refusing);
+    close(listener);
+
+    printf("TCP: pong, TLS: refused\n");
+    return 0;
+}
+SOURCE
+cat > "$work/sockets/CMakeLists.txt" <<SOURCE
+cmake_minimum_required(VERSION 3.15)
+project(sockets C)
+find_package(ebisu $major CONFIG REQUIRED)
+add_executable(sockets main.c)
+target_link_libraries(sockets PRIVATE ebisu::posix ebisu::openssl)
+SOURCE
+
+cmake -S "$work/sockets" -B "$work/sockets/build" -DCMAKE_PREFIX_PATH="$work/prefix" \
+    > "$work/sockets.log" || { cat "$work/sockets.log"; exit 1; }
+cmake --build "$work/sockets/build" > "$work/sockets-build.log" \
+    || { cat "$work/sockets-build.log"; exit 1; }
+echo "sockets, find_package:"
+LD_LIBRARY_PATH="$libdir" "$work/sockets/build/sockets"
+
+# shellcheck disable=SC2046 # the flags are words
+cc -std=c99 -Wall -Werror -o "$work/sockets/sockets-pc" "$work/sockets/main.c" \
+    $(PKG_CONFIG_PATH="$libdir/pkgconfig" pkg-config --cflags --libs ebisu-posix ebisu-openssl)
+echo "sockets, pkg-config:"
+LD_LIBRARY_PATH="$libdir" "$work/sockets/sockets-pc"

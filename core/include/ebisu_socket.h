@@ -1,5 +1,14 @@
 /** \file ebisu_socket.h
- * Provides socket abstraction.
+ * A socket: a connection to a server over TCP, plain or over TLS.
+ *
+ * khc and kmqtt connect through one, and so can an application, for a protocol
+ * of its own: each of the platform's sockets is an ebisu_socket_t, whose
+ * operations anyone may call, in the order a connection takes: connect, then
+ * send and recv as the protocol has it, then close. The platform's ports have
+ * sockets of plain TCP, POSIX's, Win32's, lwIP's and FreeRTOS-Plus-TCP's, and
+ * over TLS, OpenSSL's, mbedTLS's, PolarSSL's and Schannel's. They don't depend
+ * on khc or kmqtt: an application that gives kii and tio HTTP and MQTT clients
+ * of other libraries can still connect its own sockets through them.
  */
 #ifndef EBISU_SOCKET_H
 #define EBISU_SOCKET_H
@@ -30,11 +39,13 @@ typedef enum ebisu_sock_code_t {
 
     /** \brief Return this code when operation is in progress.
      *
-     * This code is used when the underlying socket is non-blocking mode.
-     * The operation is called again with the same arguments
-     * until it returns EBISU_SOCK_OK or EBISU_SOCK_FAIL. A request khc gives
-     * up on meanwhile, as it timed out or was cancelled, calls close
-     * instead, whichever operation returned this, connect included.
+     * This code is used when the underlying socket is non-blocking mode, as
+     * the mbedTLS and PolarSSL sockets can be over a transport that doesn't
+     * block. The operation is called again with the same arguments until it
+     * returns EBISU_SOCK_OK or EBISU_SOCK_FAIL. A caller that gives up
+     * meanwhile calls close instead, whichever operation returned this,
+     * connect included: as khc does for a request that timed out or was
+     * cancelled.
      */
     EBISU_SOCK_AGAIN
 } ebisu_sock_code_t;
@@ -122,9 +133,10 @@ typedef struct ebisu_socket_t ebisu_socket_t;
 
 /** \brief What a socket does.
  *
- * Applications implement these for the target environment, doing TLS inside
- * them unless the connection is insecure. See ebisu_object.h for how self
- * leads to the socket's state.
+ * The platform's ports implement these, and an application can for an
+ * environment of its own, doing TLS inside them unless the connection is
+ * insecure. khc and kmqtt call them, and so can an application, for a protocol
+ * of its own. See ebisu_object.h for how self leads to the socket's state.
  */
 typedef struct ebisu_socket_ops_t {
     /** \brief Connects to the server.
@@ -169,7 +181,8 @@ typedef struct ebisu_socket_ops_t {
 
     /** \brief Whether the last receive failed because its timeout ran out.
      *
-     * Optional, and asked only by an MQTT client, such as kmqtt. Its recv
+     * Optional. ebisu asks it only of an MQTT client's socket, such as kmqtt's,
+     * and an application can of a socket of its own. Its recv
      * returns EBISU_SOCK_FAIL both when its receive timeout runs out with
      * nothing received, which is routine on an idle connection, and when the
      * connection is lost. This tells the two apart. It is called right after
@@ -185,10 +198,11 @@ typedef struct ebisu_socket_ops_t {
 
     /** \brief Why the last operation that returned EBISU_SOCK_FAIL failed.
      *
-     * Optional. khc asks it right after such a failure of connect, send or
-     * recv, before closing the socket, and khc_get_sock_error() gives the
-     * answer. An application can ask its MQTT socket from the callback set by
-     * kii_set_cb_mqtt_event().
+     * Optional. Asked right after such a failure of connect, send or recv,
+     * before closing the socket. khc asks it so, and khc_get_sock_error()
+     * gives the answer. An application can ask its MQTT socket from the
+     * callback set by kii_set_cb_mqtt_event(), and a socket of its own after a
+     * failure of its own.
      *
      * \param [in] self The socket.
      * \param [out] out_detail More of it, as each ebisu_sock_error_t says, or 0.
@@ -198,7 +212,7 @@ typedef struct ebisu_socket_ops_t {
 
     /** \brief Waits for recv to have something to return.
      *
-     * Optional. kmqtt waits with it for the next packet as long as its wait
+     * Optional, and for any caller: of ebisu's, kmqtt waits with it for the next packet as long as its wait
      * is asked to, which kii's push task, when kii_mqtt_publish() may give it
      * a message to send, asks a little at a time, rather than in a recv that
      * can last the receive timeout, so that a message given meanwhile is sent

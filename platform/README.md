@@ -11,7 +11,9 @@ lookup not to wait for ones that don't answer.
 
 Implementations for a kind of system, each a static library of its own, built
 where what it needs is found, which links `libebisu_core`. Link one with
-`libebisu_tio`, `libebisu_kii` or `libebisu_khc`.
+`libebisu_tio`, `libebisu_kii` or `libebisu_khc`, or by itself: a port's socket
+connects an application to a server of its own too, as
+[a socket on its own](#socket_on_its_own) shows.
 
 Each system also makes locks of its port's kind, for
 `ebisu_system_lock_create()`, so code given only the system can have one. The
@@ -36,8 +38,9 @@ of the application's own, as the
   monotonic clock is `CLOCK_BOOTTIME`, which keeps counting while Linux is
   suspended, or `CLOCK_MONOTONIC` where there is none, `ebisu_posix_lock_t`, a pthread
   mutex, and `ebisu_posix_tcp_socket_t`, plain TCP over a blocking BSD socket,
-  for a server without TLS, as an MQTT broker's port is with
-  `kii_enable_insecure_mqtt()`. Nothing it sends is encrypted. It looks the
+  for a server without TLS: an MQTT broker's port with
+  `kii_enable_insecure_mqtt()`, or a server an application talks to in a
+  protocol of its own. Nothing it sends is encrypted. It looks the
   host up and connects as the OpenSSL port's socket does, with the same code,
   and a lookup thread of its own for a host and port. A send to a peer that
   has gone fails, with `MSG_NOSIGNAL`, or `SO_NOSIGPIPE` where send() has no
@@ -376,6 +379,49 @@ a byte at a time, would keep `connect` from returning.
 whole, by the system's `monotonic_ms`. The OpenSSL and Schannel sockets, which
 connect themselves, bound theirs by their connect timeout.
 
+
+<a name="socket_on_its_own"></a>
+## A socket on its own
+
+Each port's socket is an `ebisu_socket_t`, as core's `ebisu_socket.h`
+describes, whose operations khc and kmqtt call, and so can an application, for
+a protocol of its own over TCP, plain or over TLS. It connects to a host and
+port, sends and receives as the protocol has it, and closes: the same socket,
+set up the same way, its CA, timeouts and logger included. `send` may send
+less than it is given, and `recv` returns what has come, 0 bytes once the
+server has closed the connection. After `EBISU_SOCK_FAIL`, `last_error` says
+why.
+
+```c
+#include <ebisu_openssl.h>
+
+    ebisu_openssl_socket_t sock;
+    ebisu_openssl_socket_init(&sock, 10, 10);
+    ebisu_socket_t* s = &sock.base;
+
+    if (s->ops->connect(s, "device.example.com", 8443) != EBISU_SOCK_OK) {
+        long detail = 0;
+        ebisu_sock_error_t why = s->ops->last_error(s, &detail);
+        /* ... */
+    }
+    for (size_t at = 0, sent = 0; at < length; at += sent) {
+        if (s->ops->send(s, data + at, length - at, &sent) != EBISU_SOCK_OK) {
+            /* ... */
+        }
+    }
+    char reply[256];
+    size_t received = 0;
+    if (s->ops->recv(s, reply, sizeof(reply), &received) == EBISU_SOCK_OK &&
+            received == 0) {
+        /* The server closed the connection. */
+    }
+    s->ops->close(s);
+```
+
+The ports don't depend on khc or kmqtt. Built with `-DEBISU_KHC=OFF` and
+`-DEBISU_KMQTT=OFF`, for an application that gives kii and tio clients over
+libcurl, libmosquitto or WinHTTP, which connect by themselves, the sockets are
+built and installed as before, for the application's own connections.
 
 ## An HTTP client over libcurl
 
