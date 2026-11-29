@@ -31,6 +31,8 @@
 #define CLOSE_WAIT_MS 2000u
 /* How long each receive of the close's waits, in turns of it. */
 #define CLOSE_TURN_MS 250u
+/* How often a connect looks at its connection. */
+#define CONNECT_TURN_MS 10u
 
 /* Ticks of milliseconds, of at most what a TickType_t holds short of
    portMAX_DELAY, which is for ever with INCLUDE_vTaskSuspend. */
@@ -60,6 +62,33 @@ static ebisu_sock_code_t fail_with(ebisu_freertos_tcp_socket_t* sock, ebisu_sock
     return EBISU_SOCK_FAIL;
 }
 
+/* Waits for a connection FreeRTOS_connect() started: 0 once it is up,
+   -pdFREERTOS_ERRNO_ENOTCONN if it failed, or -pdFREERTOS_ERRNO_ETIMEDOUT
+   after timeout ticks. FreeRTOS_connect() waits so too, but a reset closes a
+   connecting socket without waking it, which then waits a refused connection
+   out as a timeout: here the connection's state is looked at each turn. One
+   that FreeRTOS-Plus-TCP gave up on, or that the peer closed at once, is in
+   CLOSE_WAIT, and one refused closed. */
+static BaseType_t wait_connected(Socket_t socket, TickType_t timeout)
+{
+    const TickType_t start = xTaskGetTickCount();
+    const TickType_t turn = ms_to_ticks(CONNECT_TURN_MS);
+    for (;;) {
+        if (FreeRTOS_issocketconnected(socket) > 0) {
+            return 0;
+        }
+        if (FreeRTOS_connstatus(socket) != (BaseType_t)eCONNECT_SYN) {
+            return -pdFREERTOS_ERRNO_ENOTCONN;
+        }
+        const TickType_t waited = xTaskGetTickCount() - start;
+        if (timeout != portMAX_DELAY && waited >= timeout) {
+            return -pdFREERTOS_ERRNO_ETIMEDOUT;
+        }
+        const TickType_t left = timeout == portMAX_DELAY ? turn : timeout - waited;
+        vTaskDelay(left < turn ? left : turn);
+    }
+}
+
 /* Connects to an address, whose port is set here. Whether it took the
    connection; otherwise why not is the socket's error. */
 static bool connect_to(ebisu_freertos_tcp_socket_t* sock, struct freertos_sockaddr server,
@@ -73,10 +102,14 @@ static bool connect_to(ebisu_freertos_tcp_socket_t* sock, struct freertos_sockad
         fail_with(sock, EBISU_SOCK_ERROR_OTHER, 0);
         return false;
     }
-    /* connect waits for as long as a receive does. */
-    set_timeouts(socket, to_connect, to_connect);
+    /* Without a receive timeout, FreeRTOS_connect() starts the connection
+       and returns, and it is waited for here. */
+    set_timeouts(socket, 0, to_connect);
     server.sin_port = FreeRTOS_htons(port);
     ret = FreeRTOS_connect(socket, &server, sizeof(server));
+    if (ret == -pdFREERTOS_ERRNO_EWOULDBLOCK) {
+        ret = wait_connected(socket, to_connect);
+    }
     if (ret == 0) {
         set_timeouts(socket, timeout_ticks(sock->_to_recv), timeout_ticks(sock->_to_send));
         sock->_socket = socket;

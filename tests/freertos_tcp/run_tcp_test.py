@@ -150,6 +150,26 @@ def listen():
     return listener
 
 
+def unanswered():
+    """A port that doesn't answer a connection, as tests/test_sockets.h's
+    unanswered_port has it: a listener of a backlog of 0, which accepts
+    nothing, and two connections begun to it fill its queue, as some systems
+    take one more than the backlog: the system then drops the SYN of the next.
+    QEMU's user-mode networking connects to it for the firmware, and so leaves
+    the firmware's SYN unanswered. The sockets, to close at the end."""
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(0)
+    sockets = [listener]
+    for _ in range(2):
+        filler = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # Without waiting: the second may never connect.
+        filler.setblocking(False)
+        filler.connect_ex(listener.getsockname())
+        sockets.append(filler)
+    return sockets
+
+
 def main():
     qemu, firmware = sys.argv[1], sys.argv[2]
     ports = {}
@@ -166,11 +186,15 @@ def main():
         server = serve_udp(handle)
         listeners.append(server)
         ports[name] = server.getsockname()[1]
-    # A port nothing listens on: one that was free a moment ago. QEMU's
-    # user-mode networking leaves a connection to it unanswered.
+    # A port nothing listens on: one that was free a moment ago. The host
+    # refuses a connection to it, and QEMU's user-mode networking passes the
+    # refusal on as a reset.
     unused = listen()
-    ports["unanswered"] = unused.getsockname()[1]
+    ports["closed"] = unused.getsockname()[1]
     unused.close()
+    full = unanswered()
+    listeners.extend(full)
+    ports["unanswered"] = full[0].getsockname()[1]
     # One for UDP, whose datagrams the host refuses.
     unused = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     unused.bind(("127.0.0.1", 0))

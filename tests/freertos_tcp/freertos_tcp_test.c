@@ -39,6 +39,8 @@ static struct {
     uint16_t partial;
     uint16_t closer;
     uint16_t reset;
+    /* A port nothing listens on, and one that doesn't answer. */
+    uint16_t closed;
     uint16_t unanswered;
     /* Name servers: one that answers, one that says the name doesn't exist,
        one that doesn't answer, one that sends an answer to another query
@@ -170,6 +172,8 @@ static void read_ports(void)
             ports.closer = port;
         } else if (strcmp(word, "reset") == 0) {
             ports.reset = port;
+        } else if (strcmp(word, "closed") == 0) {
+            ports.closed = port;
         } else if (strcmp(word, "unanswered") == 0) {
             ports.unanswered = port;
         } else if (strcmp(word, "dns") == 0) {
@@ -189,7 +193,7 @@ static void read_ports(void)
         }
     }
     if (ports.echo == 0 || ports.late == 0 || ports.partial == 0 || ports.closer == 0 ||
-            ports.reset == 0 || ports.unanswered == 0 || ports.dns == 0 ||
+            ports.reset == 0 || ports.closed == 0 || ports.unanswered == 0 || ports.dns == 0 ||
             ports.nxdomain == 0 || ports.silent == 0 || ports.stray == 0 ||
             ports.strays == 0 || ports.elsewhere == 0 || ports.refused == 0) {
         board_fatal("a server's port is missing from the command line");
@@ -431,12 +435,25 @@ static void test_connect_failures(void)
     const uint32_t server = end_point.ipv4_settings.ulDNSServerAddresses[0];
     end_point.ipv4_settings.ulDNSServerAddresses[0] = FreeRTOS_inet_addr("192.0.2.1");
 
-    /* A port nothing listens on, which QEMU's user-mode networking leaves
-       unanswered rather than refuse: the connect timeout. */
-    ebisu_freertos_tcp_socket_set_connect_timeout(&sock, 2);
+    /* A port nothing listens on, which the host refuses, and QEMU's user-mode
+       networking with a reset: at once, well within the connect timeout. */
     uint32_t start = now_ms();
-    CHECK(sock.base.ops->connect(&sock.base, host, ports.unanswered) == EBISU_SOCK_FAIL);
+    CHECK(sock.base.ops->connect(&sock.base, host, ports.closed) == EBISU_SOCK_FAIL);
     uint32_t took = now_ms() - start;
+    CHECK(last_error(&sock, &detail) == EBISU_SOCK_ERROR_CONNECT);
+    CHECK_EQ(detail, pdFREERTOS_ERRNO_ENOTCONN);
+    CHECK_LE(took, 1000);
+#ifndef EBISU_NO_LOG
+    CHECK_EQ(captured.lines, 1);
+    CHECK(strstr(captured.last, "failed to connect to 10.0.2.2:") != NULL);
+#endif
+    captured.lines = 0;
+
+    /* A port that doesn't answer: the connect timeout. */
+    ebisu_freertos_tcp_socket_set_connect_timeout(&sock, 2);
+    start = now_ms();
+    CHECK(sock.base.ops->connect(&sock.base, host, ports.unanswered) == EBISU_SOCK_FAIL);
+    took = now_ms() - start;
     CHECK(last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT);
     CHECK_EQ(detail, pdFREERTOS_ERRNO_ETIMEDOUT);
     CHECK_LE(1900, took);
