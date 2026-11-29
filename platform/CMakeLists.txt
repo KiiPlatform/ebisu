@@ -77,6 +77,28 @@ if(UNIX)
             ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
             INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     endif()
+    # An MQTT client over libmosquitto, for kii and tio in place of kmqtt,
+    # where libmosquitto is. CMake has no module for it, so its header and
+    # library, as EBISU_MOSQUITTO_INCLUDE_DIR and EBISU_MOSQUITTO_LIBRARY
+    # say where, if elsewhere.
+    find_path(EBISU_MOSQUITTO_INCLUDE_DIR mosquitto.h)
+    find_library(EBISU_MOSQUITTO_LIBRARY mosquitto)
+    if(EBISU_MOSQUITTO_INCLUDE_DIR AND EBISU_MOSQUITTO_LIBRARY)
+        add_library(ebisu_mosquitto STATIC mosquitto/src/ebisu_mosquitto.c)
+        target_include_directories(ebisu_mosquitto
+            PUBLIC
+                $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/mosquitto/include>
+                ${EBISU_MOSQUITTO_INCLUDE_DIR})
+        target_link_libraries(ebisu_mosquitto PUBLIC ebisu_core ${EBISU_MOSQUITTO_LIBRARY})
+        # clock_gettime() and strdup().
+        target_compile_definitions(ebisu_mosquitto PRIVATE _DEFAULT_SOURCE)
+        ebisu_configure_target(ebisu_mosquitto)
+        install(FILES mosquitto/include/ebisu_mosquitto.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+        set_target_properties(ebisu_mosquitto PROPERTIES EXPORT_NAME mosquitto)
+        install(TARGETS ebisu_mosquitto EXPORT ebisu-targets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    endif()
 endif()
 
 # The Windows ports: the system, a lock and plain TCP on the Win32 API and
