@@ -94,15 +94,68 @@ TEST_CASE( "The port's system makes and destroys many locks, leaving nothing beh
     }
 }
 
+// The port's clock, and the steady clock just before and just after it.
+struct clock_reading_t {
+    std::chrono::steady_clock::time_point before;
+    uint64_t ms;
+    std::chrono::steady_clock::time_point after;
+};
+
+static clock_reading_t read_clocks(ebisu_system_t* sys)
+{
+    clock_reading_t r;
+    r.before = std::chrono::steady_clock::now();
+    r.ms = ebisu_system_monotonic_ms(sys);
+    r.after = std::chrono::steady_clock::now();
+    return r;
+}
+
+// Whole milliseconds from one time to another, which comes after it.
+static uint64_t ms_between(std::chrono::steady_clock::time_point from,
+        std::chrono::steady_clock::time_point to)
+{
+    return (uint64_t)std::chrono::duration_cast<std::chrono::milliseconds>(
+            to - from).count();
+}
+
 TEST_CASE( "The port's system delays and keeps time through the inline calls" ) {
     ebisu_system_t* sys = port_system();
-    const uint64_t before = ebisu_system_monotonic_ms(sys);
-    const auto start = std::chrono::steady_clock::now();
+    // GetTickCount64() counts in steps of 10 to 16 ms. Under wine it is the
+    // time wineserver last wrote down: every 16 ms while it runs, falling
+    // behind while it doesn't, as on a busy machine. So the port's clock is
+    // first read as it moves on, when it says what time it is, but for a
+    // step: then, within the 5 ms between the readings either side of it.
+    const auto start_by = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    clock_reading_t last = read_clocks(sys);
+    clock_reading_t start = read_clocks(sys);
+    while ((start.ms == last.ms ||
+                start.after - last.before >= std::chrono::milliseconds(5)) &&
+            start.after < start_by) {
+        last = start;
+        start = read_clocks(sys);
+    }
+    REQUIRE( start.ms != last.ms );
+
+    const auto delayed = std::chrono::steady_clock::now();
     ebisu_system_delay_ms(sys, 100);
-    const auto elapsed = std::chrono::steady_clock::now() - start;
-    CHECK( elapsed >= std::chrono::milliseconds(100) );
-    // GetTickCount64() counts in steps of 10 to 16 ms.
-    CHECK( ebisu_system_monotonic_ms(sys) - before >= 80 );
+    CHECK( std::chrono::steady_clock::now() - delayed >= std::chrono::milliseconds(100) );
+
+    // Then it has moved as far as the steady clock, but for a step: under
+    // wine, once it has caught up.
+    const auto end_by = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    clock_reading_t end = read_clocks(sys);
+    while (end.ms - start.ms + 20 < ms_between(start.after, end.before) &&
+            end.after < end_by) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        end = read_clocks(sys);
+    }
+    INFO( "the port's clock moved " << end.ms - start.ms << " ms in " <<
+            ms_between(start.after, end.before) << " to " <<
+            ms_between(start.after, end.after) << " ms" );
+    CHECK( end.ms - start.ms + 20 >= ms_between(start.after, end.before) );
+    // And no further: start.ms was the time, but for a step, within 5 ms of
+    // start.after.
+    CHECK( end.ms - start.ms <= ms_between(start.after, end.after) + 25 );
 }
 
 #if !defined(_WIN32) && defined(CLOCK_BOOTTIME)
