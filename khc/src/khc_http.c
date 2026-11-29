@@ -117,7 +117,9 @@ static ebisu_http_code_t _perform(
     code = khc_perform(khc);
     khc->_handler = NULL;
 
-    out_response->status = khc_get_status_code(khc);
+    // The final response's, or 0 if none came: an interim one is none.
+    const uint16_t status = khc_get_status_code(khc);
+    out_response->status = status >= 200 ? status : 0;
     out_response->header_skipped = khc_get_resp_header_skipped(khc);
     out_response->sock_error = khc_get_sock_error(khc, &out_response->sock_error_detail);
     return _khc_http_code(code);

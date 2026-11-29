@@ -419,8 +419,11 @@ TEST_CASE( "_is_status_line takes HTTP/1.x, three digits and a reason phrase" ) 
     CHECK( status_line("HTTP/1.0 200 OK") );
     CHECK( status_line("HTTP/1.1 200") );
     CHECK( status_line("HTTP/1.1 200 ") );
-    CHECK( status_line("HTTP/1.1 000 X") );
+    CHECK( status_line("HTTP/1.1 100 X") );
     CHECK( status_line("HTTP/1.1 999 X") );
+    // ebisu_http.h has a status from 100 to 999: there is none below.
+    CHECK_FALSE( status_line("HTTP/1.1 000 X") );
+    CHECK_FALSE( status_line("HTTP/1.1 099 X") );
     for (int c = '0'; c <= '9'; ++c) {
         CHECK( status_line("HTTP/1." + std::string(1, (char)c) + " 200 OK") );
     }

@@ -871,6 +871,31 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client says why a request failed", "[http]", C
     }
 }
 
+// ebisu_http.h has a status from 100 to 999, and the final response's as the
+// request's, or 0 where none came.
+TEMPLATE_LIST_TEST_CASE( "An HTTP client takes a status from 100 to 999, and a final one alone",
+        "[http]", Clients ) {
+    Server server;
+    TestType client;
+    Taken taken;
+    ebisu_http_response_t out;
+    SECTION("a status below 100") {
+        server.answer(reply("HTTP/1.1 099 OK\r\nContent-Length: 0\r\n\r\n", true));
+        CHECK( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
+                EBISU_HTTP_ERR_INVALID_RESPONSE );
+        CHECK( taken.statuses.empty() );
+        // Nor its headers, which belong to no response that started.
+        CHECK( taken.headers.empty() );
+    }
+    SECTION("the connection closed after an interim response") {
+        server.answer(reply("HTTP/1.1 100 Continue\r\n\r\n", true));
+        CHECK( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
+                EBISU_HTTP_ERR_RECV );
+        CHECK( taken.statuses == std::vector<uint16_t>{ 100 } );
+    }
+    CHECK( out.status == 0 );
+}
+
 #ifdef EBISU_TEST_CURL
 // What platform's client over libcurl does of its own: how it builds the URL
 // libcurl takes, what it checks that libcurl doesn't, and what it makes of
@@ -1010,32 +1035,6 @@ TEST_CASE( "platform's curl client sends nothing of a request a URL can't carry"
     CHECK( taken.statuses.empty() );
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     CHECK( server.received().empty() );
-}
-
-// What ebisu_http.h has every client do, here for this one alone as khc
-// doesn't yet: it takes 099 for a status of 99, and an interim response for a
-// final one once the connection closes after it.
-TEST_CASE( "platform's curl client takes a status from 100 to 999, and a final one alone",
-        "[curl]" ) {
-    Server server;
-    CurlClient client;
-    Taken taken;
-    ebisu_http_response_t out;
-    SECTION("a status below 100") {
-        server.answer(reply("HTTP/1.1 099 OK\r\nContent-Length: 0\r\n\r\n", true));
-        CHECK( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
-                EBISU_HTTP_ERR_INVALID_RESPONSE );
-        CHECK( taken.statuses.empty() );
-        // Nor its headers, which belong to no response that started.
-        CHECK( taken.headers.empty() );
-    }
-    SECTION("the connection closed after an interim response") {
-        server.answer(reply("HTTP/1.1 100 Continue\r\n\r\n", true));
-        CHECK( perform(client.http(), request("GET", "/", server.port()), taken, &out) ==
-                EBISU_HTTP_ERR_RECV );
-        CHECK( taken.statuses == std::vector<uint16_t>{ 100 } );
-    }
-    CHECK( out.status == 0 );
 }
 
 // libcurl says CURLE_UNSUPPORTED_PROTOCOL of a scheme the handle doesn't take,

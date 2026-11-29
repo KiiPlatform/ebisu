@@ -250,7 +250,11 @@ bool _is_status_line(const char* line, size_t line_length) {
             line[7] < '0' || line[7] > '9' || line[8] != ' ') {
         return false;
     }
-    for (size_t i = 9; i < 12; ++i) {
+    // A status from 100 to 999: three digits, the first not 0.
+    if (line[9] < '1' || line[9] > '9') {
+        return false;
+    }
+    for (size_t i = 10; i < 12; ++i) {
         if (line[i] < '0' || line[i] > '9') {
             return false;
         }

@@ -197,6 +197,12 @@ TEST_CASE( "A NUL in a header is refused, and nothing after it is read" ) {
 
 // A status line was found with strstr() too: one held back by a NUL ran the
 // header buffer full, and failed as too large.
+// ebisu_http.h has a status from 100 to 999, as RFC 9110 has none below.
+TEST_CASE( "A status below 100 is refused" ) {
+    check_refused("HTTP/1.1 000 X\r\nContent-Length: 2\r\n\r\nok", {});
+    check_refused("HTTP/1.1 099 X\r\nContent-Length: 2\r\n\r\nok", {});
+}
+
 TEST_CASE( "A NUL in the status line is refused" ) {
     check_refused("HTTP/1.1 204 " + NUL + "\r\n\r\n", {});
     check_refused("HTTP/1.1 200 O" + NUL + "K\r\nContent-Length: 2\r\n\r\nok", {});
@@ -215,7 +221,6 @@ TEST_CASE( "Status lines that are HTTP/1.x" ) {
         { "HTTP/1.1 404 Not Found", 404 },
         { "HTTP/1.1 599 Whatever It Says", 599 },
         { "HTTP/1.1 999 X", 999 },
-        { "HTTP/1.1 000 X", 0 },
         // No reason phrase, with or without the space before it.
         { "HTTP/1.1 200 ", 200 },
         { "HTTP/1.1 200", 200 },
