@@ -546,6 +546,61 @@
     </member>
   </compound>
   <compound kind="file">
+    <name>ebisu_mosquitto.h</name>
+    <path>mosquitto/include/</path>
+    <filename>ebisu__mosquitto_8h.html</filename>
+    <class kind="struct">ebisu_mosquitto_mqtt_t</class>
+    <member kind="typedef">
+      <type>bool(*</type>
+      <name>EBISU_MOSQUITTO_CB_SET_UP</name>
+      <anchorfile>ebisu__mosquitto_8h.html</anchorfile>
+      <anchor>ab6153402f371332f219f7fa4029119fa</anchor>
+      <arglist>)(struct mosquitto *mosq, void *userdata)</arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_mosquitto_mqtt_t</type>
+      <name>ebisu_mosquitto_mqtt_t</name>
+      <anchorfile>ebisu__mosquitto_8h.html</anchorfile>
+      <anchor>ab3a49c106f631d4151af91485e97c32a</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_mosquitto_mqtt_init</name>
+      <anchorfile>ebisu__mosquitto_8h.html</anchorfile>
+      <anchor>a9a6412ffef01d190f809cf3af0e006ba</anchor>
+      <arglist>(ebisu_mosquitto_mqtt_t *mqtt)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_mosquitto_mqtt_destroy</name>
+      <anchorfile>ebisu__mosquitto_8h.html</anchorfile>
+      <anchor>a9005ebf44d97052c326ee9624f77954a</anchor>
+      <arglist>(ebisu_mosquitto_mqtt_t *mqtt)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_mosquitto_mqtt_set_ca</name>
+      <anchorfile>ebisu__mosquitto_8h.html</anchorfile>
+      <anchor>a5f3c640191508868bc59bc75a249b066</anchor>
+      <arglist>(ebisu_mosquitto_mqtt_t *mqtt, const char *ca_file, const char *ca_path)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_mosquitto_mqtt_set_cb_set_up</name>
+      <anchorfile>ebisu__mosquitto_8h.html</anchorfile>
+      <anchor>a296b0ef7f8cc3e9047a903bc31d7dd8e</anchor>
+      <arglist>(ebisu_mosquitto_mqtt_t *mqtt, EBISU_MOSQUITTO_CB_SET_UP cb, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_mosquitto_mqtt_set_timeout</name>
+      <anchorfile>ebisu__mosquitto_8h.html</anchorfile>
+      <anchor>ae362aa07488362681c7784ba6ecbb9fc</anchor>
+      <arglist>(ebisu_mosquitto_mqtt_t *mqtt, uint32_t timeout_ms)</arglist>
+    </member>
+  </compound>
+  <compound kind="file">
     <name>ebisu_openssl.h</name>
     <path>openssl/include/</path>
     <filename>ebisu__openssl_8h.html</filename>
@@ -1115,6 +1170,17 @@
   <compound kind="struct">
     <name>ebisu_mbedtls_tls_t</name>
     <filename>structebisu__mbedtls__tls__t.html</filename>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_mosquitto_mqtt_t</name>
+    <filename>structebisu__mosquitto__mqtt__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_mqtt_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__mosquitto__mqtt__t.html</anchorfile>
+      <anchor>a2bdaeab4dc1a376cb9581da8562672ee</anchor>
+      <arglist></arglist>
+    </member>
   </compound>
   <compound kind="struct">
     <name>ebisu_openssl_socket_t</name>
