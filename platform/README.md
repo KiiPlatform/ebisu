@@ -463,9 +463,10 @@ from what the task connects with: over TLS, with the CA certificates set by
 `ebisu_mosquitto_mqtt_set_ca()`, without which it doesn't connect over TLS,
 and set up besides by the callback set by
 `ebisu_mosquitto_mqtt_set_cb_set_up()`. libmosquitto sends PINGREQ as the
-keep-alive asks, at least 5 seconds, and the client waits for CONNACK and
-SUBACK as long as `ebisu_mosquitto_mqtt_set_timeout()` says, 30 seconds unless
-set. The application calls `mosquitto_lib_init()` first, as libmosquitto
+keep-alive asks, at least 5 seconds, and the client waits for its connection
+and CONNACK, and for SUBACK, as long as `ebisu_mosquitto_mqtt_set_timeout()`
+says, 30 seconds unless set. That bounds all of a connect but looking the host
+up, which libmosquitto does as long as the C library does. The application calls `mosquitto_lib_init()` first, as libmosquitto
 asks, and `ebisu_mosquitto_mqtt_destroy()` once done with it.
 
 ```c

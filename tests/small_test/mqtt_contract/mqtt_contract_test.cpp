@@ -7,6 +7,7 @@
 // keep-alive, or when it acknowledges a message received, is in its own suite.
 
 #include "catch_amalgamated.hpp"
+#include "test_sockets.h"
 
 #include <ebisu_mqtt.h>
 #include <ebisu_posix.h>
@@ -16,6 +17,7 @@
 #endif
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -542,6 +544,16 @@ TEMPLATE_LIST_TEST_CASE( "An MQTT client says why a connection didn't come about
         // As errno has it.
         CHECK( status.sock_error == EBISU_SOCK_ERROR_CONNECT );
         CHECK( status.sock_error_detail == ECONNREFUSED );
+    }
+    // Each client's timeout, of a second or two here, bounds connecting.
+    SECTION("no answer to connecting") {
+        test_sockets::unanswered_port unanswering;
+        REQUIRE( unanswering.ready() );
+        auto start = std::chrono::steady_clock::now();
+        CHECK( connect(client, connect_to(unanswering.port), &status) == EBISU_MQTT_ERR_CONNECT );
+        CHECK( std::chrono::steady_clock::now() - start < std::chrono::seconds(10) );
+        CHECK( status.connack == -1 );
+        CHECK( status.sock_error == EBISU_SOCK_ERROR_TIMEOUT );
     }
     SECTION("no CONNACK, the connection closed") {
         Broker broker;
@@ -1102,6 +1114,51 @@ TEST_CASE( "platform's mosquitto client waits for CONNACK as long as it is set t
 
 // libmosquitto's loop runs a turn at a time, which wait cuts to the time it
 // is given.
+// How many descriptors the process has open, of the first 1024.
+int open_descriptors() {
+    int open = 0;
+    for (int fd = 0; fd < 1024; ++fd) {
+        if (fcntl(fd, F_GETFD) != -1) {
+            ++open;
+        }
+    }
+    return open;
+}
+
+// A connection refused only after it began, which libmosquitto leaves to its
+// caller to wait for: the port drops the first SYN, then closes, so that the
+// one sent again, a second later, is refused.
+TEST_CASE( "platform's mosquitto client says a connection was refused after it began",
+        "[mosquitto]" ) {
+    ebisu_mosquitto_mqtt_t client;
+    ebisu_mosquitto_mqtt_init(&client);
+    ebisu_mosquitto_mqtt_set_timeout(&client, 10000);
+    const int descriptors = open_descriptors();
+    test_sockets::unanswered_port unanswering;
+    REQUIRE( unanswering.ready() );
+    std::thread closer([&]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        unanswering.end();
+    });
+    ebisu_mqtt_connect_t c = connect_to(unanswering.port);
+    ebisu_mqtt_status_t status;
+    auto start = std::chrono::steady_clock::now();
+    CHECK( client.base.ops->connect(&client.base, &c, &status) == EBISU_MQTT_ERR_CONNECT );
+    CHECK( std::chrono::steady_clock::now() - start < std::chrono::seconds(8) );
+    closer.join();
+    CHECK( status.connack == -1 );
+    CHECK( status.sock_error == EBISU_SOCK_ERROR_CONNECT );
+    CHECK( status.sock_error_detail == ECONNREFUSED );
+    // Its socket closed with it.
+    CHECK( open_descriptors() == descriptors );
+    // And the next connect makes a connection.
+    Broker broker;
+    c = connect_to(broker.port());
+    CHECK( client.base.ops->connect(&client.base, &c, &status) == EBISU_MQTT_OK );
+    CHECK( broker.connections() == 1 );
+    ebisu_mosquitto_mqtt_destroy(&client);
+}
+
 TEST_CASE( "platform's mosquitto client waits no longer than it is asked", "[mosquitto]" ) {
     Broker broker;
     MosquittoClient client;

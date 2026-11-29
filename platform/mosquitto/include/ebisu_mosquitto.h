@@ -125,10 +125,15 @@ void ebisu_mosquitto_mqtt_set_cb_set_up(ebisu_mosquitto_mqtt_t* mqtt,
         EBISU_MOSQUITTO_CB_SET_UP cb, void* userdata);
 
 /**
- * \brief Sets how long connect waits for CONNACK, and subscribe for SUBACK.
+ * \brief Sets how long connect waits for its connection and CONNACK, and
+ * subscribe for SUBACK.
  *
- * libmosquitto's own connect, which looks the host up and connects, waits as
- * long as the system does.
+ * connect's timeout counts from its call, and bounds all of it but looking the
+ * host up, which libmosquitto does as long as the C library does: as
+ * /etc/resolv.conf's timeout and attempts say, on Linux. Of the host's
+ * addresses, it connects to the first one a connection to begins to: one whose
+ * connection fails at once is passed over, as libmosquitto does, but not one
+ * that refuses it later or doesn't answer.
  *
  * \param [out] mqtt The client.
  * \param [in] timeout_ms In milliseconds, above 0.

@@ -4,8 +4,10 @@
 
 #include <errno.h>
 #include <limits.h>
+#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <time.h>
 
 /* How long connect waits for CONNACK and subscribe for SUBACK, unless set. */
@@ -290,6 +292,46 @@ static void _close(ebisu_mosquitto_mqtt_t* mqtt)
     mqtt->_connected = false;
 }
 
+/* Waits until the deadline for the connection libmosquitto began to come
+ * about, on its socket. */
+static ebisu_mqtt_code_t _wait_connected(ebisu_mosquitto_mqtt_t* mqtt, uint64_t deadline,
+        ebisu_mqtt_status_t* status)
+{
+    struct pollfd pfd;
+    pfd.fd = mosquitto_socket(mqtt->_mosq);
+    pfd.events = POLLOUT;
+    for (;;) {
+        pfd.revents = 0;
+        const uint64_t now = _now_ms();
+        const uint64_t left = now < deadline ? deadline - now : 0;
+        const int ready = poll(&pfd, 1, left > INT_MAX ? INT_MAX : (int)left);
+        if (ready > 0) {
+            break;
+        }
+        if (ready == 0) {
+            status->sock_error = EBISU_SOCK_ERROR_TIMEOUT;
+            return EBISU_MQTT_ERR_CONNECT;
+        }
+        if (errno != EINTR) {
+            status->sock_error = EBISU_SOCK_ERROR_OTHER;
+            status->sock_error_detail = errno;
+            return EBISU_MQTT_ERR_CONNECT;
+        }
+    }
+    int error = 0;
+    socklen_t length = sizeof(error);
+    if (getsockopt(pfd.fd, SOL_SOCKET, SO_ERROR, &error, &length) != 0) {
+        error = errno;
+    }
+    if (error != 0) {
+        // As errno has it, as for a connection refused at once.
+        status->sock_error = EBISU_SOCK_ERROR_CONNECT;
+        status->sock_error_detail = error;
+        return EBISU_MQTT_ERR_CONNECT;
+    }
+    return EBISU_MQTT_OK;
+}
+
 static bool _will_carried(const ebisu_mqtt_message_t* will)
 {
     return will->topic != NULL && will->topic_length <= STRING_MAX &&
@@ -358,7 +400,11 @@ static ebisu_mqtt_code_t _connect(ebisu_mqtt_t* self, const ebisu_mqtt_connect_t
     mqtt->_session_present = false;
     mqtt->_disconnected = false;
     mqtt->_disconnect_rc = MOSQ_ERR_SUCCESS;
-    int rc = mosquitto_connect(mosq, c->host, c->port, c->keep_alive_sec);
+    // The timeout counts from here, and bounds all but looking the host up,
+    // which libmosquitto's connect does as long as the system does: the
+    // connection it then begins, without waiting for it, is waited for here.
+    const uint64_t deadline = _now_ms() + mqtt->_timeout_ms;
+    int rc = mosquitto_connect_async(mosq, c->host, c->port, c->keep_alive_sec);
     if (rc != MOSQ_ERR_SUCCESS) {
         switch (rc) {
             case MOSQ_ERR_EAI:
@@ -378,10 +424,17 @@ static ebisu_mqtt_code_t _connect(ebisu_mqtt_t* self, const ebisu_mqtt_connect_t
         }
         return EBISU_MQTT_ERR_CONNECT;
     }
+    const ebisu_mqtt_code_t connected = _wait_connected(mqtt, deadline, status);
+    if (connected != EBISU_MQTT_OK) {
+        // Its socket closed with it, with nothing sent over it: the next
+        // connect makes another.
+        mosquitto_destroy(mosq);
+        mqtt->_mosq = NULL;
+        return connected;
+    }
     mqtt->_connected = true;
     // CONNACK, whatever else comes behind it kept for what comes next.
     mqtt->_handler = NULL;
-    const uint64_t deadline = _now_ms() + mqtt->_timeout_ms;
     while (!mqtt->_connacked) {
         const uint64_t now = _now_ms();
         if (now >= deadline) {
