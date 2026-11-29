@@ -31,11 +31,13 @@
 #include <ebisu_socket.h>
 #ifdef _WIN32
 #include <ebisu_win32.h>
-#elif !defined(EBISU_TEST_SOCKET_LWIP)
+#elif !defined(EBISU_TEST_SOCKET_LWIP) && !defined(EBISU_TEST_SOCKET_FREERTOS_TCP)
 #include <ebisu_posix.h>
 #endif
 
-#if defined(EBISU_TEST_SOCKET_LWIP)
+#if defined(EBISU_TEST_SOCKET_FREERTOS_TCP)
+#include <ebisu_freertos_tcp.h>
+#elif defined(EBISU_TEST_SOCKET_LWIP)
 #include <ebisu_lwip.h>
 #elif defined(EBISU_TEST_SOCKET_OPENSSL)
 #include <ebisu_openssl.h>
@@ -47,24 +49,32 @@
 #include <polarssl/ssl.h>
 #endif
 
+// POSIX's threads and signals, which the signals case and the servers' SIGPIPE
+// take: not on Windows, nor FreeRTOS.
+#if !defined(_WIN32) && !defined(EBISU_TEST_FREERTOS)
+#define EBISU_TEST_POSIX_SIGNALS 1
+#endif
+
 #ifndef _WIN32
 #include <errno.h>
-#include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/time.h>
 #endif
+#ifdef EBISU_TEST_POSIX_SIGNALS
+#include <pthread.h>
+#include <signal.h>
+#include <thread>
+#endif
 
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <functional>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 #include <time.h>
+
+#include "test_tasks.h"
 
 using namespace test_sockets;
 
@@ -74,20 +84,20 @@ namespace {
 // peer whose test failed before giving it still ends.
 class Gate {
 public:
-    void open() {
-        std::lock_guard<std::mutex> guard(lock_);
-        open_ = true;
-        opened_.notify_all();
-    }
+    void open() { open_ = true; }
     bool wait() {
-        std::unique_lock<std::mutex> guard(lock_);
-        return opened_.wait_for(guard, std::chrono::seconds(10), [this] { return open_; });
+        const auto until = test_tasks::steady_clock::now() + std::chrono::seconds(10);
+        while (!open_) {
+            if (test_tasks::steady_clock::now() >= until) {
+                return false;
+            }
+            test_tasks::sleep_ms(5);
+        }
+        return true;
     }
 
 private:
-    std::mutex lock_;
-    std::condition_variable opened_;
-    bool open_ = false;
+    std::atomic<bool> open_{false};
 };
 
 // Bytes of a pattern, which a slip of one shows.
@@ -396,7 +406,7 @@ public:
 #endif
         listener_ = bound_socket(&port_);
         REQUIRE( listener_ != no_socket );
-        thread_ = std::thread([this, serve, options] { run(serve, options.connections); });
+        thread_ = test_tasks::thread([this, serve, options] { run(serve, options.connections); });
     }
 
     ~Server() {
@@ -416,7 +426,7 @@ public:
 
 private:
     void run(serve_t serve, int connections) {
-#ifndef _WIN32
+#ifdef EBISU_TEST_POSIX_SIGNALS
         // A write to a client that has gone fails here, rather than raise
         // SIGPIPE, which the socket under test is to keep from its own.
         sigset_t pipe;
@@ -464,7 +474,7 @@ private:
     uint16_t port_ = 0;
     std::atomic<bool> stop_{false};
     std::atomic<int> served_{0};
-    std::thread thread_;
+    test_tasks::thread thread_;
 #ifdef EBISU_TEST_TLS
     SSL_CTX* ctx_ = nullptr;
 #endif
@@ -673,6 +683,28 @@ struct Client {
     static const char* host() { return "localhost"; }
     static long refused() { return ECONNREFUSED; }
 };
+#elif defined(EBISU_TEST_SOCKET_FREERTOS_TCP)
+const char* const KIND = "the FreeRTOS-Plus-TCP socket";
+
+struct Client {
+    ebisu_freertos_tcp_socket_t tcp;
+    ebisu_socket_t* sock;
+
+    explicit Client(unsigned int to_recv = 5, unsigned int to_send = 5) {
+        ebisu_freertos_tcp_socket_init(&tcp, to_recv, to_send);
+        sock = &tcp.base;
+    }
+    ~Client() { sock->ops->close(sock); }
+    void set_connect_timeout(unsigned int seconds) {
+        ebisu_freertos_tcp_socket_set_connect_timeout(&tcp, seconds);
+    }
+    void connected() {}
+    bool tells_timeouts() { return true; }
+    static const char* host() { return "127.0.0.1"; }
+    // FreeRTOS-Plus-TCP says a refusal as a connection that isn't, as
+    // ebisu_freertos_tcp.h has it.
+    static long refused() { return pdFREERTOS_ERRNO_ENOTCONN; }
+};
 #elif defined(EBISU_TEST_SOCKET_LWIP)
 const char* const KIND = "the lwIP socket";
 
@@ -812,7 +844,7 @@ ebisu_sock_code_t recv_once(Client& client, size_t length, std::string* out)
     return code;
 }
 
-typedef std::chrono::steady_clock steady;
+typedef test_tasks::steady_clock steady;
 
 long long ms_since(steady::time_point start)
 {
@@ -968,7 +1000,7 @@ TEST_CASE( "A socket's send to a peer that has gone fails" ) {
         size_t sent = 0;
         failed = client.sock->ops->send(client.sock, chunk.data(), chunk.size(), &sent) ==
             EBISU_SOCK_FAIL;
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        test_tasks::sleep_ms(10);
     }
     REQUIRE( failed );
     CHECK( error_of(client) == EBISU_SOCK_ERROR_CLOSED );
@@ -1136,7 +1168,7 @@ TEST_CASE( "A socket's recv_wait returns at once for what recv left" ) {
     CHECK( receive(client, 4) == "cdef" );
 }
 
-#ifndef _WIN32
+#ifdef EBISU_TEST_POSIX_SIGNALS
 namespace {
 
 void on_test_signal(int) {}
@@ -1220,8 +1252,8 @@ TEST_CASE( "A socket's timeouts run out though signals come meanwhile" ) {
         std::string got;
         {
             Signaller signaller(100);
-            std::thread opener([&late]() {
-                std::this_thread::sleep_for(std::chrono::milliseconds(450));
+            test_tasks::thread opener([&late]() {
+                test_tasks::sleep_ms(450);
                 late.open();
             });
             got = receive(client, 4);

@@ -10,9 +10,12 @@
 
 #include "catch_amalgamated.hpp"
 #include "test_sockets.h"
+#include "test_tasks.h"
 
 #include <ebisu_dns.h>
-#if defined(EBISU_TEST_SOCKET_LWIP)
+#if defined(EBISU_TEST_SOCKET_FREERTOS_TCP)
+#include <ebisu_freertos_tcp.h>
+#elif defined(EBISU_TEST_SOCKET_LWIP)
 #include <ebisu_lwip.h>
 #elif defined(_WIN32)
 #include <ebisu_win32.h>
@@ -28,7 +31,10 @@ using namespace test_sockets;
 
 namespace {
 
-#if defined(EBISU_TEST_SOCKET_LWIP)
+#if defined(EBISU_TEST_SOCKET_FREERTOS_TCP)
+const char* const KIND = "FreeRTOS-Plus-TCP's name servers";
+ebisu_dns_t* system_dns() { return ebisu_freertos_tcp_dns(); }
+#elif defined(EBISU_TEST_SOCKET_LWIP)
 const char* const KIND = "lwIP's name servers";
 ebisu_dns_t* system_dns() { return ebisu_lwip_dns(); }
 #elif defined(_WIN32)
@@ -71,10 +77,10 @@ ebisu_dns_asked_t ask(const ebisu_dns_addr_t& server, uint32_t timeout_ms, Seen*
             timeout_ms, Seen::take_responses, seen, why, sizeof(why));
 }
 
-long ms_since(std::chrono::steady_clock::time_point start)
+long ms_since(test_tasks::steady_clock::time_point start)
 {
     return (long)std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - start).count();
+            test_tasks::steady_clock::now() - start).count();
 }
 
 }
@@ -93,7 +99,7 @@ TEST_CASE( "A system's name server is asked over UDP, and its answer taken" ) {
     name_server server(name_server::ANSWER);
     REQUIRE( server.ready() );
     Seen seen;
-    auto start = std::chrono::steady_clock::now();
+    auto start = test_tasks::steady_clock::now();
     CHECK( ask(loopback(server.port), 5000, &seen) == EBISU_DNS_ASKED_ANSWERED );
     CHECK( ms_since(start) < 4000 );
     REQUIRE( seen.datagrams.size() == 1 );
@@ -120,7 +126,7 @@ TEST_CASE( "A system's name server has the time given and no more, past a datagr
     name_server server(name_server::LATE_NOISE);
     REQUIRE( server.ready() );
     Seen seen;
-    auto start = std::chrono::steady_clock::now();
+    auto start = test_tasks::steady_clock::now();
     CHECK( ask(loopback(server.port), 1000, &seen) == EBISU_DNS_ASKED_TIMEOUT );
     const long ms = ms_since(start);
     CHECK( ms >= 950 );
@@ -134,7 +140,7 @@ TEST_CASE( "A system's name server's answer from another port isn't taken" ) {
     name_server server(name_server::FROM_ELSEWHERE);
     REQUIRE( server.ready() );
     Seen seen;
-    auto start = std::chrono::steady_clock::now();
+    auto start = test_tasks::steady_clock::now();
     CHECK( ask(loopback(server.port), 500, &seen) == EBISU_DNS_ASKED_TIMEOUT );
     CHECK( ms_since(start) >= 450 );
     CHECK( seen.datagrams.empty() );
@@ -146,7 +152,7 @@ TEST_CASE( "A system's name server that never answers has the time given and no 
     name_server server(name_server::SILENT);
     REQUIRE( server.ready() );
     Seen seen;
-    auto start = std::chrono::steady_clock::now();
+    auto start = test_tasks::steady_clock::now();
     CHECK( ask(loopback(server.port), 300, &seen) == EBISU_DNS_ASKED_TIMEOUT );
     const long ms = ms_since(start);
     CHECK( ms >= 250 );
@@ -161,7 +167,7 @@ TEST_CASE( "A system's name server where nothing listens refused, where the syst
     const uint16_t port = unused_datagram_port();
     REQUIRE( port != 0 );
     Seen seen;
-    auto start = std::chrono::steady_clock::now();
+    auto start = test_tasks::steady_clock::now();
     const ebisu_dns_asked_t asked = ask(loopback(port), 2000, &seen);
     if (refusal_is_told()) {
         CHECK( asked == EBISU_DNS_ASKED_REFUSED );
