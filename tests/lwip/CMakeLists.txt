@@ -80,6 +80,20 @@ target_include_directories(lwip_test SYSTEM PRIVATE ${LWIP_INCLUDE_DIRS})
 target_compile_definitions(lwip_test PRIVATE ${LWIP_DEFINITIONS})
 target_link_libraries(lwip_test PRIVATE lwip_catch ebisu_lwip ebisu_dns_probe lwipcore lwip_test_port)
 
+# What every socket does, tests/small_test/socket_contract, on the lwIP
+# socket, with lwIP started as for the tests above, and the suite's peers on
+# lwIP's sockets too.
+add_executable(lwip_socket_contract lwip_test_main.cpp
+    ${ebisu_root}/tests/small_test/socket_contract/socket_contract_test.cpp)
+target_compile_options(lwip_socket_contract PRIVATE -Wall)
+target_include_directories(lwip_socket_contract SYSTEM PRIVATE ${LWIP_INCLUDE_DIRS})
+target_compile_definitions(lwip_socket_contract PRIVATE ${LWIP_DEFINITIONS}
+    EBISU_TEST_SOCKET_LWIP)
+target_link_libraries(lwip_socket_contract PRIVATE lwip_catch ebisu_lwip lwipcore
+    lwip_test_port)
+
 enable_testing()
 add_test(NAME lwip COMMAND lwip_test)
 set_tests_properties(lwip PROPERTIES TIMEOUT 120)
+add_test(NAME lwip_socket_contract COMMAND lwip_socket_contract)
+set_tests_properties(lwip_socket_contract PROPERTIES TIMEOUT 300)

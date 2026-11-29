@@ -4,6 +4,271 @@
 #ifndef EBISU_TEST_SOCKETS_H
 #define EBISU_TEST_SOCKETS_H
 
+#if defined(EBISU_TEST_SOCKET_LWIP)
+// lwIP's sockets, as the lwIP port's tests have them, tests/lwip: lwIP runs in
+// the program, started by the tests' main(), and the peers are on its loopback
+// interface, which reaches nothing else. Its other interface, 10.255.0.1/24,
+// drops all it is given.
+#include "lwip/opt.h"
+#include "lwip/err.h"
+#include "lwip/init.h"
+#include "lwip/ip_addr.h"
+#include "lwip/dns.h"
+#include "lwip/inet.h"
+#include "lwip/sockets.h"
+#include "lwip/tcpip.h"
+#if LWIP_VERSION_MAJOR < 2
+#include "lwip/tcp_impl.h"
+#else
+#include "lwip/priv/tcp_priv.h"
+#endif
+
+#include <stdint.h>
+#include <string.h>
+
+#include <atomic>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <utility>
+
+namespace test_sockets {
+
+typedef int socket_t;
+const socket_t no_socket = -1;
+typedef socklen_t address_size_t;
+const int send_flags = 0;
+
+// Each connection accepted, by its socket: its ports, the local and the
+// remote, as reset_socket() looks the connection up by them.
+inline std::map<socket_t, std::pair<u16_t, u16_t>>& accepted_ports(std::mutex** out_lock)
+{
+    static std::mutex lock;
+    static std::map<socket_t, std::pair<u16_t, u16_t>> ports;
+    *out_lock = &lock;
+    return ports;
+}
+
+inline void forget_ports(socket_t s)
+{
+    std::mutex* lock;
+    std::map<socket_t, std::pair<u16_t, u16_t>>& ports = accepted_ports(&lock);
+    std::lock_guard<std::mutex> guard(*lock);
+    ports.erase(s);
+}
+
+inline void close_socket(socket_t s)
+{
+    forget_ports(s);
+    lwip_close(s);
+}
+
+// With select, which lwIP 1.4 and 2.0 alone have, or poll where 2.1 on is
+// built without select, as the port chooses.
+inline int wait_readable(socket_t s, int ms)
+{
+#if LWIP_VERSION_MAJOR < 2 || (LWIP_VERSION_MAJOR == 2 && LWIP_VERSION_MINOR == 0) || \
+    LWIP_SOCKET_SELECT
+    fd_set readable;
+    FD_ZERO(&readable);
+    FD_SET(s, &readable);
+    timeval tv = { ms / 1000, (ms % 1000) * 1000 };
+    return lwip_select(s + 1, &readable, nullptr, nullptr, &tv);
+#else
+    pollfd p;
+    p.fd = s;
+    p.events = POLLIN;
+    p.revents = 0;
+    return lwip_poll(&p, 1, ms);
+#endif
+}
+
+inline void start_sockets()
+{
+}
+
+// Of IPv4 alone, which every lwIP the tests take has.
+inline socket_t bound_socket(uint16_t* out_port, bool ipv6 = false, bool listening = true)
+{
+    if (ipv6) {
+        return no_socket;
+    }
+    socket_t s = lwip_socket(AF_INET, SOCK_STREAM, 0);
+    if (s == no_socket) {
+        return no_socket;
+    }
+    sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = lwip_htonl(0x7f000001u);
+    socklen_t length = sizeof(addr);
+    if (lwip_bind(s, (sockaddr*)&addr, length) != 0 ||
+            (listening && lwip_listen(s, 16) != 0) ||
+            lwip_getsockname(s, (sockaddr*)&addr, &length) != 0) {
+        lwip_close(s);
+        return no_socket;
+    }
+    *out_port = lwip_ntohs(addr.sin_port);
+    return s;
+}
+
+inline bool send_all(socket_t s, const char* data, size_t length)
+{
+    while (length > 0) {
+        int n = lwip_send(s, data, length, 0);
+        if (n <= 0) {
+            return false;
+        }
+        data += n;
+        length -= (size_t)n;
+    }
+    return true;
+}
+
+inline socket_t accept_socket(socket_t listener)
+{
+    socket_t s = lwip_accept(listener, nullptr, nullptr);
+    sockaddr_in local;
+    sockaddr_in remote;
+    socklen_t local_length = sizeof(local);
+    socklen_t remote_length = sizeof(remote);
+    if (s != no_socket && lwip_getsockname(s, (sockaddr*)&local, &local_length) == 0 &&
+            lwip_getpeername(s, (sockaddr*)&remote, &remote_length) == 0) {
+        std::mutex* lock;
+        std::map<socket_t, std::pair<u16_t, u16_t>>& ports = accepted_ports(&lock);
+        std::lock_guard<std::mutex> guard(*lock);
+        ports[s] = std::make_pair(lwip_ntohs(local.sin_port), lwip_ntohs(remote.sin_port));
+    }
+    return s;
+}
+
+inline int recv_some(socket_t s, char* buffer, size_t length)
+{
+    return (int)lwip_recv(s, buffer, length, 0);
+}
+
+inline void set_receive_timeout(socket_t s, int seconds)
+{
+#if LWIP_VERSION_MAJOR < 2 || LWIP_SO_SNDRCVTIMEO_NONSTANDARD
+    int ms = seconds * 1000;
+    lwip_setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &ms, sizeof(ms));
+#else
+    timeval tv = { seconds, 0 };
+    lwip_setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+#endif
+}
+
+// Closes s, accepted by accept_socket(), with a reset. lwIP's SO_LINGER at 0
+// resets only a connection with data left to send, and lwIP 1.4 has none: the
+// connection's pcb is aborted in lwIP's core instead, which sends the RST. It
+// is found by the ports it was accepted with: the client may have reset the
+// connection first, which then has neither, nor a pcb to abort.
+inline void reset_socket(socket_t s)
+{
+    std::pair<u16_t, u16_t> found(0, 0);
+    {
+        std::mutex* lock;
+        std::map<socket_t, std::pair<u16_t, u16_t>>& ports = accepted_ports(&lock);
+        std::lock_guard<std::mutex> guard(*lock);
+        auto at = ports.find(s);
+        if (at != ports.end()) {
+            found = at->second;
+            ports.erase(at);
+        }
+    }
+    if (found.first != 0) {
+        LOCK_TCPIP_CORE();
+        for (tcp_pcb* pcb = tcp_active_pcbs; pcb != nullptr; pcb = pcb->next) {
+            if (pcb->local_port == found.first && pcb->remote_port == found.second) {
+                tcp_abort(pcb);
+                break;
+            }
+        }
+        UNLOCK_TCPIP_CORE();
+    }
+    lwip_close(s);
+}
+
+// While it lives, a name server of the tests' that says each name it is asked
+// doesn't exist, on lwIP's 127.0.0.1:53, set as lwIP's: lwIP 1.4's DNS client
+// asks none without one, and fails LWIP_ASSERT("dns server has no IP address
+// set").
+struct unknown_names {
+    socket_t sock = no_socket;
+    std::atomic<bool> stop{false};
+    std::thread thread;
+
+    unknown_names() {
+        sock = lwip_socket(AF_INET, SOCK_DGRAM, 0);
+        sockaddr_in addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sin_family = AF_INET;
+        addr.sin_port = lwip_htons(53);
+        addr.sin_addr.s_addr = lwip_htonl(0x7f000001u);
+        if (sock == no_socket || lwip_bind(sock, (sockaddr*)&addr, sizeof(addr)) != 0) {
+            return;
+        }
+        set_server("127.0.0.1");
+        thread = std::thread([this] { serve(); });
+    }
+    ~unknown_names() {
+        if (thread.joinable()) {
+            stop = true;
+            thread.join();
+            set_server(nullptr);
+        }
+        if (sock != no_socket) {
+            lwip_close(sock);
+        }
+    }
+    unknown_names(const unknown_names&) = delete;
+    unknown_names& operator=(const unknown_names&) = delete;
+
+    static void set_server(const char* address) {
+        ip_addr_t addr;
+        if (address != nullptr) {
+            ipaddr_aton(address, &addr);
+        }
+        LOCK_TCPIP_CORE();
+        dns_setserver(0, address != nullptr ? &addr : nullptr);
+        UNLOCK_TCPIP_CORE();
+    }
+
+    // Each query, back as its response, with the name not found.
+    void serve() {
+        while (!stop) {
+            if (wait_readable(sock, 100) <= 0) {
+                continue;
+            }
+            char buffer[512];
+            sockaddr_in from;
+            socklen_t length = sizeof(from);
+            int got = (int)lwip_recvfrom(sock, buffer, sizeof(buffer), 0, (sockaddr*)&from,
+                    &length);
+            if (got < 4) {
+                continue;
+            }
+            buffer[2] = (char)(buffer[2] | 0x80);
+            buffer[3] = (char)((buffer[3] & 0xf0) | 3);
+            lwip_sendto(sock, buffer, (size_t)got, 0, (sockaddr*)&from, length);
+        }
+    }
+};
+
+// What doesn't answer: a host on the interface of the tests' that drops all it
+// is given, as lwIP's listeners have no queue to fill.
+struct unanswered_port {
+    const char* host = "10.255.0.2";
+    uint16_t port = 80;
+    bool ready() const { return true; }
+    void end() {}
+};
+
+} // namespace test_sockets
+
+#else // the system's sockets
+
 #ifdef _WIN32
 // Before windows.h, which the ports' headers include.
 #include <winsock2.h>
@@ -14,6 +279,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 #endif
 
@@ -130,6 +396,7 @@ inline bool send_all(socket_t s, const char* data, size_t length)
 struct unanswered_port {
     socket_t listener = no_socket;
     socket_t fillers[2] = { no_socket, no_socket };
+    const char* host = "127.0.0.1";
     uint16_t port = 0;
 
     unanswered_port() {
@@ -180,6 +447,37 @@ struct unanswered_port {
     }
 };
 
+// The system's own lookups say a name that doesn't exist is so. Of a
+// constructor of its own, so that one kept for its lifetime alone isn't taken
+// for unused.
+struct unknown_names {
+    unknown_names() {}
+};
+
+// A connection the listener has, or no_socket.
+inline socket_t accept_socket(socket_t listener)
+{
+    return accept(listener, nullptr, nullptr);
+}
+
+// One recv(): what it returns.
+inline int recv_some(socket_t s, char* buffer, size_t length)
+{
+    return (int)recv(s, buffer, (int)length, 0);
+}
+
+// A receive timeout, so that a read waiting for a client that has gone ends.
+inline void set_receive_timeout(socket_t s, int seconds)
+{
+#ifdef _WIN32
+    DWORD ms = (DWORD)seconds * 1000;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char*)&ms, sizeof(ms));
+#else
+    timeval tv = { seconds, 0 };
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+#endif
+}
+
 // Closes s with a reset rather than a FIN: a linger of 0.
 inline void reset_socket(socket_t s)
 {
@@ -191,5 +489,7 @@ inline void reset_socket(socket_t s)
 }
 
 } // namespace test_sockets
+
+#endif // the system's sockets
 
 #endif // EBISU_TEST_SOCKETS_H
