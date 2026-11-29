@@ -300,6 +300,40 @@ if(TARGET ebisu_kmqtt_objs AND TARGET ebisu_posix)
         DEFINES ${small_test_mqtt_contract_defines})
 endif()
 
+# What every socket does, as core's ebisu_socket.h has it, built once for each
+# socket as an executable of its own: the POSIX port's of plain TCP, or on
+# Windows the Win32 port's, and where OpenSSL is, for the TLS servers, the
+# OpenSSL, mbedTLS and PolarSSL ports', these two over the POSIX port's.
+if(TARGET ebisu_posix OR TARGET ebisu_win32)
+    if(TARGET ebisu_posix)
+        set(small_test_socket_contract_plain posix)
+        set(small_test_socket_contract_port ebisu_posix)
+    else()
+        set(small_test_socket_contract_plain win32)
+        set(small_test_socket_contract_port ebisu_win32)
+    endif()
+    ebisu_add_test_suite(small_test_socket_contract_${small_test_socket_contract_plain}
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+        SOURCES socket_contract/socket_contract_test.cpp
+        LINK ${small_test_socket_contract_port} ebisu_core_objs Threads::Threads)
+    if(TARGET ebisu_posix)
+        find_package(OpenSSL)
+    endif()
+    foreach(tls openssl mbedtls polarssl)
+        if(TARGET ebisu_${tls} AND TARGET ebisu_posix AND OPENSSL_FOUND)
+            string(TOUPPER ${tls} define)
+            ebisu_add_test_suite(small_test_socket_contract_${tls}
+                LABEL small
+                WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+                SOURCES socket_contract/socket_contract_test.cpp
+                LINK ebisu_${tls} ebisu_posix ebisu_core_objs OpenSSL::SSL OpenSSL::Crypto
+                    Threads::Threads
+                DEFINES EBISU_TEST_SOCKET_${define})
+        endif()
+    endforeach()
+endif()
+
 # platform's system, the POSIX port's, or on Windows the Win32 port's: the locks
 # it makes, and the inline calls over its operations.
 if(small_test_tcp_socket_port)
