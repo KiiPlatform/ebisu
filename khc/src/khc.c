@@ -46,6 +46,14 @@ static khc_code_t _stop_reason(khc_t* khc) {
     return KHC_ERR_OK;
 }
 
+uint32_t _khc_time_left_ms(khc_t* khc) {
+    if (khc->_timeout_ms == 0) {
+        return UINT32_MAX;
+    }
+    const uint64_t elapsed = _now_ms(khc) - khc->_started_ms;
+    return elapsed >= khc->_timeout_ms ? 0 : (uint32_t)(khc->_timeout_ms - elapsed);
+}
+
 // Stops the request for reason, closing the connection if one is open, as any
 // failure does.
 static void _stop(khc_t* khc, khc_code_t reason) {
@@ -212,6 +220,13 @@ khc_code_t khc_perform(khc_t* khc) {
         khc->_resp_header_buff_allocated = false;
     }
 
+    // A socket operation that blocks runs to the socket's own timeout first:
+    // one that failed once the request's had run out failed as the request
+    // took too long.
+    if ((khc->_result == KHC_ERR_SOCK_CONNECT || khc->_result == KHC_ERR_SOCK_SEND ||
+                khc->_result == KHC_ERR_SOCK_RECV) && _khc_time_left_ms(khc) == 0) {
+        khc->_result = KHC_ERR_TIMEOUT;
+    }
     khc_code_t res = khc->_result;
     if (res != KHC_ERR_OK) {
         _khc_log(khc, EBISU_LOG_WARNING, "%s %s%s failed: %s", khc->_method, khc->_host,

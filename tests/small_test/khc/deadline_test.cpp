@@ -1,6 +1,7 @@
 #include "catch_amalgamated.hpp"
 #include <khc.h>
 #include "test_callbacks.h"
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -138,6 +139,80 @@ TEST_CASE( "A request that takes longer than its timeout" ) {
         CHECK( f.now_ms - started >= 1000 );
         CHECK( f.now_ms - started < 1200 );
         CHECK_FALSE( khc_get_close_failed(&f.http) );
+    }
+
+    // A receive that blocks runs to the socket's own timeout, longer than
+    // the request's: the request took too long, which is why it failed.
+    SECTION("in a receive that runs to the socket's timeout, is a timeout") {
+        f.s_ctx.on_recv = [&f](void*, char*, size_t, size_t*) {
+            f.now_ms += 5000;
+            return EBISU_SOCK_FAIL;
+        };
+        f.s_ctx.on_last_error = [](long* out_detail) {
+            *out_detail = 0;
+            return EBISU_SOCK_ERROR_TIMEOUT;
+        };
+        CHECK( khc_perform(&f.http) == KHC_ERR_TIMEOUT );
+        long detail = 1;
+        CHECK( khc_get_sock_error(&f.http, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+        CHECK( f.closes == 1 );
+    }
+
+    // So does a send.
+    SECTION("in a send that runs to the socket's timeout, is a timeout") {
+        f.s_ctx.on_send = [&f](void*, const char*, size_t, size_t*) {
+            f.now_ms += 5000;
+            return EBISU_SOCK_FAIL;
+        };
+        CHECK( khc_perform(&f.http) == KHC_ERR_TIMEOUT );
+        CHECK( f.closes == 1 );
+    }
+
+    // A failure within the timeout is the failure it is.
+    SECTION("but a receive that fails in time is a failed receive") {
+        f.s_ctx.on_recv = [&f](void*, char*, size_t, size_t*) {
+            f.now_ms += 10;
+            return EBISU_SOCK_FAIL;
+        };
+        CHECK( khc_perform(&f.http) == KHC_ERR_SOCK_RECV );
+    }
+
+    // With a socket that can wait, khc waits for the response no longer than
+    // what is left of the timeout, rather than in a receive that can last
+    // the socket's.
+    SECTION("waiting for the response, ends with it, on a socket that can wait") {
+        std::vector<uint32_t> waits;
+        int recvs = 0;
+        f.s_ctx.ops.recv_wait = khct::cb::mock_recv_wait;
+        f.s_ctx.on_recv_wait = [&f, &waits](uint32_t timeout_ms) {
+            waits.push_back(timeout_ms);
+            f.now_ms += timeout_ms;
+            return false;
+        };
+        f.s_ctx.on_recv = [&recvs](void*, char*, size_t, size_t*) {
+            ++recvs;
+            return EBISU_SOCK_FAIL;
+        };
+        // Not a whole number of turns, so that the last is what is left.
+        khc_set_timeout_ms(&f.http, 1050);
+        const uint64_t started = f.now_ms;
+        CHECK( khc_perform(&f.http) == KHC_ERR_TIMEOUT );
+        CHECK( recvs == 0 );
+        CHECK( f.closes == 1 );
+        CHECK( f.now_ms - started == 1050 );
+        // A turn at a time, so that the timeout is checked between them.
+        REQUIRE( !waits.empty() );
+        CHECK( *std::max_element(waits.begin(), waits.end()) <= 100 );
+        CHECK( waits.back() == 50 );
+        CHECK( f.delays.empty() );
+    }
+
+    // And reads it as it comes.
+    SECTION("waiting for the response, reads it as it comes, on a socket that can wait") {
+        f.s_ctx.ops.recv_wait = khct::cb::mock_recv_wait;
+        f.s_ctx.on_recv_wait = [](uint32_t) { return true; };
+        CHECK( khc_perform(&f.http) == KHC_ERR_OK );
+        CHECK( f.body == "{}" );
     }
 
     // The connect that wasn't ready was given up on with nothing closed: the

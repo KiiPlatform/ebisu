@@ -445,9 +445,13 @@ void khc_set_logger(khc_t* khc, ebisu_logger_t* logger);
  *
  * From the start of khc_perform(khc_t*) to the end of the response. Once it has
  * passed, khc_perform(khc_t*) closes the connection, if one is open or on the
- * way, and returns KHC_ERR_TIMEOUT. It is checked between steps, so a socket operation that
- * blocks runs to its own timeout first: it bounds a response that trickles in
- * through receives that each end in time, or a slow handshake made of many.
+ * way, and returns KHC_ERR_TIMEOUT. It is checked between steps: it bounds a
+ * response that trickles in through receives that each end in time, or a slow
+ * handshake made of many. With a socket that has recv_wait, khc waits for what
+ * the server sends with it, a turn of 100 milliseconds at a time, so the
+ * request ends within a turn of its timeout. A socket operation that blocks
+ * otherwise, a send among them, runs to its own timeout first, and the
+ * request, failing past its own, returns KHC_ERR_TIMEOUT all the same.
  *
  * It needs the monotonic_ms of the system set by
  * khc_set_system(khc_t*, ebisu_system_t*): without one, khc_perform(khc_t*)

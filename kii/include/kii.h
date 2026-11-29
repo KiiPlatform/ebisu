@@ -2224,9 +2224,10 @@ void kii_set_system(kii_t* kii, ebisu_system_t* system);
  *
  * From connecting to the end of the response, so that a server that answers a
  * byte at a time, each within the socket's receive timeout, can't hold the
- * request for ever. Once it has passed, the request is KII_ERR_TIMEOUT. It is
- * checked between socket operations, so one that blocks runs to its own
- * timeout first. A request that renews the session's token, and the request
+ * request for ever. Once it has passed, the request is KII_ERR_TIMEOUT. khc
+ * waits for the response no longer than it, on a socket with recv_wait, as
+ * platform's ports have; a socket operation that blocks otherwise runs to its
+ * own timeout first. A request that renews the session's token, and the request
  * sent again after it, are timed each on its own. It applies to the push task's
  * requests too, which try again after a timeout.
  *
