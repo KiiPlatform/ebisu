@@ -237,6 +237,23 @@ TEST_CASE( "khc hands an ebisu_http_t's handler each response, its headers and i
         CHECK( e.response.sock_error_detail == 0 );
     }
 
+    // ebisu_http.h has a status from 100 to 999.
+    SECTION("a status below 100 is no response") {
+        e.script.responses = { "HTTP/1.1 099 OK\r\nContent-Length: 0\r\n\r\n" };
+        CHECK( e.perform() == EBISU_HTTP_ERR_INVALID_RESPONSE );
+        CHECK( e.statuses.empty() );
+        CHECK( e.headers.empty() );
+        CHECK( e.response.status == 0 );
+    }
+
+    // The status is the final response's, or 0 if none came.
+    SECTION("an interim response the connection closed after is no final one") {
+        e.script.responses = { "HTTP/1.1 100 Continue\r\n\r\n" };
+        CHECK( e.perform() == EBISU_HTTP_ERR_RECV );
+        CHECK( e.statuses == std::vector<uint16_t>{ 100 } );
+        CHECK( e.response.status == 0 );
+    }
+
     SECTION("a header too long for khc's buffer is skipped, and said so") {
         char header_buff[32];
         khc_set_resp_header_buff(&e.http, header_buff, sizeof(header_buff));
