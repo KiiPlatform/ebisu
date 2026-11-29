@@ -38,9 +38,10 @@ extern "C" {
  *
  * A receive that times out is EBISU_SOCK_FAIL, which recv_timed_out tells
  * from a lost connection, and leaves the connection as it was. A peer that
- * closes or resets the connection is the end of the stream, which
- * FreeRTOS-Plus-TCP doesn't tell apart. recv_wait waits with a receive that
- * peeks. A close shuts the connection down, and waits up to 2 seconds for the
+ * closes its side of the connection is the end of the stream, and one that
+ * resets it a receive that fails, the connection closed, as FreeRTOS-Plus-TCP
+ * tells them apart: the connection in CLOSE_WAIT, or closed. recv_wait waits
+ * with a receive that peeks. A close shuts the connection down, and waits up to 2 seconds for the
  * peer to close its side.
  *
  * Why an operation failed, its last_error says: a host that didn't resolve,

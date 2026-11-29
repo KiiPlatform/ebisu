@@ -25,9 +25,9 @@ board's support is the [FreeRTOS sample's](../../tio/freertos-sample/board/board
 - **The end of the stream:**
   - a server that closes after its data, after which a send fails as closed,
     with nothing logged, as FreeRTOS-Plus-TCP sends nothing once the peer has
-    closed its side;
-  - one that resets the connection, after which a send fails as closed too,
-    and the failure is logged.
+    closed its side.
+- **A reset:** a server that resets the connection, for which a receive fails
+  as closed, and logs it, and so do the next receive and a send.
 - **Connecting fails:**
   - to a port nothing listens on, which QEMU's user-mode networking leaves
     unanswered rather than refuse, within the connect timeout, as a timeout;

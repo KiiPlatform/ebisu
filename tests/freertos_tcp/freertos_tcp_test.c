@@ -379,24 +379,34 @@ static void test_end_of_stream(void)
     sock.base.ops->close(&sock.base);
 }
 
-/* The server resets the connection. */
+/* The server resets the connection: a receive fails, the connection closed,
+   and so does the next, and a send. */
 static void test_reset(void)
 {
     ebisu_freertos_tcp_socket_t sock;
     char buffer[16];
     size_t received = 1;
+    long detail = 0;
     ebisu_freertos_tcp_socket_init(&sock, 5, 5);
     captured.lines = 0;
     ebisu_freertos_tcp_socket_set_logger(&sock, &captured.base);
     CHECK(sock.base.ops->connect(&sock.base, host, ports.reset) == EBISU_SOCK_OK);
-    CHECK(sock.base.ops->recv(&sock.base, buffer, sizeof(buffer), &received) == EBISU_SOCK_OK);
+    CHECK(sock.base.ops->recv(&sock.base, buffer, sizeof(buffer), &received) == EBISU_SOCK_FAIL);
     CHECK_EQ(received, 0);
+    CHECK(!sock.base.ops->recv_timed_out(&sock.base));
+    CHECK(last_error(&sock, &detail) == EBISU_SOCK_ERROR_CLOSED);
+    CHECK_EQ(detail, pdFREERTOS_ERRNO_ENOTCONN);
+    /* The reset is said. */
+    CHECK_EQ(captured.lines, 1);
+    CHECK(strstr(captured.last, "failed to receive: ") != NULL);
+    CHECK(sock.base.ops->recv_wait(&sock.base, 0));
+    received = 1;
+    CHECK(sock.base.ops->recv(&sock.base, buffer, sizeof(buffer), &received) == EBISU_SOCK_FAIL);
+    CHECK_EQ(received, 0);
+    CHECK(last_error(&sock, NULL) == EBISU_SOCK_ERROR_CLOSED);
     size_t sent = 0;
     CHECK(sock.base.ops->send(&sock.base, "data", 4, &sent) == EBISU_SOCK_FAIL);
     CHECK(last_error(&sock, NULL) == EBISU_SOCK_ERROR_CLOSED);
-    /* Reset, the connection's failure is said. */
-    CHECK_EQ(captured.lines, 1);
-    CHECK(strstr(captured.last, "failed to send: ") != NULL);
     sock.base.ops->close(&sock.base);
 }
 
