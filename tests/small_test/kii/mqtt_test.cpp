@@ -5473,7 +5473,9 @@ TEST_CASE( "A PINGRESP behind other packets is read before the connection is tak
     const std::string message = publish_packet("devices/1/in", "x");
     mqtt_state_t state;
     // Connected, subscribed, and the first PINGREQ just sent, as the task does
-    // once the keep-alive less the receive timeout is over.
+    // once the keep-alive less the receive timeout is over, or, with a socket
+    // that can wait and a receive timeout no longer than half the
+    // keep-alive, once the keep-alive is.
     auto pinged = [&](uint16_t keep_alive, uint32_t to_recv) {
         mqtt_ctx.set_to_recv(to_recv);
         kii._keep_alive_interval = keep_alive;
@@ -5481,7 +5483,9 @@ TEST_CASE( "A PINGRESP behind other packets is read before the connection is tak
         as_connected(&state, mqtt_ctx, KII_MQTT_ST_RECV_READY);
         // PINGREQ due, by the clock or without one: the client's wait sends
         // it.
-        const uint32_t due_ms = (to_recv < keep_alive ? keep_alive - to_recv : keep_alive) * 1000 + 1;
+        const bool at_keep_alive = mqtt_ctx.ops.recv_wait != nullptr && to_recv <= keep_alive / 2u;
+        const uint32_t due_ms =
+            (at_keep_alive || to_recv >= keep_alive ? keep_alive : keep_alive - to_recv) * 1000 + 1;
         mqtt_ctx.kmqtt._elapsed_ms = due_ms;
         mqtt_ctx.kmqtt._elapsed_since_ms = now_ms - due_ms;
         _mqtt_state_recv_ready(&state);

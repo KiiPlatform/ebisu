@@ -882,12 +882,23 @@ static ebisu_mqtt_code_t _wait_once(kmqtt_t* mqtt, uint32_t timeout_ms,
     // keep-alive, or, with a receive timeout that leaves no such margin, once
     // the keep-alive is over, which is after any receive that times out,
     // rather than at once: that would come back here straight after sending
-    // it, before its PINGRESP could be read.
+    // it, before its PINGRESP could be read. With a socket that can wait,
+    // kmqtt receives only once a packet has started to arrive, and stops
+    // waiting when PINGREQ is due: it sends it at the keep-alive, as long as
+    // the receive timeout is no longer than half of it, the grace a broker
+    // gives a client, which a receive of a packet that has started to arrive
+    // may still last.
+    ebisu_socket_t* sock = mqtt->_socket;
     const uint32_t keep_alive = mqtt->_keep_alive_sec;
     const uint32_t to_recv = mqtt->_to_recv_sec;
+    const bool at_keep_alive = sock->ops->recv_wait != NULL && to_recv <= keep_alive / 2;
     // The keep-alive is a uint16_t, so this is at most 65535000 and fits.
-    const uint32_t thresh_ms = (to_recv < keep_alive ? keep_alive - to_recv : keep_alive) * 1000;
-    if (keep_alive > 0 && _elapsed_ms(mqtt) > thresh_ms && !_pingresp_may_be_there(mqtt)) {
+    const uint32_t thresh_ms =
+        (at_keep_alive || to_recv >= keep_alive ? keep_alive : keep_alive - to_recv) * 1000;
+    const uint32_t elapsed_ms = _elapsed_ms(mqtt);
+    const bool due = keep_alive > 0 &&
+        (at_keep_alive ? elapsed_ms >= thresh_ms : elapsed_ms > thresh_ms);
+    if (due && !_pingresp_may_be_there(mqtt)) {
         // The last PINGREQ was never answered, so the connection is gone even
         // though sending may still appear to succeed.
         if (!mqtt->_pingresp_received) {
@@ -903,13 +914,17 @@ static ebisu_mqtt_code_t _wait_once(kmqtt_t* mqtt, uint32_t timeout_ms,
         _reset_elapsed(mqtt, MSG_SEND_TIME);
         return EBISU_MQTT_OK;
     }
-    ebisu_socket_t* sock = mqtt->_socket;
     if (sock->ops->recv_wait != NULL) {
         // Waits for a packet to start arriving, a turn at a time, until
         // timeout_ms runs out, or the receive timeout, should it come first,
-        // as a receive would wait.
+        // as a receive would wait, or until PINGREQ is due, which the next
+        // wait sends. Once it is due, with something come, which may be the
+        // last one's PINGRESP, the wait takes it.
         const uint32_t to_recv_ms = _to_recv_ms(mqtt);
-        const uint32_t limit = (to_recv_ms > 0 && to_recv_ms < timeout_ms) ? to_recv_ms : timeout_ms;
+        uint32_t limit = (to_recv_ms > 0 && to_recv_ms < timeout_ms) ? to_recv_ms : timeout_ms;
+        if (keep_alive > 0 && at_keep_alive && !due && thresh_ms - elapsed_ms < limit) {
+            limit = thresh_ms - elapsed_ms;
+        }
         uint32_t waited_ms = 0;
         bool arriving = false;
         while (!arriving && waited_ms < limit) {

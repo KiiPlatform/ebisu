@@ -825,6 +825,80 @@ TEST_CASE( "kmqtt keeps the connection alive" ) {
     }
 }
 
+// With a socket that can wait, kmqtt receives only once a packet has started
+// to arrive, so PINGREQ needn't go a receive timeout before the keep-alive is
+// over: it goes at the keep-alive, and the wait ends when it is due. A
+// receive of a packet that has started to arrive may still last the receive
+// timeout, which the broker's grace of half a keep-alive covers only for a
+// timeout no longer than that.
+TEST_CASE( "With a socket that can wait, kmqtt sends PINGREQ at the keep-alive" ) {
+    Client k;
+    k.broker.can_wait();
+    k.connected();
+    const uint32_t keep_alive_ms = 300 * 1000;
+
+    SECTION("not a receive timeout before it") {
+        k.mqtt._elapsed_ms = (300 - 15) * 1000 + 1;
+        CHECK( k.wait() == EBISU_MQTT_OK );
+        CHECK( k.broker.received.empty() );
+        k.mqtt._elapsed_ms = keep_alive_ms;
+        CHECK( k.wait() == EBISU_MQTT_OK );
+        CHECK( k.broker.received == bytes({ 0xc0, 0x00 }) );
+    }
+
+    SECTION("the wait ending when it is due") {
+        k.mqtt._elapsed_ms = keep_alive_ms - 2500;
+        k.broker.recv_waits.clear();
+        CHECK( k.wait(UINT32_MAX) == EBISU_MQTT_OK );
+        uint32_t waited = 0;
+        for (uint32_t w : k.broker.recv_waits) {
+            waited += w;
+        }
+        CHECK( waited == 2500 );
+        CHECK( k.broker.received.empty() );
+        CHECK( k.wait(UINT32_MAX) == EBISU_MQTT_OK );
+        CHECK( k.broker.received == bytes({ 0xc0, 0x00 }) );
+    }
+
+    SECTION("what has come when it is due read, the last PINGREQ's PINGRESP") {
+        k.mqtt._elapsed_ms = keep_alive_ms;
+        REQUIRE( k.wait() == EBISU_MQTT_OK );
+        REQUIRE( k.broker.received == bytes({ 0xc0, 0x00 }) );
+        k.broker.received.clear();
+        // The next due, and the PINGRESP of the last there to be read.
+        k.mqtt._elapsed_ms = keep_alive_ms;
+        k.broker.to_send = bytes({ 0xd0, 0x00 });
+        k.broker.served = 0;
+        CHECK( k.wait() == EBISU_MQTT_OK );
+        CHECK( k.mqtt._pingresp_received );
+        CHECK( k.broker.served == 2 );
+        CHECK( k.broker.received.empty() );
+    }
+
+    SECTION("at the keep-alive still, with a receive timeout of half of it") {
+        Client l;
+        kmqtt_set_socket(&l.mqtt, l.broker.ctx.socket(), 150);
+        l.broker.can_wait();
+        l.connected();
+        l.mqtt._elapsed_ms = (300 - 150) * 1000 + 1;
+        CHECK( l.wait() == EBISU_MQTT_OK );
+        CHECK( l.broker.received.empty() );
+        l.mqtt._elapsed_ms = keep_alive_ms;
+        CHECK( l.wait() == EBISU_MQTT_OK );
+        CHECK( l.broker.received == bytes({ 0xc0, 0x00 }) );
+    }
+
+    SECTION("a receive timeout before it still, with one longer than half the keep-alive") {
+        Client l;
+        kmqtt_set_socket(&l.mqtt, l.broker.ctx.socket(), 151);
+        l.broker.can_wait();
+        l.connected();
+        l.mqtt._elapsed_ms = (300 - 151) * 1000 + 1;
+        CHECK( l.wait() == EBISU_MQTT_OK );
+        CHECK( l.broker.received == bytes({ 0xc0, 0x00 }) );
+    }
+}
+
 TEST_CASE( "With a socket that can wait, kmqtt's wait returns within its timeout" ) {
     Client k;
     k.broker.can_wait();
