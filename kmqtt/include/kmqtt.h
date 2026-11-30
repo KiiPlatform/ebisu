@@ -102,7 +102,11 @@ void kmqtt_init(kmqtt_t* mqtt);
  * PINGREQ between receives that run into it, early enough for the keep-alive.
  * So with a keep-alive, the receive timeout has to be above 0 and below it:
  * connect fails with EBISU_MQTT_ERR_FAIL otherwise. A socket with recv_wait
- * lets wait return within its timeout, rather than once a receive does.
+ * lets wait return within its timeout, rather than once a receive does, and
+ * kmqtt send PINGREQ at the keep-alive, rather than a receive timeout before
+ * it, as long as the receive timeout is no longer than half the keep-alive,
+ * the grace a broker gives a client, which a receive of a packet that has
+ * started to arrive may still last.
  *
  * Its recv returns EBISU_SOCK_FAIL when the receive timeout runs out with
  * nothing received, and EBISU_SOCK_OK with 0 bytes at the end of the stream,
