@@ -1004,7 +1004,12 @@ def run_tests(t, d):
     t.check('connection refused: last_error CONNECT, with WSAECONNREFUSED',
             last_error(steps, 0) == ('CONNECT', '274d'), out)
 
-    # .invalid never resolves (RFC 6761).
+    # .invalid never resolves (RFC 6761), but the lookup still asks the system's
+    # name servers: those of /etc/resolv.conf under wine, the machine's on
+    # Windows. One that doesn't answer has the lookup outlast the connect
+    # timeout, 10 seconds, and connect fail with TIMEOUT rather than DNS, as on
+    # a development machine whose network's name server had stopped answering:
+    # the check needs a name server that answers.
     out, steps = t.run(443, 1, 'connect', 'close', host='ebisu-test.invalid')
     t.check('host that does not resolve: last_error DNS',
             result_code(steps, 0) == ('connect', 'FAIL') and last_error(steps, 0)[0] == 'DNS', out)
