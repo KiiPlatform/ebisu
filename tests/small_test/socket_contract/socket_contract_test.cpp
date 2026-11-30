@@ -300,16 +300,22 @@ public:
         return all;
     }
 
+    // Says over TLS that it is done, with a close_notify, and leaves the
+    // connection open.
+    void notify_close() {
+#ifdef EBISU_TEST_TLS
+        if (ssl_ != nullptr) {
+            SSL_shutdown((SSL*)ssl_);
+        }
+#endif
+    }
+
     // Ends the connection: over TLS, with a close_notify unless not to, then
     // TCP's FIN.
     void close(bool notify = true) {
-#ifdef EBISU_TEST_TLS
-        if (ssl_ != nullptr && notify) {
-            SSL_shutdown((SSL*)ssl_);
+        if (notify) {
+            notify_close();
         }
-#else
-        (void)notify;
-#endif
         close_socket(fd_);
         closed_ = true;
     }
@@ -932,17 +938,31 @@ TEST_CASE( "A socket's receive that times out says so, and the connection goes o
 TEST_CASE( "A socket takes its peer's close for the end of the stream" ) {
     INFO( KIND );
     bool notify = true;
+    bool left_open = false;
 #ifdef EBISU_TEST_TLS
     SECTION("with a close_notify") {
+    }
+    // A peer that says it is done and leaves the connection open, as TLS lets
+    // it, for the socket to close: the end of the stream all the same, with no
+    // FIN to come.
+    SECTION("with a close_notify, the connection left open") {
+        left_open = true;
     }
     // A peer that closes the connection without one, as many servers do.
     SECTION("without a close_notify") {
         notify = false;
     }
 #endif
+    Gate done;
     Server server([&](Peer& peer) {
         peer.write("bye");
-        peer.close(notify);
+        if (left_open) {
+            peer.notify_close();
+            done.wait();
+            peer.close(false);
+        } else {
+            peer.close(notify);
+        }
     });
     Client client;
     REQUIRE( connect(client, server.port()) == EBISU_SOCK_OK );
@@ -956,6 +976,7 @@ TEST_CASE( "A socket takes its peer's close for the end of the stream" ) {
     if (client.sock->ops->recv_wait != nullptr) {
         CHECK( client.sock->ops->recv_wait(client.sock, 0) );
     }
+    done.open();
 }
 
 TEST_CASE( "A socket says its peer reset the connection" ) {

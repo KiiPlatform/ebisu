@@ -1020,7 +1020,14 @@ static ebisu_sock_code_t mbedtls_recv(
         return EBISU_SOCK_OK;
     }
     if (ret == 0 || ret == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || ret == MBEDTLS_ERR_SSL_CONN_EOF) {
-        /* The end of the stream. */
+        /* The end of the stream, which stays the end: kept, as what
+           mbedtls_recv_wait() comes to is, for each recv after it, as a read
+           after a close_notify waits for more from a peer that may leave the
+           connection open. Not for a read of nothing, whose 0 is no end. */
+        if (length_to_read > 0) {
+            sock->_kept_ret = ret;
+            sock->_has_kept = true;
+        }
         return EBISU_SOCK_OK;
     }
     if (ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE) {
