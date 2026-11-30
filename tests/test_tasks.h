@@ -114,6 +114,13 @@ inline void sleep_ms(unsigned int ms)
 }
 #endif
 
+// Milliseconds since start, by the steady clock.
+inline long elapsed_ms(steady_clock::time_point start)
+{
+    return (long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            steady_clock::now() - start).count();
+}
+
 // Holds a mutex for as long as it lives.
 template <class M>
 class lock_guard {

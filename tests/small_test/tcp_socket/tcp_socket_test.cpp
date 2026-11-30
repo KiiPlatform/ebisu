@@ -8,6 +8,7 @@
 
 #include "catch_amalgamated.hpp"
 #include "test_callbacks.h"
+#include "test_sockets.h"
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -38,10 +39,11 @@
 
 namespace {
 
+using namespace test_sockets;
+using test_tasks::elapsed_ms;
+
 #ifdef _WIN32
 typedef ebisu_win32_tcp_socket_t tcp_socket_t;
-typedef SOCKET fd_t;
-const fd_t NO_FD = INVALID_SOCKET;
 const long REFUSED = WSAECONNREFUSED;
 
 void tcp_socket_init(tcp_socket_t* sock, unsigned int to_recv, unsigned int to_send)
@@ -70,13 +72,13 @@ void set_nodelay(tcp_socket_t* sock, bool nodelay)
     ebisu_win32_tcp_socket_set_nodelay(sock, nodelay);
 }
 
-fd_t fd_of(const tcp_socket_t* sock)
+socket_t fd_of(const tcp_socket_t* sock)
 {
     return (SOCKET)sock->socket;
 }
 
 // An option's value, as getsockopt() gives it, or -1 if it gives none.
-long option_of(fd_t fd, int level, int name)
+long option_of(socket_t fd, int level, int name)
 {
     DWORD value = 0;
     int len = sizeof(value);
@@ -86,25 +88,6 @@ long option_of(fd_t fd, int level, int name)
     return (long)value;
 }
 
-void close_fd(fd_t fd)
-{
-    closesocket(fd);
-}
-
-// Winsock, started once for the run, as the application starts it.
-void start_network()
-{
-    static struct Winsock {
-        Winsock() {
-            WSADATA data;
-            WSAStartup(MAKEWORD(2, 2), &data);
-        }
-        ~Winsock() {
-            WSACleanup();
-        }
-    } winsock;
-}
-
 // How a peer that has gone makes a send or a receive fail.
 bool is_gone(long detail)
 {
@@ -112,8 +95,6 @@ bool is_gone(long detail)
 }
 #else
 typedef ebisu_posix_tcp_socket_t tcp_socket_t;
-typedef int fd_t;
-const fd_t NO_FD = -1;
 const long REFUSED = ECONNREFUSED;
 
 void tcp_socket_init(tcp_socket_t* sock, unsigned int to_recv, unsigned int to_send)
@@ -142,13 +123,13 @@ void set_nodelay(tcp_socket_t* sock, bool nodelay)
     ebisu_posix_tcp_socket_set_nodelay(sock, nodelay);
 }
 
-fd_t fd_of(const tcp_socket_t* sock)
+socket_t fd_of(const tcp_socket_t* sock)
 {
     return sock->socket;
 }
 
 // An option's value, as getsockopt() gives it, or -1 if it gives none.
-long option_of(fd_t fd, int level, int name)
+long option_of(socket_t fd, int level, int name)
 {
     int value = 0;
     socklen_t len = sizeof(value);
@@ -156,15 +137,6 @@ long option_of(fd_t fd, int level, int name)
         return -1;
     }
     return value;
-}
-
-void close_fd(fd_t fd)
-{
-    close(fd);
-}
-
-void start_network()
-{
 }
 
 bool is_gone(long detail)
@@ -183,39 +155,35 @@ sockaddr_in loopback(uint16_t port)
     return addr;
 }
 
-// A server on 127.0.0.1, at a port of its own, for one connection.
+// A server on 127.0.0.1, at a port of its own, for one connection, on
+// test_sockets.h's sockets.
 struct Server {
-    fd_t listener;
-    fd_t peer;
-    uint16_t port;
+    uint16_t port = 0;
+    socket_t listener;
+    socket_t peer = no_socket;
 
-    explicit Server(int backlog = 1) : listener(NO_FD), peer(NO_FD), port(0) {
-        start_network();
-        listener = socket(AF_INET, SOCK_STREAM, 0);
-        REQUIRE( listener != NO_FD );
-        sockaddr_in addr = loopback(0);
-        REQUIRE( bind(listener, (sockaddr*)&addr, sizeof(addr)) == 0 );
-        socklen_t len = sizeof(addr);
-        REQUIRE( getsockname(listener, (sockaddr*)&addr, &len) == 0 );
-        port = ntohs(addr.sin_port);
-        REQUIRE( listen(listener, backlog) == 0 );
+    Server() : listener(bound_socket(&port)) {
+        REQUIRE( listener != no_socket );
     }
 
     ~Server() {
-        if (peer != NO_FD) {
-            close_fd(peer);
+        if (peer != no_socket) {
+            close_socket(peer);
         }
-        close_fd(listener);
+        close_socket(listener);
     }
+
+    Server(const Server&) = delete;
+    Server& operator=(const Server&) = delete;
 
     // Takes the connection the socket made, which the backlog kept.
     void accept_one() {
-        peer = accept(listener, nullptr, nullptr);
-        REQUIRE( peer != NO_FD );
+        peer = accept_socket(listener);
+        REQUIRE( peer != no_socket );
     }
 
     void send_text(const std::string& text) {
-        REQUIRE( send(peer, text.data(), (int)text.size(), 0) == (int)text.size() );
+        REQUIRE( send_all(peer, text.data(), text.size()) );
     }
 
     // As much as length, or less if the connection ends first.
@@ -223,7 +191,7 @@ struct Server {
         std::string got;
         while (got.size() < length) {
             char buffer[256];
-            int received = recv(peer, buffer, (int)sizeof(buffer), 0);
+            int received = recv_some(peer, buffer, sizeof(buffer));
             if (received <= 0) {
                 break;
             }
@@ -234,17 +202,13 @@ struct Server {
 
     // The end of the stream.
     void close_peer() {
-        close_fd(peer);
-        peer = NO_FD;
+        close_socket(peer);
+        peer = no_socket;
     }
 
     // Waits for the connection to have something to read.
     void wait_readable() {
-        fd_set readable;
-        FD_ZERO(&readable);
-        FD_SET(peer, &readable);
-        timeval timeout = { 5, 0 };
-        REQUIRE( select((int)peer + 1, &readable, nullptr, nullptr, &timeout) == 1 );
+        REQUIRE( test_sockets::wait_readable(peer, 5000) == 1 );
     }
 
     // A reset, of a connection the socket has sent something on: closed with
@@ -253,20 +217,10 @@ struct Server {
     // too.
     void reset_peer() {
         wait_readable();
-        linger off;
-        off.l_onoff = 1;
-        off.l_linger = 0;
-        setsockopt(peer, SOL_SOCKET, SO_LINGER, (const char*)&off, sizeof(off));
-        close_peer();
+        reset_socket(peer);
+        peer = no_socket;
     }
 };
-
-// A loopback port nothing listens on: one just bound and let go.
-uint16_t closed_port()
-{
-    Server server;
-    return server.port;
-}
 
 // The socket, connected to a server that took the connection.
 struct Connected {
@@ -299,12 +253,6 @@ struct Connected {
         return ops->last_error(&sock.base, detail);
     }
 };
-
-long elapsed_ms(std::chrono::steady_clock::time_point start)
-{
-    return (long)std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - start).count();
-}
 
 }
 
@@ -384,7 +332,7 @@ TEST_CASE( "The plain TCP socket's send to a peer that has gone fails" ) {
 }
 
 TEST_CASE( "The plain TCP socket says why it failed to connect" ) {
-    start_network();
+    start_sockets();
     tcp_socket_t sock;
     tcp_socket_init(&sock, 5, 5);
     const ebisu_socket_ops_t* ops = sock.base.ops;
@@ -403,7 +351,7 @@ TEST_CASE( "The plain TCP socket says why it failed to connect" ) {
 }
 
 TEST_CASE( "The plain TCP socket says why it failed to its logger" ) {
-    start_network();
+    start_sockets();
     khct::cb::LoggerCtx logs;
     tcp_socket_t sock;
     tcp_socket_init(&sock, 5, 5);
@@ -422,7 +370,9 @@ TEST_CASE( "The plain TCP socket says why it failed to its logger" ) {
     }
 
     SECTION("an address that refuses") {
-        REQUIRE( ops->connect(&sock.base, "127.0.0.1", closed_port()) == EBISU_SOCK_FAIL );
+        refusing_port refusing;
+        REQUIRE( refusing.s != no_socket );
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", refusing.port) == EBISU_SOCK_FAIL );
 #ifdef EBISU_NO_LOG
         CHECK( logs.lines.empty() );
 #else
@@ -451,16 +401,16 @@ TEST_CASE( "The plain TCP socket says why it failed to its logger" ) {
 // notices a peer that has gone while the connection is idle, and TCP_NODELAY
 // sends a request in two pieces without waiting for the first's ACK.
 TEST_CASE( "The plain TCP socket checks an idle connection, and sends at once, when asked" ) {
-    start_network();
+    start_sockets();
     khct::cb::LoggerCtx logs;
-    Server server(4);
+    Server server;
     tcp_socket_t sock;
     tcp_socket_init(&sock, 5, 5);
     set_logger(&sock, logs.get());
     const ebisu_socket_ops_t* ops = sock.base.ops;
     auto connect = [&] {
         REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_OK );
-        if (server.peer != NO_FD) {
+        if (server.peer != no_socket) {
             server.close_peer();
         }
         server.accept_one();
@@ -472,19 +422,19 @@ TEST_CASE( "The plain TCP socket checks an idle connection, and sends at once, w
     const int idle_option = TCP_KEEPALIVE;
 #endif
     // What a socket has without them.
-    fd_t fresh = socket(AF_INET, SOCK_STREAM, 0);
-    REQUIRE( fresh != NO_FD );
+    socket_t fresh = socket(AF_INET, SOCK_STREAM, 0);
+    REQUIRE( fresh != no_socket );
     const long system_interval = option_of(fresh, IPPROTO_TCP, TCP_KEEPINTVL);
     const long system_count = option_of(fresh, IPPROTO_TCP, TCP_KEEPCNT);
-    close_fd(fresh);
+    close_socket(fresh);
 
     SECTION("neither, as it starts") {
-        fd_t fd = connect();
+        socket_t fd = connect();
         CHECK( option_of(fd, SOL_SOCKET, SO_KEEPALIVE) == 0 );
         CHECK( option_of(fd, IPPROTO_TCP, TCP_NODELAY) == 0 );
     }
     SECTION("both, from the next connect") {
-        fd_t fd = connect();
+        socket_t fd = connect();
         set_keepalive(&sock, 30, 5, 4);
         set_nodelay(&sock, true);
         CHECK( option_of(fd, SOL_SOCKET, SO_KEEPALIVE) == 0 );
@@ -512,7 +462,7 @@ TEST_CASE( "The plain TCP socket checks an idle connection, and sends at once, w
     }
     SECTION("keepalive with the system's interval and count") {
         set_keepalive(&sock, 60, 0, 0);
-        fd_t fd = connect();
+        socket_t fd = connect();
         CHECK( option_of(fd, SOL_SOCKET, SO_KEEPALIVE) != 0 );
         CHECK( option_of(fd, IPPROTO_TCP, idle_option) == 60 );
         CHECK( option_of(fd, IPPROTO_TCP, TCP_KEEPINTVL) == system_interval );
@@ -523,7 +473,7 @@ TEST_CASE( "The plain TCP socket checks an idle connection, and sends at once, w
     SECTION("a value the system refuses is said, and the connection made without it") {
         // Linux takes a count of 127 at most.
         set_keepalive(&sock, 30, 5, 200);
-        fd_t fd = connect();
+        socket_t fd = connect();
         CHECK( option_of(fd, SOL_SOCKET, SO_KEEPALIVE) != 0 );
         CHECK( option_of(fd, IPPROTO_TCP, idle_option) == 30 );
         CHECK( option_of(fd, IPPROTO_TCP, TCP_KEEPCNT) == system_count );
@@ -544,7 +494,7 @@ namespace {
 // gives them, with the same hints.
 std::vector<int> localhost_families()
 {
-    start_network();
+    start_sockets();
     addrinfo hints;
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
@@ -565,12 +515,12 @@ std::vector<int> localhost_families()
 // A server on the loopback address of a family, 127.0.0.1 or ::1, at a port,
 // or at one of its own with port 0, which may be taken already.
 struct FamilyServer {
-    fd_t listener;
+    socket_t listener;
     uint16_t port;
 
-    FamilyServer(int family, uint16_t at) : listener(NO_FD), port(0) {
+    FamilyServer(int family, uint16_t at) : listener(no_socket), port(0) {
         listener = socket(family, SOCK_STREAM, 0);
-        if (listener == NO_FD) {
+        if (listener == no_socket) {
             return;
         }
         int on = 1;
@@ -593,8 +543,8 @@ struct FamilyServer {
         }
         if (bind(listener, (sockaddr*)&addr, len) != 0 || listen(listener, 4) != 0 ||
                 getsockname(listener, (sockaddr*)&addr, &len) != 0) {
-            close_fd(listener);
-            listener = NO_FD;
+            close_socket(listener);
+            listener = no_socket;
             return;
         }
         port = ntohs(family == AF_INET6 ?
@@ -602,8 +552,8 @@ struct FamilyServer {
     }
 
     ~FamilyServer() {
-        if (listener != NO_FD) {
-            close_fd(listener);
+        if (listener != no_socket) {
+            close_socket(listener);
         }
     }
 
@@ -616,11 +566,11 @@ struct FamilyServer {
         if (select((int)listener + 1, &readable, nullptr, nullptr, &timeout) != 1) {
             return false;
         }
-        fd_t peer = accept(listener, nullptr, nullptr);
-        if (peer == NO_FD) {
+        socket_t peer = accept(listener, nullptr, nullptr);
+        if (peer == no_socket) {
             return false;
         }
-        close_fd(peer);
+        close_socket(peer);
         return true;
     }
 };
@@ -640,7 +590,7 @@ TEST_CASE( "The plain TCP socket connects again to the address it last connected
     // The second address, the only one listening at first, so that the first
     // connection goes there once the first address refuses.
     std::unique_ptr<FamilyServer> second(new FamilyServer(families[1], 0));
-    if (second->listener == NO_FD) {
+    if (second->listener == no_socket) {
         SKIP( "no server could listen on localhost's second address here" );
     }
     const uint16_t port = second->port;
@@ -653,7 +603,7 @@ TEST_CASE( "The plain TCP socket connects again to the address it last connected
     ops->close(&sock.base);
 
     std::unique_ptr<FamilyServer> first(new FamilyServer(families[0], port));
-    if (first->listener == NO_FD) {
+    if (first->listener == no_socket) {
         SKIP( "no server could listen on localhost's first address at the same port" );
     }
 
@@ -674,7 +624,7 @@ TEST_CASE( "The plain TCP socket connects again to the address it last connected
         ops->close(&sock.base);
 
         second.reset(new FamilyServer(families[1], port));
-        REQUIRE( second->listener != NO_FD );
+        REQUIRE( second->listener != no_socket );
         REQUIRE( ops->connect(&sock.base, "localhost", port) == EBISU_SOCK_OK );
         CHECK( first->took_one() );
         CHECK_FALSE( second->took_one() );

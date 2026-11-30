@@ -1,4 +1,5 @@
 #include "catch_amalgamated.hpp"
+#include "test_callbacks.h"
 #include <ebisu_dns_probe.h>
 #include "ebisu_dns_probe_impl.h"
 #ifdef _WIN32
@@ -462,20 +463,6 @@ struct Inner {
         sock.inner = this;
     }
 };
-
-// A logger that keeps what it is given.
-struct Lines {
-    ebisu_logger_t base;
-    std::vector<std::pair<ebisu_log_level_t, std::string> >* lines;
-};
-
-void keep_line(ebisu_logger_t* self, ebisu_log_level_t level, const char* fmt, va_list args) {
-    char line[1024];
-    vsnprintf(line, sizeof(line), fmt, args);
-    ((Lines*)self)->lines->push_back(std::make_pair(level, std::string(line)));
-}
-
-const ebisu_logger_ops_t keep_line_ops = { keep_line };
 
 } // namespace
 
@@ -1231,13 +1218,13 @@ TEST_CASE("A probing socket doesn't connect when no server answers") {
     REQUIRE(silent.listening);
     REQUIRE(answering.listening);
     ebisu_dns_server_t servers[] = { { "127.0.0.1", silent.port } };
-    std::vector<std::pair<ebisu_log_level_t, std::string> > lines;
-    Lines logger = { { &keep_line_ops }, &lines };
+    khct::cb::LoggerCtx logger;
+    const auto& lines = logger.lines;
     Inner inner(true, true);
     ebisu_dns_probe_socket_t sock;
     ebisu_dns_probe_socket_init(&sock, &inner.sock.base, system_dns(), 200);
     ebisu_dns_probe_socket_set_servers(&sock, servers, 1);
-    ebisu_dns_probe_socket_set_logger(&sock, &logger.base);
+    ebisu_dns_probe_socket_set_logger(&sock, logger.get());
     const ebisu_socket_ops_t* ops = sock.base.ops;
 
     CHECK(ops->connect(&sock.base, "example.com", 443) == EBISU_SOCK_FAIL);

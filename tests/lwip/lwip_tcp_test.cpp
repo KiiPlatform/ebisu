@@ -178,7 +178,7 @@ TEST_CASE( "The lwIP socket's lookup leaves lwIP's one result to other tasks" ) 
 
 #if LWIP_IPV6
 TEST_CASE( "The lwIP socket connects over IPv6" ) {
-    Server server(1, true);
+    Server server(true);
     ebisu_lwip_tcp_socket_t sock;
     ebisu_lwip_tcp_socket_init(&sock, 5, 5);
     const ebisu_socket_ops_t* ops = sock.base.ops;
@@ -373,7 +373,8 @@ TEST_CASE( "The lwIP socket says why it failed to connect" ) {
 
     SECTION("a host that doesn't resolve, with lwip_getaddrinfo()'s error") {
         // As a name server says, which lwIP 1.4's DNS client needs.
-        Responder responder(53);
+        test_sockets::name_server responder(test_sockets::name_server::ANSWER, 53);
+        REQUIRE( responder.ready() );
         Servers servers("127.0.0.1");
         for (unsigned int timeout : { 5u, 0u }) {
             INFO( "connect timeout " << timeout );
@@ -385,7 +386,9 @@ TEST_CASE( "The lwIP socket says why it failed to connect" ) {
     }
 
     SECTION("an address that refuses, with lwIP's errno") {
-        REQUIRE( ops->connect(&sock.base, "127.0.0.1", closed_port()) == EBISU_SOCK_FAIL );
+        test_sockets::refusing_port refusing;
+        REQUIRE( refusing.s != test_sockets::no_socket );
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", refusing.port) == EBISU_SOCK_FAIL );
         CHECK( ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_CONNECT );
         INFO( "errno " << detail );
         // lwIP says a refusal as the reset it is.
@@ -406,14 +409,15 @@ TEST_CASE( "The lwIP socket says why it failed to connect" ) {
 }
 
 TEST_CASE( "The lwIP socket says why it failed to its logger" ) {
-    Logs logs;
+    khct::cb::LoggerCtx logs;
     ebisu_lwip_tcp_socket_t sock;
     ebisu_lwip_tcp_socket_init(&sock, 5, 5);
     ebisu_lwip_tcp_socket_set_logger(&sock, logs.get());
     const ebisu_socket_ops_t* ops = sock.base.ops;
 
     SECTION("a host that doesn't resolve") {
-        Responder responder(53);
+        test_sockets::name_server responder(test_sockets::name_server::ANSWER, 53);
+        REQUIRE( responder.ready() );
         Servers servers("127.0.0.1");
         REQUIRE( ops->connect(&sock.base, "missing.test", 1883) == EBISU_SOCK_FAIL );
 #ifdef EBISU_NO_LOG
@@ -426,7 +430,9 @@ TEST_CASE( "The lwIP socket says why it failed to its logger" ) {
     }
 
     SECTION("an address that refuses") {
-        REQUIRE( ops->connect(&sock.base, "127.0.0.1", closed_port()) == EBISU_SOCK_FAIL );
+        test_sockets::refusing_port refusing;
+        REQUIRE( refusing.s != test_sockets::no_socket );
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", refusing.port) == EBISU_SOCK_FAIL );
 #ifdef EBISU_NO_LOG
         CHECK( logs.lines.empty() );
 #else
@@ -455,8 +461,8 @@ TEST_CASE( "The lwIP socket says why it failed to its logger" ) {
 // notices a peer that has gone while the connection is idle, and TCP_NODELAY
 // sends a request in two pieces without waiting for the first's ACK.
 TEST_CASE( "The lwIP socket checks an idle connection, and sends at once, when asked" ) {
-    Logs logs;
-    Server server(4);
+    khct::cb::LoggerCtx logs;
+    Server server;
     ebisu_lwip_tcp_socket_t sock;
     ebisu_lwip_tcp_socket_init(&sock, 5, 5);
     ebisu_lwip_tcp_socket_set_logger(&sock, logs.get());
