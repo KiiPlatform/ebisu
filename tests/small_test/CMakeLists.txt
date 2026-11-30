@@ -71,7 +71,10 @@ if(EBISU_TEST_CLIENTS)
         kii/clock_test.cpp
         kii/date_test.cpp
         kii/http_client_test.cpp
-        kii/mqtt_test.cpp
+        kii/mqtt_connect_test.cpp
+        kii/mqtt_messages_test.cpp
+        kii/mqtt_state_test.cpp
+        kii/mqtt_task_test.cpp
         kii/push_test.cpp
         kii/request_test.cpp
         kii/secrets_test.cpp
