@@ -160,8 +160,7 @@ of the application's own, as the
   first, which it connects to without blocking, within its connect timeout:
   the lookup takes as long as lwIP's DNS client does. A receive that times out
   leaves the connection as it was, a peer that closes it is the end of the
-  stream and one that resets it a failure, but for lwIP 2.0, whose receive
-  takes a reset for the end of the stream too. It waits for a connection and
+  stream and one that resets it a failure. It waits for a connection and
   for `recv_wait` with `lwip_select()`, or `lwip_poll()` where lwIP 2.1 or
   later is built without select, and sets its timeouts as lwIP takes them:
   an int of milliseconds in lwIP 1.4, and as `LWIP_SO_SNDRCVTIMEO_NONSTANDARD`

@@ -231,14 +231,14 @@ struct Server {
 #endif
     }
 
-    // A reset, of a connection the socket has sent something on: closed with
-    // SO_LINGER's timeout at 0, which lwIP has abort the connection, with RST.
-    // lwIP 1.4 has no SO_LINGER, and its close sends FIN whatever was left
-    // unread: the connection's pcb on this side, at the server's port, is
-    // aborted in lwIP's core instead, which sends the RST.
+    // A reset, of a connection the socket has sent something on: the
+    // connection's pcb on this side, at the server's port, aborted in lwIP's
+    // core, which sends the RST, as the socket contract's peers reset theirs.
+    // A close with SO_LINGER's timeout at 0 won't do: lwIP 1.4 has no
+    // SO_LINGER, and lwIP 2.0 aborts only a connection with data left to send,
+    // and closes one without as a close does, with FIN.
     void reset_peer() {
         wait_readable();
-#if LWIP_VERSION_MAJOR < 2
         bool aborted = false;
         LOCK_TCPIP_CORE();
         for (tcp_pcb* pcb = tcp_active_pcbs; pcb != nullptr; pcb = pcb->next) {
@@ -250,12 +250,6 @@ struct Server {
         }
         UNLOCK_TCPIP_CORE();
         REQUIRE( aborted );
-#else
-        linger off;
-        off.l_onoff = 1;
-        off.l_linger = 0;
-        REQUIRE( lwip_setsockopt(peer, SOL_SOCKET, SO_LINGER, &off, sizeof(off)) == 0 );
-#endif
         close_peer();
     }
 };

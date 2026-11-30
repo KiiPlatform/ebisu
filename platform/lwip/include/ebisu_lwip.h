@@ -42,9 +42,7 @@ extern "C" {
  * EBISU_SOCK_FAIL, which recv_timed_out tells from a lost connection, and
  * leaves the connection as it was. A peer that closes the connection is the end
  * of the stream, and one that resets it a failure, as a send to a peer that has
- * gone is: but for lwIP 2.0's receive, which takes a reset for the end of the
- * stream too, and leaves a send after it to fail. recv_wait waits with
- * lwip_select() or lwip_poll().
+ * gone is. recv_wait waits with lwip_select() or lwip_poll().
  *
  * Why an operation failed, its last_error says: a host that didn't resolve,
  * with lwip_getaddrinfo()'s EAI_ error, an address that refused, a timeout, a
