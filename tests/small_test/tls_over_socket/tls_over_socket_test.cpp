@@ -1,21 +1,16 @@
-// platform's mbedTLS port, over the POSIX port's socket of plain TCP, against
+// platform's TLS ports over another socket, its mbedTLS port and its PolarSSL
+// port, experimental, each over the POSIX port's socket of plain TCP, against
 // TLS servers of the test's own on the loopback, made with OpenSSL, and
-// certificates issued here, by a CA of the test's own.
+// certificates issued here, by a CA of the test's own. CMakeLists.txt builds
+// the suite for each, with EBISU_TEST_TLS_MBEDTLS or EBISU_TEST_TLS_POLARSSL.
+// They take the same tests, but for what is TLS 1.3's, which PolarSSL hasn't;
+// and PolarSSL, which has no configuration to keep the application's settings
+// in, has them in a setup of the application's that it calls for each
+// connection.
 #include "catch_amalgamated.hpp"
 
-#include <ebisu_server_clock.h>
-#include <ebisu_mbedtls.h>
-#include <ebisu_posix.h>
-
-#include <mbedtls/ssl.h>
-#include <mbedtls/x509.h>
-#if !defined(MBEDTLS_VERSION_NUMBER)
-#include <mbedtls/version.h>
-#endif
-#if MBEDTLS_VERSION_MAJOR < 3 && !defined(MBEDTLS_ERR_SSL_BAD_PROTOCOL_VERSION)
-#define MBEDTLS_ERR_SSL_BAD_PROTOCOL_VERSION MBEDTLS_ERR_SSL_BAD_HS_PROTOCOL_VERSION
-#endif
-
+// OpenSSL's first: PolarSSL's headers define macros, ASN1_BOOLEAN and the
+// like, of the names of OpenSSL's types.
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
@@ -23,6 +18,75 @@
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
+
+#include <ebisu_server_clock.h>
+#include <ebisu_posix.h>
+
+// The port the suite is built for: its functions, PORT(socket_init) for
+// ebisu_mbedtls_socket_init(); the library's, LIB(ssl_read) for
+// mbedtls_ssl_read();
+// the library's error codes, TEST_ERR(SSL_NO_RNG), certificate flags,
+// TEST_BADCERT(EXPIRED), and cipher suites, TEST_SUITE(...); and what differs.
+#if defined(EBISU_TEST_TLS_MBEDTLS)
+#include <ebisu_mbedtls.h>
+
+#include <mbedtls/ssl.h>
+#include <mbedtls/x509.h>
+#if !defined(MBEDTLS_VERSION_NUMBER)
+#include <mbedtls/version.h>
+#endif
+
+#define KIND "mbedTLS"
+#define PORT(name) ebisu_mbedtls_##name
+#define LIB(name) mbedtls_##name
+#define TEST_ERR(name) MBEDTLS_ERR_##name
+#define TEST_BADCERT(name) MBEDTLS_X509_BADCERT_##name
+#define TEST_SUITE(name) MBEDTLS_TLS_##name
+#define PORT_SETS_RNG EBISU_MBEDTLS_SETS_RNG
+#if defined(MBEDTLS_HAVE_TIME_DATE)
+#define TEST_HAVE_TIME 1
+#endif
+#if defined(MBEDTLS_SSL_PROTO_TLS1_3)
+#define TEST_TLS13 1
+#endif
+// What a server that answers in TLS 1.0 fails the handshake with: mbedTLS 2's
+// name for it before 2.28.
+#if MBEDTLS_VERSION_MAJOR < 3 && !defined(MBEDTLS_ERR_SSL_BAD_PROTOCOL_VERSION)
+#define TEST_ERR_OLD_VERSION MBEDTLS_ERR_SSL_BAD_HS_PROTOCOL_VERSION
+#else
+#define TEST_ERR_OLD_VERSION MBEDTLS_ERR_SSL_BAD_PROTOCOL_VERSION
+#endif
+// What the port takes in a record, as it works it out.
+#if defined(MBEDTLS_SSL_IN_CONTENT_LEN)
+#define IN_CONTENT_LEN MBEDTLS_SSL_IN_CONTENT_LEN
+#define IN_CONTENT_LEN_OPTION "MBEDTLS_SSL_IN_CONTENT_LEN"
+#else
+#define IN_CONTENT_LEN MBEDTLS_SSL_MAX_CONTENT_LEN
+#define IN_CONTENT_LEN_OPTION "MBEDTLS_SSL_MAX_CONTENT_LEN"
+#endif
+#elif defined(EBISU_TEST_TLS_POLARSSL)
+#include <ebisu_polarssl.h>
+
+#include <polarssl/ssl.h>
+#include <polarssl/version.h>
+#include <polarssl/x509.h>
+
+#define KIND "PolarSSL"
+#define PORT(name) ebisu_polarssl_##name
+#define LIB(name) name
+#define TEST_ERR(name) POLARSSL_ERR_##name
+#define TEST_BADCERT(name) BADCERT_##name
+#define TEST_SUITE(name) TLS_##name
+#define PORT_SETS_RNG EBISU_POLARSSL_SETS_RNG
+#if defined(POLARSSL_HAVE_TIME)
+#define TEST_HAVE_TIME 1
+#endif
+#define TEST_ERR_OLD_VERSION POLARSSL_ERR_SSL_BAD_HS_PROTOCOL_VERSION
+#define IN_CONTENT_LEN SSL_MAX_CONTENT_LEN
+#define IN_CONTENT_LEN_OPTION "SSL_MAX_CONTENT_LEN"
+#else
+#error "Built for no port: EBISU_TEST_TLS_MBEDTLS or EBISU_TEST_TLS_POLARSSL"
+#endif
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -169,8 +233,8 @@ Pki& pki()
     return instance;
 }
 
-#if !EBISU_MBEDTLS_SETS_RNG
-// The application's random generator, which mbedTLS 2 without a CTR_DRBG of
+#if !PORT_SETS_RNG
+// The application's random generator, which the library without a CTR_DRBG of
 // its own takes: OpenSSL's, which takes calls from more than one thread at
 // once.
 int application_rng(void*, unsigned char* output, size_t length)
@@ -179,32 +243,82 @@ int application_rng(void*, unsigned char* output, size_t length)
 }
 #endif
 
+#if defined(EBISU_TEST_TLS_MBEDTLS)
 // Gives the configuration the application's random generator, where it has
 // none of its own.
-void give_rng(ebisu_mbedtls_tls_t* tls)
+void give_rng(PORT(tls_t)* tls)
 {
-#if !EBISU_MBEDTLS_SETS_RNG
-    mbedtls_ssl_conf_rng(ebisu_mbedtls_tls_config(tls), application_rng, nullptr);
+#if !PORT_SETS_RNG
+    LIB(ssl_conf_rng)(PORT(tls_config)(tls), application_rng, nullptr);
 #else
     (void)tls;
 #endif
 }
+#else
+// The application's random generator, where PolarSSL has none of its own, in
+// a connection's setup.
+void rng_setup(ssl_context* ssl, void*)
+{
+#if !PORT_SETS_RNG
+    ssl_set_rng(ssl, application_rng, nullptr);
+#else
+    (void)ssl;
+#endif
+}
+
+// Gives the configuration the application's random generator, where it has
+// none of its own, in a setup that sets nothing else.
+void give_rng(PORT(tls_t)* tls)
+{
+    PORT(tls_set_setup)(tls, rng_setup, nullptr);
+}
+#endif
 
 // A configuration with the test's CA, and a random generator, unless told
-// not to give it one it hasn't of its own.
+// not to give it one it hasn't of its own. set_suites() sets the cipher suites
+// for a test: in mbedTLS's configuration, or in the setup PolarSSL calls for
+// each connection, as the application's.
 struct Config {
-    ebisu_mbedtls_tls_t tls;
-    explicit Config(bool rng = true) {
+    PORT(tls_t) tls;
+#if defined(EBISU_TEST_TLS_POLARSSL)
+    bool rng;
+    const int* suites;
+#endif
+    explicit Config(bool with_rng = true) {
         std::string pem = to_pem(pki().ca);
-        REQUIRE( ebisu_mbedtls_tls_init(&tls, (const unsigned char*)pem.c_str(),
+        REQUIRE( PORT(tls_init)(&tls, (const unsigned char*)pem.c_str(),
                     pem.size() + 1, nullptr) );
-        if (rng) {
+#if defined(EBISU_TEST_TLS_MBEDTLS)
+        if (with_rng) {
             give_rng(&tls);
         }
+#else
+        rng = with_rng;
+        suites = nullptr;
+        PORT(tls_set_setup)(&tls, setup, this);
+#endif
     }
     ~Config() {
-        ebisu_mbedtls_tls_free(&tls);
+        PORT(tls_free)(&tls);
     }
+    void set_suites(const int* list) {
+#if defined(EBISU_TEST_TLS_MBEDTLS)
+        LIB(ssl_conf_ciphersuites)(PORT(tls_config)(&tls), list);
+#else
+        suites = list;
+#endif
+    }
+#if defined(EBISU_TEST_TLS_POLARSSL)
+    static void setup(ssl_context* ssl, void* userdata) {
+        Config* config = static_cast<Config*>(userdata);
+        if (config->rng) {
+            rng_setup(ssl, nullptr);
+        }
+        if (config->suites != nullptr) {
+            ssl_set_ciphersuites(ssl, config->suites);
+        }
+    }
+#endif
 };
 
 // A TLS server on 127.0.0.1, at a port of its own, with OpenSSL, that serves
@@ -310,12 +424,12 @@ bool wait_for(const std::atomic<bool>& flag)
 }
 
 // A logger that keeps the lines it is given.
-// Whether mbedTLS is built with a suite that has forward secrecy and
+// Whether the library is built with a suite that has forward secrecy and
 // authenticated encryption, by the suites' names.
 bool has_strict_suite()
 {
-    for (const int* id = mbedtls_ssl_list_ciphersuites(); *id != 0; ++id) {
-        std::string name(mbedtls_ssl_get_ciphersuite_name(*id));
+    for (const int* id = LIB(ssl_list_ciphersuites)(); *id != 0; ++id) {
+        std::string name(LIB(ssl_get_ciphersuite_name)(*id));
         bool forward = name.find("TLS1-3-") == 0 || name.find("TLS-ECDHE-") == 0 ||
             name.find("TLS-DHE-") == 0;
         bool aead = name.find("-GCM-") != std::string::npos ||
@@ -388,18 +502,18 @@ struct Captured {
     }
 };
 
-// The mbedTLS port's socket over the POSIX port's, with the given timeouts.
+// The port's socket over the POSIX port's, with the given timeouts.
 struct Client {
     ebisu_posix_tcp_socket_t tcp;
-    ebisu_mbedtls_socket_t tls;
+    PORT(socket_t) tls;
     ebisu_socket_t* sock;
     Captured logger;
 
-    explicit Client(ebisu_mbedtls_tls_t* config, unsigned int to_recv = 5,
+    explicit Client(PORT(tls_t)* config, unsigned int to_recv = 5,
             unsigned int to_send = 5) {
         ebisu_posix_tcp_socket_init(&tcp, to_recv, to_send);
-        ebisu_mbedtls_socket_init(&tls, &tcp.base, config);
-        ebisu_mbedtls_socket_set_logger(&tls, &logger.base);
+        PORT(socket_init)(&tls, &tcp.base, config);
+        PORT(socket_set_logger)(&tls, &logger.base);
         sock = &tls.base;
     }
 
@@ -408,14 +522,14 @@ struct Client {
     // test that keeps that short, for what it tests after, had its handshake
     // fail under valgrind on a busy machine.
     void handshake_within(unsigned int seconds) {
-        ebisu_mbedtls_socket_set_handshake_timeout(&tls, ebisu_posix_system(), seconds);
+        PORT(socket_set_handshake_timeout)(&tls, ebisu_posix_system(), seconds);
     }
 
     ~Client() {
         sock->ops->close(sock);
 #if defined(EBISU_TLS_RESUME)
         // What it kept, which closing keeps for the next connection.
-        ebisu_mbedtls_socket_set_session_resume(&tls, nullptr);
+        PORT(socket_set_session_resume)(&tls, nullptr);
 #endif
     }
 
@@ -450,7 +564,7 @@ struct Client {
 
 } // namespace
 
-TEST_CASE( "The mbedTLS socket connects, sends and receives over TLS" ) {
+TEST_CASE( "The " KIND " socket connects, sends and receives over TLS" ) {
     Config config;
     int max_version = 0;
     SECTION("TLS 1.3, as the server has it, with the session tickets it sends") {
@@ -467,15 +581,15 @@ TEST_CASE( "The mbedTLS socket connects, sends and receives over TLS" ) {
     CHECK( client.logger.quiet() );
 }
 
-#if MBEDTLS_VERSION_MAJOR < 4 && defined(MBEDTLS_SSL_SESSION_TICKETS) && \
+#if defined(EBISU_TEST_TLS_MBEDTLS) && MBEDTLS_VERSION_MAJOR < 4 && defined(MBEDTLS_SSL_SESSION_TICKETS) && \
     defined(MBEDTLS_SSL_PROTO_TLS1_3) && defined(MBEDTLS_SSL_CLI_C)
 // mbedTLS 3.6 returns a TLS 1.3 server's tickets from mbedtls_ssl_read() to an
 // application that asks for them, through the configuration the socket gives,
 // which the socket takes and drops. 4.x always handles them itself.
-TEST_CASE( "The mbedTLS socket takes the session tickets mbedTLS 3.6 returns, when asked to" ) {
+TEST_CASE( "The " KIND " socket takes the session tickets mbedTLS 3.6 returns, when asked to" ) {
     Config config;
     mbedtls_ssl_conf_tls13_enable_signal_new_session_tickets(
-            ebisu_mbedtls_tls_config(&config.tls),
+            PORT(tls_config)(&config.tls),
             MBEDTLS_SSL_TLS1_3_SIGNAL_NEW_SESSION_TICKETS_ENABLED);
     TlsServer server(pki().server(), echo);
     Client client(&config.tls);
@@ -485,40 +599,40 @@ TEST_CASE( "The mbedTLS socket takes the session tickets mbedTLS 3.6 returns, wh
 }
 #endif
 
-TEST_CASE( "The mbedTLS socket refuses a certificate its configuration's CA didn't issue" ) {
+TEST_CASE( "The " KIND " socket refuses a certificate its configuration's CA didn't issue" ) {
     Config config;
     TlsServer server(pki().server("localhost", pki().now - DAY, pki().now + DAY, true), nothing);
     Client client(&config.tls);
     REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
     long detail = 0;
     CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-    CHECK( (detail & MBEDTLS_X509_BADCERT_NOT_TRUSTED) != 0 );
+    CHECK( (detail & TEST_BADCERT(NOT_TRUSTED)) != 0 );
 #ifndef EBISU_NO_LOG
     CHECK( client.logger.has("server certificate for localhost refused") );
 #endif
 }
 
-TEST_CASE( "The mbedTLS socket refuses a certificate for another host" ) {
+TEST_CASE( "The " KIND " socket refuses a certificate for another host" ) {
     Config config;
     TlsServer server(pki().server("other.example", pki().now - DAY, pki().now + DAY), nothing);
     Client client(&config.tls);
     REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
     long detail = 0;
     CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-    CHECK( (detail & MBEDTLS_X509_BADCERT_CN_MISMATCH) != 0 );
+    CHECK( (detail & TEST_BADCERT(CN_MISMATCH)) != 0 );
 }
 
 namespace {
 
 // A configuration without CA certificates.
 struct NoCaConfig {
-    ebisu_mbedtls_tls_t tls;
+    PORT(tls_t) tls;
     NoCaConfig() {
-        REQUIRE( ebisu_mbedtls_tls_init(&tls, nullptr, 0, nullptr) );
+        REQUIRE( PORT(tls_init)(&tls, nullptr, 0, nullptr) );
         give_rng(&tls);
     }
     ~NoCaConfig() {
-        ebisu_mbedtls_tls_free(&tls);
+        PORT(tls_free)(&tls);
     }
 };
 
@@ -554,9 +668,9 @@ X509* own_certificate()
 
 } // namespace
 
-TEST_CASE( "The mbedTLS socket checks a certificate's chain without its name, when asked" ) {
+TEST_CASE( "The " KIND " socket checks a certificate's chain without its name, when asked" ) {
     Config config;
-    REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
+    REQUIRE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
 
     SECTION("one the CA issued for another name is taken") {
         TlsServer server(pki().server("other.example", pki().now - DAY, pki().now + DAY), nothing);
@@ -570,7 +684,7 @@ TEST_CASE( "The mbedTLS socket checks a certificate's chain without its name, wh
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_NOT_TRUSTED) != 0 );
+        CHECK( (detail & TEST_BADCERT(NOT_TRUSTED)) != 0 );
     }
 
     SECTION("one expired is still refused") {
@@ -580,18 +694,18 @@ TEST_CASE( "The mbedTLS socket checks a certificate's chain without its name, wh
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_EXPIRED) != 0 );
+        CHECK( (detail & TEST_BADCERT(EXPIRED)) != 0 );
     }
 }
 
-TEST_CASE( "The mbedTLS socket takes a pinned certificate, whatever else it is" ) {
+TEST_CASE( "The " KIND " socket takes a pinned certificate, whatever else it is" ) {
     X509* cert = own_certificate();
     NoCaConfig config;
     // Two pins, and another; the server holds the certificate.
     TlsServer server(cert, nothing, 3);
 
     for (const std::vector<unsigned char>& pin : { certificate_pin(cert), public_key_pin(cert) }) {
-        REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_PIN, pin.data()) );
+        REQUIRE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_PIN, pin.data()) );
         Client client(&config.tls);
         CHECK( client.connect(server.port) == EBISU_SOCK_OK );
     }
@@ -599,12 +713,12 @@ TEST_CASE( "The mbedTLS socket takes a pinned certificate, whatever else it is" 
     SECTION("and refuses another") {
         std::vector<unsigned char> pin = public_key_pin(cert);
         pin[EBISU_TLS_PIN_SIZE - 1] ^= 0x80;
-        REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_PIN, pin.data()) );
+        REQUIRE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_PIN, pin.data()) );
         Client client(&config.tls);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_OTHER) != 0 );
+        CHECK( (detail & TEST_BADCERT(OTHER)) != 0 );
 #ifndef EBISU_NO_LOG
         CHECK( client.logger.has(
                     "server certificate for localhost refused: neither it nor its public key has the pin") );
@@ -612,10 +726,10 @@ TEST_CASE( "The mbedTLS socket takes a pinned certificate, whatever else it is" 
     }
 }
 
-TEST_CASE( "The mbedTLS socket takes any certificate when asked to check none, with a warning" ) {
+TEST_CASE( "The " KIND " socket takes any certificate when asked to check none, with a warning" ) {
     NoCaConfig config;
     TlsServer server(own_certificate(), echo);
-    REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_NONE, nullptr) );
+    REQUIRE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_NONE, nullptr) );
     Client client(&config.tls);
     REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
     client.send("hello");
@@ -635,17 +749,17 @@ TEST_CASE( "A TLS configuration without CA certificates takes no server's in ful
 
 TEST_CASE( "A TLS configuration refuses a mode it can't take, as it was" ) {
     Config config;
-    CHECK_FALSE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_PIN, nullptr) );
-    CHECK_FALSE( ebisu_mbedtls_tls_set_verify(&config.tls, (ebisu_tls_verify_t)42, nullptr) );
+    CHECK_FALSE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_PIN, nullptr) );
+    CHECK_FALSE( PORT(tls_set_verify)(&config.tls, (ebisu_tls_verify_t)42, nullptr) );
     TlsServer server(pki().server("other.example", pki().now - DAY, pki().now + DAY), nothing);
     Client client(&config.tls);
     REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
     long detail = 0;
     CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-    CHECK( (detail & MBEDTLS_X509_BADCERT_CN_MISMATCH) != 0 );
+    CHECK( (detail & TEST_BADCERT(CN_MISMATCH)) != 0 );
 }
 
-TEST_CASE( "The mbedTLS socket checks the certificates' dates at the clock's time" ) {
+TEST_CASE( "The " KIND " socket checks the certificates' dates at the clock's time" ) {
     Config config;
     const time_t now = pki().now;
     ebisu_server_clock_t clock;
@@ -657,31 +771,31 @@ TEST_CASE( "The mbedTLS socket checks the certificates' dates at the clock's tim
         REQUIRE( ebisu_server_clock_set_time(&clock, now) );
         TlsServer server(expired(), nothing);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_EXPIRED) != 0 );
+        CHECK( (detail & TEST_BADCERT(EXPIRED)) != 0 );
     }
     SECTION("an expired one, before the clock's floor, is refused") {
         ebisu_server_clock_set_floor(&clock, now);
         TlsServer server(expired(), nothing);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_EXPIRED) != 0 );
+        CHECK( (detail & TEST_BADCERT(EXPIRED)) != 0 );
     }
     SECTION("one not valid yet, at a time the clock has, is refused, and the time forgotten") {
         REQUIRE( ebisu_server_clock_set_time(&clock, now) );
         TlsServer server(not_yet(), nothing);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_FUTURE) != 0 );
+        CHECK( (detail & TEST_BADCERT(FUTURE)) != 0 );
         int64_t time_now = 0;
         CHECK_FALSE( ebisu_clock_get_time(&clock.base, &time_now) );
     }
@@ -689,12 +803,12 @@ TEST_CASE( "The mbedTLS socket checks the certificates' dates at the clock's tim
         REQUIRE( ebisu_server_clock_set_time(&clock, now) );
         TlsServer server(pki().server("localhost", now + 30 * DAY, now + 60 * DAY, true), nothing);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_FUTURE) != 0 );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_NOT_TRUSTED) != 0 );
+        CHECK( (detail & TEST_BADCERT(FUTURE)) != 0 );
+        CHECK( (detail & TEST_BADCERT(NOT_TRUSTED)) != 0 );
         int64_t time_now = 0;
         CHECK( ebisu_clock_get_time(&clock.base, &time_now) );
     }
@@ -702,21 +816,21 @@ TEST_CASE( "The mbedTLS socket checks the certificates' dates at the clock's tim
         REQUIRE( ebisu_server_clock_set_time(&clock, now) );
         TlsServer server(pki().server("other.example", now + 30 * DAY, now + 60 * DAY), nothing);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_FUTURE) != 0 );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_CN_MISMATCH) != 0 );
+        CHECK( (detail & TEST_BADCERT(FUTURE)) != 0 );
+        CHECK( (detail & TEST_BADCERT(CN_MISMATCH)) != 0 );
         int64_t time_now = 0;
         CHECK( ebisu_clock_get_time(&clock.base, &time_now) );
     }
     SECTION("one not valid yet for another host, with the host not checked, is refused, and the time forgotten") {
-        REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
+        REQUIRE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
         REQUIRE( ebisu_server_clock_set_time(&clock, now) );
         TlsServer server(pki().server("other.example", now + 30 * DAY, now + 60 * DAY), nothing);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
@@ -727,7 +841,7 @@ TEST_CASE( "The mbedTLS socket checks the certificates' dates at the clock's tim
         ebisu_server_clock_set_floor(&clock, now);
         TlsServer server(not_yet(), echo);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
         client.send("floor");
         CHECK( client.recv(64) == "floor" );
@@ -736,7 +850,7 @@ TEST_CASE( "The mbedTLS socket checks the certificates' dates at the clock's tim
         REQUIRE( ebisu_server_clock_set_time(&clock, now + 45 * DAY) );
         TlsServer server(not_yet(), echo);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, &clock.base);
+        PORT(socket_set_clock)(&client.tls, &clock.base);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
         client.send("clock");
         CHECK( client.recv(64) == "clock" );
@@ -745,18 +859,18 @@ TEST_CASE( "The mbedTLS socket checks the certificates' dates at the clock's tim
         ebisu_clock_t* system_clock = ebisu_system_clock(ebisu_posix_system());
         TlsServer server(not_yet(), nothing);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_clock(&client.tls, system_clock);
+        PORT(socket_set_clock)(&client.tls, system_clock);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_FUTURE) != 0 );
+        CHECK( (detail & TEST_BADCERT(FUTURE)) != 0 );
         int64_t time_now = 0;
         CHECK( ebisu_clock_get_time(system_clock, &time_now) );
     }
 }
 
-#if defined(MBEDTLS_HAVE_TIME_DATE)
-TEST_CASE( "The mbedTLS socket without a clock checks the dates at the system's time" ) {
+#if defined(TEST_HAVE_TIME)
+TEST_CASE( "The " KIND " socket without a clock checks the dates at the system's time" ) {
     Config config;
     const time_t now = pki().now;
     SECTION("an expired one is refused") {
@@ -765,7 +879,7 @@ TEST_CASE( "The mbedTLS socket without a clock checks the dates at the system's 
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_EXPIRED) != 0 );
+        CHECK( (detail & TEST_BADCERT(EXPIRED)) != 0 );
     }
     SECTION("one not valid yet is refused") {
         TlsServer server(pki().server("localhost", now + 30 * DAY, now + 60 * DAY), nothing);
@@ -773,11 +887,11 @@ TEST_CASE( "The mbedTLS socket without a clock checks the dates at the system's 
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_VERIFY );
-        CHECK( (detail & MBEDTLS_X509_BADCERT_FUTURE) != 0 );
+        CHECK( (detail & TEST_BADCERT(FUTURE)) != 0 );
     }
 }
 #else
-TEST_CASE( "The mbedTLS socket without a clock or the system's time doesn't connect" ) {
+TEST_CASE( "The " KIND " socket without a clock or the system's time doesn't connect" ) {
     Config config;
     TlsServer server(pki().server(), nothing);
     Client client(&config.tls);
@@ -787,21 +901,21 @@ TEST_CASE( "The mbedTLS socket without a clock or the system's time doesn't conn
 }
 #endif
 
-#if !EBISU_MBEDTLS_SETS_RNG
-TEST_CASE( "The mbedTLS socket without a random generator doesn't connect, and says why" ) {
+#if !PORT_SETS_RNG
+TEST_CASE( "The " KIND " socket without a random generator doesn't connect, and says why" ) {
     Config config(false);
     TlsServer server(pki().server(), nothing);
     Client client(&config.tls);
     REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
     long detail = 0;
     CHECK( client.error(&detail) == EBISU_SOCK_ERROR_TLS );
-    CHECK( detail == MBEDTLS_ERR_SSL_NO_RNG );
+    CHECK( detail == TEST_ERR(SSL_NO_RNG) );
     CHECK( client.logger.has("no random generator for TLS with localhost") );
     CHECK( server.handshakes == 0 );
 }
 #endif
 
-TEST_CASE( "The mbedTLS socket's receive times out, and the connection goes on" ) {
+TEST_CASE( "The " KIND " socket's receive times out, and the connection goes on" ) {
     Config config;
     std::atomic<bool> timed_out(false);
     TlsServer server(pki().server(), [&timed_out](SSL* ssl, int) {
@@ -825,7 +939,25 @@ TEST_CASE( "The mbedTLS socket's receive times out, and the connection goes on" 
     CHECK_FALSE( client.sock->ops->recv_timed_out(client.sock) );
 }
 
-TEST_CASE( "The mbedTLS socket's recv_wait waits for something for recv to return" ) {
+// A read of nothing returns nothing, which is no end of the stream: what comes
+// after it is read as ever.
+TEST_CASE( "The " KIND " socket's recv of no bytes isn't the end of the stream" ) {
+    Config config;
+    TlsServer server(pki().server(), [](SSL* ssl, int) {
+        SSL_write(ssl, "data", 4);
+        char buffer[16];
+        SSL_read(ssl, buffer, sizeof(buffer));
+    });
+    Client client(&config.tls);
+    REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
+    char buffer[1];
+    size_t received = 1;
+    CHECK( client.sock->ops->recv(client.sock, buffer, 0, &received) == EBISU_SOCK_OK );
+    CHECK( received == 0 );
+    CHECK( client.recv(64) == "data" );
+}
+
+TEST_CASE( "The " KIND " socket's recv_wait waits for something for recv to return" ) {
     Config config;
     std::atomic<bool> go(false);
     TlsServer server(pki().server(), [&go](SSL* ssl, int) {
@@ -861,9 +993,73 @@ TEST_CASE( "The mbedTLS socket's recv_wait waits for something for recv to retur
     CHECK( client.recv(64) == "cdef" );
 }
 
+// A record that carries nothing for recv to return, in TLS 1.2, which the
+// server is held to: a server's HelloRequest, which the socket declines with a
+// warning alert. recv_wait asked the socket under it alone, so it took the
+// record for something to return, and recv then waited for its whole timeout.
+// While a request's body is being sent, khc asks it whether the server has
+// answered early. PolarSSL before 1.3.9 gave the HelloRequest it declined
+// from ssl_read() as data, the message's four bytes, as its ChangeLog says:
+// recv_wait took them for data too.
+TEST_CASE( "The " KIND " socket's recv_wait doesn't take a record without data for data" ) {
+    Config config;
+    std::atomic<bool> asked(false);
+    std::atomic<bool> done(false);
+    TlsServer server(pki().server(), [&asked, &done](SSL* ssl, int) {
+        // The HelloRequest, which SSL_do_handshake() sends and returns.
+        asked = SSL_renegotiate(ssl) == 1 && SSL_do_handshake(ssl) == 1;
+        wait_for(done);
+        SSL_write(ssl, "ok", 2);
+        char ignored[16];
+        SSL_read(ssl, ignored, sizeof(ignored));
+    }, 1, TLS1_2_VERSION);
+    Client client(&config.tls, 1);
+    client.handshake_within(30);
+    REQUIRE( client.sock->ops->recv_wait != nullptr );
+    REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
+    REQUIRE( wait_for(asked) );
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    const auto start = std::chrono::steady_clock::now();
+    CHECK_FALSE( client.sock->ops->recv_wait(client.sock, 300) );
+    const auto waited = std::chrono::steady_clock::now() - start;
+    CHECK( waited >= std::chrono::milliseconds(250) );
+    CHECK( waited < std::chrono::milliseconds(2000) );
+    CHECK_FALSE( client.sock->ops->recv_wait(client.sock, 0) );
+    done = true;
+    // The data after it.
+    CHECK( client.sock->ops->recv_wait(client.sock, 5000) );
+    CHECK( client.recv(64) == "ok" );
+}
+
+// PolarSSL before 1.3.9 gave the HelloRequest it declined from ssl_read() as
+// data, and recv returned its four bytes, all zeros, for the server's.
+TEST_CASE( "The " KIND " socket's recv doesn't return a HelloRequest as data" ) {
+    Config config;
+    std::atomic<bool> asked(false);
+    TlsServer server(pki().server(), [&asked](SSL* ssl, int) {
+        asked = SSL_renegotiate(ssl) == 1 && SSL_do_handshake(ssl) == 1;
+        SSL_write(ssl, "ok", 2);
+        char ignored[16];
+        SSL_read(ssl, ignored, sizeof(ignored));
+    }, 1, TLS1_2_VERSION);
+    Client client(&config.tls);
+    REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
+    REQUIRE( wait_for(asked) );
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    SECTION("read whole") {
+        CHECK( client.recv(64) == "ok" );
+    }
+    SECTION("read a byte at a time") {
+        CHECK( client.recv(1) == "o" );
+        CHECK( client.recv(1) == "k" );
+    }
+}
+
 // recv_wait reads ahead of recv: the first byte of data, or the end of the
 // stream or a failure first. recv returns what reading it would have.
-TEST_CASE( "The mbedTLS socket's recv returns what its recv_wait came to first" ) {
+TEST_CASE( "The " KIND " socket's recv returns what its recv_wait came to first" ) {
     Config config;
     std::atomic<bool> go(false);
     char buffer[64];
@@ -935,19 +1131,19 @@ TEST_CASE( "The mbedTLS socket's recv returns what its recv_wait came to first" 
     }
 }
 
-TEST_CASE( "The mbedTLS socket over a socket without recv_wait has none" ) {
+TEST_CASE( "The " KIND " socket over a socket without recv_wait has none" ) {
     Config config;
     ebisu_posix_tcp_socket_t tcp;
     ebisu_posix_tcp_socket_init(&tcp, 5, 5);
     ebisu_socket_ops_t without = *tcp.base.ops;
     without.recv_wait = nullptr;
     tcp.base.ops = &without;
-    ebisu_mbedtls_socket_t tls;
-    ebisu_mbedtls_socket_init(&tls, &tcp.base, &config.tls);
+    PORT(socket_t) tls;
+    PORT(socket_init)(&tls, &tcp.base, &config.tls);
     CHECK( tls.base.ops->recv_wait == nullptr );
 }
 
-TEST_CASE( "The mbedTLS socket fails a handshake with a server that doesn't speak TLS" ) {
+TEST_CASE( "The " KIND " socket fails a handshake with a server that doesn't speak TLS" ) {
     Config config;
     TlsServer server(pki().server(), [](SSL*, int fd) {
         const char reply[] = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
@@ -966,7 +1162,7 @@ TEST_CASE( "The mbedTLS socket fails a handshake with a server that doesn't spea
 #endif
 }
 
-TEST_CASE( "The mbedTLS sockets of a configuration connect on several threads at once" ) {
+TEST_CASE( "The " KIND " sockets of a configuration connect on several threads at once" ) {
     Config config;
     const int threads = 4;
     const int each = 3;
@@ -977,9 +1173,9 @@ TEST_CASE( "The mbedTLS sockets of a configuration connect on several threads at
         clients.emplace_back([&config, &server, &echoed, t] {
             for (int i = 0; i < each; ++i) {
                 ebisu_posix_tcp_socket_t tcp;
-                ebisu_mbedtls_socket_t tls;
+                PORT(socket_t) tls;
                 ebisu_posix_tcp_socket_init(&tcp, 10, 10);
-                ebisu_mbedtls_socket_init(&tls, &tcp.base, &config.tls);
+                PORT(socket_init)(&tls, &tcp.base, &config.tls);
                 if (tls.base.ops->connect(&tls.base, "localhost", server.port) != EBISU_SOCK_OK) {
                     continue;
                 }
@@ -1006,9 +1202,9 @@ TEST_CASE( "The mbedTLS sockets of a configuration connect on several threads at
 
 TEST_CASE( "A TLS configuration whose CA certificates can't be parsed fails" ) {
     const unsigned char garbage[] = "-----BEGIN CERTIFICATE-----\nnot one\n-----END CERTIFICATE-----\n";
-    ebisu_mbedtls_tls_t tls;
+    PORT(tls_t) tls;
     int error = 0;
-    CHECK_FALSE( ebisu_mbedtls_tls_init(&tls, garbage, sizeof(garbage), &error) );
+    CHECK_FALSE( PORT(tls_init)(&tls, garbage, sizeof(garbage), &error) );
     CHECK( error < 0 );
 }
 
@@ -1065,8 +1261,8 @@ const char MISMATCH_HINT[] =
 }
 
 // A server older than the configuration, or with none of its suites, answered
-// with mbedTLS's fatal alert alone.
-TEST_CASE( "The mbedTLS socket says when the server has no TLS version or suite in common with it" ) {
+// with the library's fatal alert alone.
+TEST_CASE( "The " KIND " socket says when the server has no TLS version or suite in common with it" ) {
     Config config;
     SECTION("a server of TLS 1.0 or 1.1 alone") {
         for (int version : { TLS1_VERSION, TLS1_1_VERSION }) {
@@ -1101,23 +1297,23 @@ TEST_CASE( "The mbedTLS socket says when the server has no TLS version or suite 
             long detail = 0;
             CHECK( client.error(&detail) ==
                     (description == 80 ? EBISU_SOCK_ERROR_TLS : EBISU_SOCK_ERROR_TLS_MISMATCH) );
-            CHECK( detail == MBEDTLS_ERR_SSL_FATAL_ALERT_MESSAGE );
+            CHECK( detail == TEST_ERR(SSL_FATAL_ALERT_MESSAGE) );
         }
     }
-    SECTION("a server that answers in TLS 1.0, which mbedTLS refuses itself") {
+    SECTION("a server that answers in TLS 1.0, which " KIND " refuses itself") {
         TlsServer server(pki().server(), tls10_hello, 1, 0, true);
         Client client(&config.tls);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_TLS_MISMATCH );
-        CHECK( detail == MBEDTLS_ERR_SSL_BAD_PROTOCOL_VERSION );
+        CHECK( detail == TEST_ERR_OLD_VERSION );
 #ifndef EBISU_NO_LOG
         CHECK( client.logger.has(MISMATCH_HINT) );
 #endif
     }
     SECTION("a server of TLS 1.2 without the configuration's suites") {
-        static const int suites[] = { MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, 0 };
-        mbedtls_ssl_conf_ciphersuites(ebisu_mbedtls_tls_config(&config.tls), suites);
+        static const int suites[] = { TEST_SUITE(ECDHE_RSA_WITH_AES_128_GCM_SHA256), 0 };
+        config.set_suites(suites);
         TlsServer server(pki().server(), nothing, 1, TLS1_2_VERSION);
         REQUIRE( SSL_CTX_set_cipher_list(server.ctx, "ECDHE-RSA-AES256-GCM-SHA384") == 1 );
         Client client(&config.tls);
@@ -1143,9 +1339,9 @@ TEST_CASE( "The mbedTLS socket says when the server has no TLS version or suite 
     }
 }
 
-// mbedTLS matches the host against a certificate's subjectAltNames, and its
+// The library matches the host against a certificate's subjectAltNames, and its
 // commonName when it has none, as OpenSSL did before 4.1.
-TEST_CASE( "The mbedTLS socket takes a host's commonName for its name without a subjectAltName" ) {
+TEST_CASE( "The " KIND " socket takes a host's commonName for its name without a subjectAltName" ) {
     Config config;
     X509* cn_only = issue(pki().key, "localhost", false, pki().now - DAY, pki().now + DAY,
             pki().ca, pki().ca_key, false);
@@ -1163,11 +1359,11 @@ TEST_CASE( "The mbedTLS socket takes a host's commonName for its name without a 
     CHECK( refused.error() == EBISU_SOCK_ERROR_VERIFY );
 }
 
-TEST_CASE( "The mbedTLS socket offers the suites with forward secrecy and authenticated encryption, if mbedTLS has any" ) {
+TEST_CASE( "The " KIND " socket offers the suites with forward secrecy and authenticated encryption, if " KIND " has any" ) {
     Config config;
     bool strict = has_strict_suite();
     CAPTURE( strict );
-    SECTION("a server of AES in CBC mode alone is refused, or, by an mbedTLS without the others, taken with a warning, once") {
+    SECTION("a server of AES in CBC mode alone is refused, or, by " KIND " without the others, taken with a warning, once") {
         TlsServer server(pki().server(), echo, 2, TLS1_2_VERSION);
         REQUIRE( SSL_CTX_set_cipher_list(server.ctx, "ECDHE-ECDSA-AES128-SHA256:@SECLEVEL=0") == 1 );
         Client client(&config.tls);
@@ -1177,7 +1373,7 @@ TEST_CASE( "The mbedTLS socket offers the suites with forward secrecy and authen
             CHECK( client.logger.count(SUITE_WARNING) == 0 );
         } else {
             REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-            CHECK( std::string(ebisu_mbedtls_socket_get_cipher(&client.tls)) == CBC_SUITE );
+            CHECK( std::string(PORT(socket_get_cipher)(&client.tls)) == CBC_SUITE );
             REQUIRE( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
             REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
 #ifndef EBISU_NO_LOG
@@ -1187,8 +1383,8 @@ TEST_CASE( "The mbedTLS socket offers the suites with forward secrecy and authen
 #endif
         }
     }
-    SECTION("a server of a cipher other than AES alone is refused, whichever mbedTLS it is") {
-        // Camellia in CBC mode, which mbedTLS has by default.
+    SECTION("a server of a cipher other than AES alone is refused, whichever " KIND " it is") {
+        // Camellia in CBC mode, which the library has by default.
         TlsServer server(pki().server(), nothing, 1, TLS1_2_VERSION);
         REQUIRE( SSL_CTX_set_cipher_list(server.ctx,
                     "ECDHE-ECDSA-CAMELLIA128-SHA256:@SECLEVEL=0") == 1 );
@@ -1196,7 +1392,7 @@ TEST_CASE( "The mbedTLS socket offers the suites with forward secrecy and authen
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         CHECK( client.error() == EBISU_SOCK_ERROR_TLS_MISMATCH );
     }
-    // Only where mbedTLS has one of them.
+    // Only where the library has one of them.
     if (strict) SECTION("a server of both kinds gives one of them, without a warning") {
         TlsServer server(pki().server(), echo, 1, TLS1_2_VERSION);
         // The server's order, the one without first.
@@ -1205,25 +1401,25 @@ TEST_CASE( "The mbedTLS socket offers the suites with forward secrecy and authen
         SSL_CTX_set_options(server.ctx, SSL_OP_CIPHER_SERVER_PREFERENCE);
         Client client(&config.tls);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        CHECK( std::string(ebisu_mbedtls_socket_get_cipher(&client.tls)) ==
+        CHECK( std::string(PORT(socket_get_cipher)(&client.tls)) ==
                 "TLS-ECDHE-ECDSA-WITH-AES-128-GCM-SHA256" );
         CHECK( client.logger.count(SUITE_WARNING) == 0 );
     }
     SECTION("the application's suites are taken, with the warning, once a socket, for one without") {
         // One every build the tests run with has.
-        static const int suites[] = { MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256, 0 };
-        const int* has = mbedtls_ssl_list_ciphersuites();
+        static const int suites[] = { TEST_SUITE(ECDHE_ECDSA_WITH_AES_128_CBC_SHA256), 0 };
+        const int* has = LIB(ssl_list_ciphersuites)();
         while (*has != 0 && *has != suites[0]) {
             ++has;
         }
         REQUIRE( *has == suites[0] );
-        mbedtls_ssl_conf_ciphersuites(ebisu_mbedtls_tls_config(&config.tls), suites);
+        config.set_suites(suites);
         TlsServer server(pki().server(), echo, 2, TLS1_2_VERSION);
         REQUIRE( SSL_CTX_set_cipher_list(server.ctx,
                     "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES128-SHA256:@SECLEVEL=0") == 1 );
         Client client(&config.tls);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        CHECK( std::string(ebisu_mbedtls_socket_get_cipher(&client.tls)) == CBC_SUITE );
+        CHECK( std::string(PORT(socket_get_cipher)(&client.tls)) == CBC_SUITE );
         REQUIRE( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
 #ifndef EBISU_NO_LOG
@@ -1233,12 +1429,12 @@ TEST_CASE( "The mbedTLS socket offers the suites with forward secrecy and authen
     }
 }
 
-TEST_CASE( "The mbedTLS socket gives the TLS version and cipher suite its connection negotiated" ) {
+TEST_CASE( "The " KIND " socket gives the TLS version and cipher suite its connection negotiated" ) {
     Config config;
     {
         Client client(&config.tls);
-        CHECK( ebisu_mbedtls_socket_get_protocol(&client.tls) == nullptr );
-        CHECK( ebisu_mbedtls_socket_get_cipher(&client.tls) == nullptr );
+        CHECK( PORT(socket_get_protocol)(&client.tls) == nullptr );
+        CHECK( PORT(socket_get_cipher)(&client.tls) == nullptr );
     }
     SECTION("TLS 1.2") {
         TlsServer server(pki().server(), echo, 1, TLS1_2_VERSION);
@@ -1248,27 +1444,27 @@ TEST_CASE( "The mbedTLS socket gives the TLS version and cipher suite its connec
                     "ECDHE-ECDSA-AES128-SHA256:@SECLEVEL=0") == 1 );
         Client client(&config.tls);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        REQUIRE( ebisu_mbedtls_socket_get_protocol(&client.tls) != nullptr );
-        CHECK( std::string(ebisu_mbedtls_socket_get_protocol(&client.tls)) == "TLSv1.2" );
-        REQUIRE( ebisu_mbedtls_socket_get_cipher(&client.tls) != nullptr );
-        CHECK( std::string(ebisu_mbedtls_socket_get_cipher(&client.tls)) ==
+        REQUIRE( PORT(socket_get_protocol)(&client.tls) != nullptr );
+        CHECK( std::string(PORT(socket_get_protocol)(&client.tls)) == "TLSv1.2" );
+        REQUIRE( PORT(socket_get_cipher)(&client.tls) != nullptr );
+        CHECK( std::string(PORT(socket_get_cipher)(&client.tls)) ==
                 (strict ? "TLS-ECDHE-ECDSA-WITH-AES-128-GCM-SHA256" : CBC_SUITE) );
         client.send("hello");
         CHECK( client.recv(64) == "hello" );
         REQUIRE( client.sock->ops->close(client.sock) == EBISU_SOCK_OK );
-        CHECK( ebisu_mbedtls_socket_get_protocol(&client.tls) == nullptr );
-        CHECK( ebisu_mbedtls_socket_get_cipher(&client.tls) == nullptr );
+        CHECK( PORT(socket_get_protocol)(&client.tls) == nullptr );
+        CHECK( PORT(socket_get_cipher)(&client.tls) == nullptr );
     }
-#if defined(MBEDTLS_SSL_PROTO_TLS1_3)
+#if TEST_TLS13
     SECTION("TLS 1.3, where mbedTLS has it") {
         TlsServer server(pki().server(), echo);
         Client client(&config.tls);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
-        REQUIRE( ebisu_mbedtls_socket_get_protocol(&client.tls) != nullptr );
-        CHECK( std::string(ebisu_mbedtls_socket_get_protocol(&client.tls)) == "TLSv1.3" );
-        REQUIRE( ebisu_mbedtls_socket_get_cipher(&client.tls) != nullptr );
-        CAPTURE( ebisu_mbedtls_socket_get_cipher(&client.tls) );
-        CHECK( std::string(ebisu_mbedtls_socket_get_cipher(&client.tls)).find("TLS1-3-") == 0 );
+        REQUIRE( PORT(socket_get_protocol)(&client.tls) != nullptr );
+        CHECK( std::string(PORT(socket_get_protocol)(&client.tls)) == "TLSv1.3" );
+        REQUIRE( PORT(socket_get_cipher)(&client.tls) != nullptr );
+        CAPTURE( PORT(socket_get_cipher)(&client.tls) );
+        CHECK( std::string(PORT(socket_get_cipher)(&client.tls)).find("TLS1-3-") == 0 );
         client.send("hello");
         CHECK( client.recv(64) == "hello" );
     }
@@ -1277,21 +1473,12 @@ TEST_CASE( "The mbedTLS socket gives the TLS version and cipher suite its connec
         TlsServer server(pki().server("other.example", pki().now - DAY, pki().now + DAY), nothing);
         Client client(&config.tls);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
-        CHECK( ebisu_mbedtls_socket_get_protocol(&client.tls) == nullptr );
-        CHECK( ebisu_mbedtls_socket_get_cipher(&client.tls) == nullptr );
+        CHECK( PORT(socket_get_protocol)(&client.tls) == nullptr );
+        CHECK( PORT(socket_get_cipher)(&client.tls) == nullptr );
     }
 }
 
 namespace {
-
-// What the port takes in a record, as it works it out.
-#if defined(MBEDTLS_SSL_IN_CONTENT_LEN)
-#define IN_CONTENT_LEN MBEDTLS_SSL_IN_CONTENT_LEN
-#define IN_CONTENT_LEN_OPTION "MBEDTLS_SSL_IN_CONTENT_LEN"
-#else
-#define IN_CONTENT_LEN MBEDTLS_SSL_MAX_CONTENT_LEN
-#define IN_CONTENT_LEN_OPTION "MBEDTLS_SSL_MAX_CONTENT_LEN"
-#endif
 
 // The header of a record of this type and length, of TLS 1.2, without the
 // record.
@@ -1299,6 +1486,17 @@ std::string record_header(unsigned char type, unsigned int length)
 {
     const char header[] = { (char)type, 0x03, 0x03, (char)(length >> 8), (char)(length & 0xff) };
     return std::string(header, sizeof(header));
+}
+
+// Whether detail is the library's error for a record longer than it takes:
+// from 2.28, mbedTLS says too that it has no room for so much input.
+bool record_too_long(long detail)
+{
+#if defined(EBISU_TEST_TLS_MBEDTLS)
+    return detail == TEST_ERR(SSL_INVALID_RECORD) || detail == TEST_ERR(SSL_BAD_INPUT_DATA);
+#else
+    return detail == TEST_ERR(SSL_INVALID_RECORD);
+#endif
 }
 
 // Sends what is given, at once if plain, after reading the ClientHello, and
@@ -1321,9 +1519,9 @@ TlsServer::serve_t send_then_wait(const std::string& data, bool plain)
 // A server may send up to 16384 bytes of data in a record, which a build that
 // takes fewer, as embedded ones are, refuses. 18432 bytes, the most a TLS 1.2
 // record may hold, are more than any build takes.
-TEST_CASE( "The mbedTLS socket says when the server sends a record longer than it takes" ) {
+TEST_CASE( "The " KIND " socket says when the server sends a record longer than it takes" ) {
     Config config;
-    const std::string takes = " this mbedTLS takes, as " IN_CONTENT_LEN_OPTION " sets it.";
+    const std::string takes = " this " KIND " takes, as " IN_CONTENT_LEN_OPTION " sets it.";
     const std::string more_than = "more than the " + std::to_string(IN_CONTENT_LEN) + takes;
 
     SECTION("in the handshake") {
@@ -1332,8 +1530,8 @@ TEST_CASE( "The mbedTLS socket says when the server sends a record longer than i
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_TLS );
-        // From 2.28, as more input than mbedTLS has room for.
-        CHECK( (detail == MBEDTLS_ERR_SSL_INVALID_RECORD || detail == MBEDTLS_ERR_SSL_BAD_INPUT_DATA) );
+        CAPTURE( detail );
+        CHECK( record_too_long(detail) );
 #ifdef EBISU_NO_LOG
         CHECK( client.logger.quiet() );
 #else
@@ -1350,8 +1548,8 @@ TEST_CASE( "The mbedTLS socket says when the server sends a record longer than i
         CHECK( code == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_TLS );
-        // From 2.28, as more input than mbedTLS has room for.
-        CHECK( (detail == MBEDTLS_ERR_SSL_INVALID_RECORD || detail == MBEDTLS_ERR_SSL_BAD_INPUT_DATA) );
+        CAPTURE( detail );
+        CHECK( record_too_long(detail) );
 #ifndef EBISU_NO_LOG
         CHECK( client.logger.has("the server sent a record of 18432 bytes, " + more_than) );
 #endif
@@ -1365,7 +1563,7 @@ TEST_CASE( "The mbedTLS socket says when the server sends a record longer than i
         REQUIRE( client.connect(server.port) == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_TLS );
-        CHECK( detail == MBEDTLS_ERR_SSL_INVALID_RECORD );
+        CHECK( detail == TEST_ERR(SSL_INVALID_RECORD) );
         CHECK_FALSE( client.logger.has("sent a record of") );
     }
 
@@ -1399,7 +1597,7 @@ TEST_CASE( "The mbedTLS socket says when the server sends a record longer than i
         CHECK( code == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_TLS );
-        CHECK( detail == MBEDTLS_ERR_SSL_INVALID_MAC );
+        CHECK( detail == TEST_ERR(SSL_INVALID_MAC) );
 #ifndef EBISU_NO_LOG
         CHECK( client.logger.has("the server sent a record of " + std::to_string(length) +
                 " bytes, " + more_than) );
@@ -1417,7 +1615,7 @@ TEST_CASE( "The mbedTLS socket says when the server sends a record longer than i
         CHECK( code == EBISU_SOCK_FAIL );
         long detail = 0;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_TLS );
-        CHECK( detail == MBEDTLS_ERR_SSL_INVALID_MAC );
+        CHECK( detail == TEST_ERR(SSL_INVALID_MAC) );
         CHECK_FALSE( client.logger.has("sent a record of") );
     }
 
@@ -1466,14 +1664,14 @@ double seconds_since(std::chrono::steady_clock::time_point start)
 
 // The socket under it bounds each wait for the server, and not how many of
 // them a handshake takes.
-TEST_CASE( "The mbedTLS socket gives up a handshake at the time set for it" ) {
+TEST_CASE( "The " KIND " socket gives up a handshake at the time set for it" ) {
     Config config;
     const char ran_out[] = "TLS handshake with localhost not done in the 1000 ms it has.";
 
     SECTION("with a server that says nothing, and no receive timeout") {
         TlsServer server(pki().server(), say_nothing, 1, 0, true);
         Client client(&config.tls, 0, 0);
-        ebisu_mbedtls_socket_set_handshake_timeout(&client.tls, ebisu_posix_system(), 1);
+        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 1);
         auto start = std::chrono::steady_clock::now();
         CHECK( client.connect(server.port) == EBISU_SOCK_FAIL );
         CHECK( seconds_since(start) >= 0.9 );
@@ -1487,7 +1685,7 @@ TEST_CASE( "The mbedTLS socket gives up a handshake at the time set for it" ) {
     SECTION("with a server that sends a byte at a time") {
         TlsServer server(pki().server(), drip, 1, 0, true);
         Client client(&config.tls, 5, 5);
-        ebisu_mbedtls_socket_set_handshake_timeout(&client.tls, ebisu_posix_system(), 1);
+        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 1);
         auto start = std::chrono::steady_clock::now();
         CHECK( client.connect(server.port) == EBISU_SOCK_FAIL );
         CHECK( seconds_since(start) >= 0.9 );
@@ -1502,9 +1700,9 @@ TEST_CASE( "The mbedTLS socket gives up a handshake at the time set for it" ) {
         ebisu_socket_ops_t ops = *tcp.base.ops;
         ops.recv_wait = nullptr;
         tcp.base.ops = &ops;
-        ebisu_mbedtls_socket_t tls;
-        ebisu_mbedtls_socket_init(&tls, &tcp.base, &config.tls);
-        ebisu_mbedtls_socket_set_handshake_timeout(&tls, ebisu_posix_system(), 1);
+        PORT(socket_t) tls;
+        PORT(socket_init)(&tls, &tcp.base, &config.tls);
+        PORT(socket_set_handshake_timeout)(&tls, ebisu_posix_system(), 1);
         auto start = std::chrono::steady_clock::now();
         CHECK( tls.base.ops->connect(&tls.base, "localhost", server.port) == EBISU_SOCK_FAIL );
         CHECK( seconds_since(start) >= 0.9 );
@@ -1523,7 +1721,7 @@ TEST_CASE( "The mbedTLS socket gives up a handshake at the time set for it" ) {
             SSL_read(ssl, buffer, sizeof(buffer));
         });
         Client client(&config.tls, 1);
-        ebisu_mbedtls_socket_set_handshake_timeout(&client.tls, ebisu_posix_system(), 5);
+        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 5);
         REQUIRE( client.connect(server.port) == EBISU_SOCK_OK );
         auto start = std::chrono::steady_clock::now();
         ebisu_sock_code_t code;
@@ -1550,16 +1748,16 @@ TEST_CASE( "The mbedTLS socket gives up a handshake at the time set for it" ) {
 
     SECTION("with no system, or one without a monotonic clock, or 0 seconds, there is none") {
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_handshake_timeout(&client.tls, nullptr, 3);
+        PORT(socket_set_handshake_timeout)(&client.tls, nullptr, 3);
         CHECK( client.tls._handshake_ms == 0 );
         ebisu_system_ops_t ops = *ebisu_posix_system()->ops;
         ops.monotonic_ms = nullptr;
         ebisu_system_t system = { &ops };
-        ebisu_mbedtls_socket_set_handshake_timeout(&client.tls, &system, 3);
+        PORT(socket_set_handshake_timeout)(&client.tls, &system, 3);
         CHECK( client.tls._handshake_ms == 0 );
-        ebisu_mbedtls_socket_set_handshake_timeout(&client.tls, ebisu_posix_system(), 0);
+        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 0);
         CHECK( client.tls._handshake_ms == 0 );
-        ebisu_mbedtls_socket_set_handshake_timeout(&client.tls, ebisu_posix_system(), 3);
+        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 3);
         CHECK( client.tls._handshake_ms == 3000 );
     }
 }
@@ -1583,7 +1781,7 @@ ebisu_sock_error_t connect_to_host(const char* host, const std::string& alt_name
         ebisu_tls_verify_t verify = EBISU_TLS_VERIFY_FULL, const char* name = "other.invalid")
 {
     Config config;
-    REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, verify, nullptr) );
+    REQUIRE( PORT(tls_set_verify)(&config.tls, verify, nullptr) );
     ebisu_sock_error_t error = EBISU_SOCK_ERROR_NONE;
     long detail = 0;
     sni_seen = "no handshake";
@@ -1598,7 +1796,7 @@ ebisu_sock_error_t connect_to_host(const char* host, const std::string& alt_name
     }
     if (error == EBISU_SOCK_ERROR_VERIFY) {
         // Its name, and nothing else of it.
-        CHECK( detail == MBEDTLS_X509_BADCERT_CN_MISMATCH );
+        CHECK( detail == TEST_BADCERT(CN_MISMATCH) );
     }
     return error;
 }
@@ -1606,10 +1804,10 @@ ebisu_sock_error_t connect_to_host(const char* host, const std::string& alt_name
 }
 
 // A certificate names the addresses it is issued for apart from the names:
-// in subjectAltNames of a kind of their own, which only the later versions
-// of mbedTLS 3 match a host against. And a ClientHello's server name is a
-// name, never an address (RFC 6066, section 3).
-TEST_CASE( "The mbedTLS socket checks a host given as an address against the certificate's addresses" ) {
+// in subjectAltNames of a kind of their own, which PolarSSL, and mbedTLS but
+// the later versions of mbedTLS 3, don't match a host against. And a
+// ClientHello's server name is a name, never an address (RFC 6066, section 3).
+TEST_CASE( "The " KIND " socket checks a host given as an address against the certificate's addresses" ) {
     SECTION("an IPv4 address the certificate is issued for, in any form a socket takes") {
         CHECK( connect_to_host("127.0.0.1", "IP:127.0.0.1") == EBISU_SOCK_ERROR_NONE );
         CHECK( sni_seen == "none" );
@@ -1737,7 +1935,7 @@ const int64_t MINUTE_MS = 60 * 1000;
 // a key exchange, though khc makes a connection for each request. Built with
 // EBISU_TLS_RESUME, a socket asked to keeps its last connection's session,
 // for the next to the same host and port to resume.
-TEST_CASE( "The mbedTLS socket resumes the session of its last connection, when asked to" ) {
+TEST_CASE( "The " KIND " socket resumes the session of its last connection, when asked to" ) {
     Config config;
     Resumptions seen;
     Clocked clock;
@@ -1754,7 +1952,7 @@ TEST_CASE( "The mbedTLS socket resumes the session of its last connection, when 
     SECTION("the next connections, once asked") {
         TlsServer server(pki().server(), seen.serve(), 3, TLS1_2_VERSION);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_session_resume(&client.tls, &clock.system);
+        PORT(socket_set_session_resume)(&client.tls, &clock.system);
         round_trip(client, server.port);
         round_trip(client, server.port);
         round_trip(client, server.port);
@@ -1765,7 +1963,7 @@ TEST_CASE( "The mbedTLS socket resumes the session of its last connection, when 
     SECTION("for an hour after the full handshake, however often resumed meanwhile") {
         TlsServer server(pki().server(), seen.serve(), 4, TLS1_2_VERSION);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_session_resume(&client.tls, &clock.system);
+        PORT(socket_set_session_resume)(&client.tls, &clock.system);
         round_trip(client, server.port);
         clock.now_ms += 59 * MINUTE_MS;
         round_trip(client, server.port);
@@ -1786,7 +1984,7 @@ TEST_CASE( "The mbedTLS socket resumes the session of its last connection, when 
         REQUIRE( SSL_CTX_get_tlsext_ticket_keys(server.ctx, keys, sizeof(keys)) == 1 );
         REQUIRE( SSL_CTX_set_tlsext_ticket_keys(other.ctx, keys, sizeof(keys)) == 1 );
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_session_resume(&client.tls, &clock.system);
+        PORT(socket_set_session_resume)(&client.tls, &clock.system);
         round_trip(client, server.port);
         round_trip(client, other.port);
         round_trip(client, server.port);
@@ -1797,12 +1995,12 @@ TEST_CASE( "The mbedTLS socket resumes the session of its last connection, when 
     SECTION("only while the configuration checks certificates as it did") {
         TlsServer server(pki().server(), seen.serve(), 3, TLS1_2_VERSION);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_session_resume(&client.tls, &clock.system);
-        REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_NONE, nullptr) );
+        PORT(socket_set_session_resume)(&client.tls, &clock.system);
+        REQUIRE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_NONE, nullptr) );
         round_trip(client, server.port);
         // A session of a connection that checked nothing, resumed, would
         // check nothing either.
-        REQUIRE( ebisu_mbedtls_tls_set_verify(&config.tls, EBISU_TLS_VERIFY_FULL, nullptr) );
+        REQUIRE( PORT(tls_set_verify)(&config.tls, EBISU_TLS_VERIFY_FULL, nullptr) );
         round_trip(client, server.port);
         round_trip(client, server.port);
         CHECK( seen.seen() == resumed({ false, false, true }) );
@@ -1811,22 +2009,20 @@ TEST_CASE( "The mbedTLS socket resumes the session of its last connection, when 
     SECTION("none once told so, freeing the one kept") {
         TlsServer server(pki().server(), seen.serve(), 2, TLS1_2_VERSION);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_session_resume(&client.tls, &clock.system);
+        PORT(socket_set_session_resume)(&client.tls, &clock.system);
         round_trip(client, server.port);
-        ebisu_mbedtls_socket_set_session_resume(&client.tls, nullptr);
+        PORT(socket_set_session_resume)(&client.tls, nullptr);
         round_trip(client, server.port);
         CHECK( seen.seen() == resumed({ false, false }) );
     }
 
-    SECTION("none of TLS 1.3, whose tickets come after the handshake") {
-        // A server's highest, which an mbedTLS without it doesn't take: then
-        // TLS 1.2, which resumes.
+    SECTION("with a server whose highest is TLS 1.3, none of that, whose tickets come after the handshake, or of TLS 1.2 where the library hasn't TLS 1.3") {
         TlsServer server(pki().server(), seen.serve(), 2);
         Client client(&config.tls);
-        ebisu_mbedtls_socket_set_session_resume(&client.tls, &clock.system);
+        PORT(socket_set_session_resume)(&client.tls, &clock.system);
         round_trip(client, server.port);
         round_trip(client, server.port);
-#if defined(MBEDTLS_SSL_PROTO_TLS1_3)
+#if TEST_TLS13
         CHECK( seen.seen() == resumed({ false, false }) );
 #else
         CHECK( seen.seen() == resumed({ false, true }) );

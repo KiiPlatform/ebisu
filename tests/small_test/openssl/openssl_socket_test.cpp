@@ -2,6 +2,7 @@
 #include "ebisu_openssl.h"
 #include "ebisu_posix.h"
 #include "ebisu_server_clock.h"
+#include "test_callbacks.h"
 #include "test_sockets.h"
 
 #include <openssl/err.h>
@@ -1403,39 +1404,6 @@ TEST_CASE( "The OpenSSL socket says a receive timed out, or a peer went" ) {
 
 namespace {
 
-struct LogCtx;
-
-struct MockLogger {
-    ebisu_logger_t base;
-    LogCtx* owner;
-};
-
-// A logger that keeps what it is sent.
-struct LogCtx {
-    std::vector<std::pair<ebisu_log_level_t, std::string>> messages;
-    MockLogger logger;
-
-    LogCtx();
-    ebisu_logger_t* get() {
-        return &logger.base;
-    }
-};
-
-void record_log(ebisu_logger_t* self, ebisu_log_level_t level, const char* fmt, va_list args)
-{
-    char message[512];
-    vsnprintf(message, sizeof(message), fmt, args);
-    reinterpret_cast<MockLogger*>(self)->owner->messages.emplace_back(level, message);
-}
-
-const ebisu_logger_ops_t record_log_ops = { record_log };
-
-LogCtx::LogCtx()
-{
-    logger.base.ops = &record_log_ops;
-    logger.owner = this;
-}
-
 // What f wrote to stream, whose descriptor is fd.
 std::string written_to(FILE* stream, int fd, const std::function<void()>& f)
 {
@@ -1493,7 +1461,7 @@ TEST_CASE( "The OpenSSL socket says why it failed to its logger, and nowhere wit
     SECTION("a host that doesn't resolve") {
         for (unsigned int timeout : { 5u, 0u }) {
             INFO( "connect timeout " << timeout );
-            LogCtx log;
+            khct::cb::LoggerCtx log;
             ebisu_openssl_socket_t sock;
             ebisu_openssl_socket_init(&sock, 0, 0);
             ebisu_openssl_socket_set_connect_timeout(&sock, timeout);
@@ -1504,22 +1472,22 @@ TEST_CASE( "The OpenSSL socket says why it failed to its logger, and nowhere wit
             // Not empty, perhaps: under qemu-user, the emulator writes its own
             // warnings to the same stderr.
             CHECK_FALSE( has(err, "failed to") );
-            REQUIRE( log.messages.size() == 1 );
-            CHECK( log.messages[0].first == EBISU_LOG_ERROR );
+            REQUIRE( log.lines.size() == 1 );
+            CHECK( log.lines[0].first == EBISU_LOG_ERROR );
             // With the resolver's reason, or, where its answer took longer
             // than the connect timeout, as on a runner whose name server is
             // slow to say there is no such name, without one.
-            const std::string& message = log.messages[0].second;
+            const std::string& message = log.lines[0].second;
             CHECK( (starts_with(message, "failed to look up ebisu-test.invalid: ") ||
                     (timeout > 0 && message == "failed to look up ebisu-test.invalid in time.")) );
-            CHECK( log.messages[0].second.find('\n') == std::string::npos );
+            CHECK( log.lines[0].second.find('\n') == std::string::npos );
         }
     }
 
     SECTION("a certificate the socket doesn't trust") {
         LocalServer server;
         REQUIRE( server.listening );
-        LogCtx log;
+        khct::cb::LoggerCtx log;
         ebisu_openssl_socket_t sock;
         ebisu_openssl_socket_init(&sock, 5, 5);
         ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1528,9 +1496,9 @@ TEST_CASE( "The OpenSSL socket says why it failed to its logger, and nowhere wit
         });
         CHECK_FALSE( has(err, "server certificate") );
         CHECK_FALSE( has(err, "failed to") );
-        REQUIRE( log.messages.size() == 1 );
-        CHECK( log.messages[0].first == EBISU_LOG_ERROR );
-        CHECK( starts_with(log.messages[0].second, "server certificate for localhost rejected: ") );
+        REQUIRE( log.lines.size() == 1 );
+        CHECK( log.lines[0].first == EBISU_LOG_ERROR );
+        CHECK( starts_with(log.lines[0].second, "server certificate for localhost rejected: ") );
     }
 
     SECTION("without a logger, nowhere") {
@@ -1568,7 +1536,7 @@ TEST_CASE( "The OpenSSL socket built without logging logs nothing, to its logger
     long detail = 0;
 
     SECTION("a host that doesn't resolve") {
-        LogCtx log;
+        khct::cb::LoggerCtx log;
         ebisu_openssl_socket_t sock;
         ebisu_openssl_socket_init(&sock, 0, 0);
         ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1576,14 +1544,14 @@ TEST_CASE( "The OpenSSL socket built without logging logs nothing, to its logger
             CHECK( sock.base.ops->connect(&sock.base, "ebisu-test.invalid", 443) == EBISU_SOCK_FAIL );
         });
         CHECK_FALSE( has(err, "failed to") );
-        CHECK( log.messages.empty() );
+        CHECK( log.lines.empty() );
         CHECK( sock.base.ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_DNS );
     }
 
     SECTION("a certificate the socket doesn't trust") {
         LocalServer server;
         REQUIRE( server.listening );
-        LogCtx log;
+        khct::cb::LoggerCtx log;
         ebisu_openssl_socket_t sock;
         ebisu_openssl_socket_init(&sock, 5, 5);
         ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1591,7 +1559,7 @@ TEST_CASE( "The OpenSSL socket built without logging logs nothing, to its logger
             CHECK( connect_to(&sock, server) == EBISU_SOCK_FAIL );
         });
         CHECK_FALSE( has(err, "server certificate") );
-        CHECK( log.messages.empty() );
+        CHECK( log.lines.empty() );
         CHECK( sock.base.ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_VERIFY );
     }
 
@@ -1808,9 +1776,9 @@ ebisu_sock_code_t connect_by_address(ebisu_openssl_socket_t* sock, const LocalSe
     return sock->base.ops->connect(&sock->base, "127.0.0.1", server.port);
 }
 
-bool logged(const LogCtx& log, ebisu_log_level_t level, const std::string& part)
+bool logged(const khct::cb::LoggerCtx& log, ebisu_log_level_t level, const std::string& part)
 {
-    for (const auto& m : log.messages) {
+    for (const auto& m : log.lines) {
         if (m.first == level && m.second.find(part) != std::string::npos) {
             return true;
         }
@@ -1826,7 +1794,7 @@ TEST_CASE( "The OpenSSL socket checks the server's certificate as its configurat
     LocalServer server;
     REQUIRE( server.listening );
     CaFile ca;
-    LogCtx log;
+    khct::cb::LoggerCtx log;
     ebisu_openssl_socket_t sock;
     ebisu_openssl_socket_init(&sock, 5, 5);
     ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1918,7 +1886,7 @@ TEST_CASE( "The OpenSSL socket checks the server's certificate as its configurat
         }
 #ifndef EBISU_NO_LOG
         int warnings = 0;
-        for (const auto& m : log.messages) {
+        for (const auto& m : log.lines) {
             if (m.first == EBISU_LOG_WARNING &&
                     m.second == "connected to 127.0.0.1 without verifying its certificate.") {
                 ++warnings;
@@ -1939,7 +1907,7 @@ TEST_CASE( "The OpenSSL socket's close does nothing without a connection" ) {
     LocalServer server;
     REQUIRE( server.listening );
     CaFile ca;
-    LogCtx log;
+    khct::cb::LoggerCtx log;
     ebisu_openssl_tls_t tls;
     REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
     ebisu_openssl_socket_t sock;
@@ -2007,7 +1975,7 @@ TEST_CASE( "The OpenSSL socket checks an idle connection, and sends at once, whe
     LocalServer server;
     REQUIRE( server.listening );
     CaFile ca;
-    LogCtx log;
+    khct::cb::LoggerCtx log;
     ebisu_openssl_tls_t tls;
     REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
     REQUIRE( ebisu_openssl_tls_set_verify(&tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
@@ -2113,7 +2081,7 @@ TEST_CASE( "The OpenSSL socket says when the server has no TLS version or suite 
         CAPTURE( c.what );
         LocalServer server(AF_INET, false, c.version, c.ciphers);
         REQUIRE( server.listening );
-        LogCtx log;
+        khct::cb::LoggerCtx log;
         ebisu_openssl_tls_t tls;
         REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
         REQUIRE( ebisu_openssl_tls_set_verify(&tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
@@ -2127,7 +2095,7 @@ TEST_CASE( "The OpenSSL socket says when the server has no TLS version or suite 
         CHECK( detail != 0 );
         CAPTURE( ERR_GET_REASON((unsigned long)detail) );
 #ifdef EBISU_NO_LOG
-        CHECK( log.messages.empty() );
+        CHECK( log.lines.empty() );
 #else
         CHECK( logged(log, EBISU_LOG_ERROR, "failed to connect") );
         CHECK( logged(log, EBISU_LOG_ERROR,
@@ -2138,7 +2106,7 @@ TEST_CASE( "The OpenSSL socket says when the server has no TLS version or suite 
         ebisu_openssl_tls_free(&tls);
     }
 
-    LogCtx log;
+    khct::cb::LoggerCtx log;
     ebisu_openssl_tls_t tls;
     REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
     REQUIRE( ebisu_openssl_tls_set_verify(&tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );

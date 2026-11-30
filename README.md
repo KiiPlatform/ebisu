@@ -204,12 +204,11 @@ fail on what each static analyzer finds, as CI does. CI also runs CodeQL, whose
 findings are on the repository's Security tab.
 
 What the tests run of the libraries' code, with GCC and gcovr, as CI reports
-it: the small tests, and the OpenSSL port's own, which need no application.
+it: the small tests, which need no application.
 
 ```
 cmake --preset coverage && cmake --build --preset coverage
 ctest --preset coverage
-(cd tests/large_test/kii && ../../../build/coverage/tests/large_test/large_test_kii -# '[#openssl_socket_test]')
 gcovr build/coverage --html-details build/coverage/coverage-report/index.html
 ```
 

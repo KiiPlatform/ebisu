@@ -547,9 +547,6 @@ jobs:
         run: cmake --build --preset coverage --parallel "$(nproc)"
       - name: test (small)
         run: ctest --preset coverage
-      - name: test (OpenSSL port)
-        working-directory: tests/large_test/kii
-        run: ../../../build/coverage/tests/large_test/large_test_kii -# '[#openssl_socket_test]'
       - name: report
         run: |
           mkdir -p build/coverage/coverage-report

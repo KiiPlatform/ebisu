@@ -31,8 +31,6 @@ is, and with what the large tests take from their platform,
   which CTest prints. A file named that hasn't them stops the firmware: the
   tests that need them would skip. The application's ID and site are built
   in, as on the host.
-- **Left out:** `kii/openssl_socket_test.cpp`, which tests the OpenSSL port,
-  on a POSIX host.
 
 What a board does that a host doesn't shows in them: the mbedTLS port, without
 `MBEDTLS_HAVE_TIME_DATE`, checks a certificate only at a clock's time, so each
