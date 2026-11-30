@@ -1312,13 +1312,16 @@ static bool has_data_now(ebisu_openssl_socket_t* ctx)
    the socket, where poll() looks: SSL_pending() counts it. What the socket has
    may be no data at all, though, which has_data_now() tells: poll() alone took
    a TLS 1.3 server's session tickets for data, and openssl_recv() then waited
-   for its whole timeout. A failure of poll(), but for a signal, is for
+   for its whole timeout. After a close_notify, SSL_read() returns the end of
+   the stream again at once, whatever the socket has: the peer may leave the
+   connection open. A failure of poll(), but for a signal, is for
    openssl_recv() to report. */
 static bool
     openssl_recv_wait(ebisu_socket_t* self, uint32_t timeout_ms)
 {
     ebisu_openssl_socket_t* ctx = EBISU_CONTAINER_OF(self, ebisu_openssl_socket_t, base);
-    if (ctx->kept != KEPT_NOTHING || ctx->ssl_failed || SSL_pending(ctx->ssl) > 0) {
+    if (ctx->kept != KEPT_NOTHING || ctx->ssl_failed || SSL_pending(ctx->ssl) > 0 ||
+            (SSL_get_shutdown(ctx->ssl) & SSL_RECEIVED_SHUTDOWN) != 0) {
         return true;
     }
     const int64_t deadline_ms = monotonic_ms() + (int64_t)timeout_ms;
