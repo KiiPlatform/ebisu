@@ -407,11 +407,38 @@ inline void start_sockets()
 {
 }
 
-// Of IPv4 alone, which every lwIP the tests take has.
+// Of IPv6 too where lwIP is built with LWIP_IPV6: ::1.
 inline socket_t bound_socket(uint16_t* out_port, bool ipv6 = false, bool listening = true)
 {
     if (ipv6) {
+#if LWIP_IPV6
+        socket_t s = lwip_socket(AF_INET6, SOCK_STREAM, 0);
+        if (s == no_socket) {
+            return no_socket;
+        }
+        sockaddr_in6 addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sin6_len = sizeof(addr);
+        addr.sin6_family = AF_INET6;
+        // ip6addr_aton(), as lwIP 2.0 has no lwip_inet_pton().
+        ip6_addr_t loopback6;
+        socklen_t length = sizeof(addr);
+        if (ip6addr_aton("::1", &loopback6) != 1) {
+            lwip_close(s);
+            return no_socket;
+        }
+        inet6_addr_from_ip6addr(&addr.sin6_addr, &loopback6);
+        if (lwip_bind(s, (sockaddr*)&addr, length) != 0 ||
+                (listening && lwip_listen(s, 16) != 0) ||
+                lwip_getsockname(s, (sockaddr*)&addr, &length) != 0) {
+            lwip_close(s);
+            return no_socket;
+        }
+        *out_port = lwip_ntohs(addr.sin6_port);
+        return s;
+#else
         return no_socket;
+#endif
     }
     socket_t s = lwip_socket(AF_INET, SOCK_STREAM, 0);
     if (s == no_socket) {
@@ -918,8 +945,8 @@ inline std::string response_to(const std::string& query)
 }
 
 // A name server on the loopback's 127.0.0.1, the system's or lwIP's, on a port
-// of its own, which answers each query as its mode says, from a thread of its
-// own.
+// of its own, or at the one given, as lwIP's DNS client asks port 53, which
+// answers each query as its mode says, from a thread of its own.
 struct name_server {
     enum mode_t {
         ANSWER,          // the response
@@ -938,9 +965,9 @@ struct name_server {
     std::string last_query;
     test_tasks::thread thread;
 
-    explicit name_server(mode_t m) : mode(m) {
+    explicit name_server(mode_t m, uint16_t at = 0) : mode(m) {
         uint16_t unused = 0;
-        sock = bound_datagram_socket(0, &port);
+        sock = bound_datagram_socket(at, &port);
         other = bound_datagram_socket(0, &unused);
         if (sock != no_socket && other != no_socket) {
             thread = test_tasks::thread([this] { serve(); });

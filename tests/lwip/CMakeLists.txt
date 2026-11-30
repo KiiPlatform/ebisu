@@ -77,7 +77,8 @@ add_executable(lwip_test lwip_test_main.cpp lwip_tcp_test.cpp lwip_dns_test.cpp)
 target_compile_options(lwip_test PRIVATE -Wall)
 # lwIP's, whose 1.4 headers, written for C, C++11 warns of.
 target_include_directories(lwip_test SYSTEM PRIVATE ${LWIP_INCLUDE_DIRS})
-target_compile_definitions(lwip_test PRIVATE ${LWIP_DEFINITIONS})
+# Its servers on tests/test_sockets.h's sockets, lwIP's.
+target_compile_definitions(lwip_test PRIVATE ${LWIP_DEFINITIONS} EBISU_TEST_SOCKET_LWIP)
 target_link_libraries(lwip_test PRIVATE lwip_catch ebisu_lwip ebisu_dns_probe lwipcore lwip_test_port)
 
 # What every socket does, tests/small_test/socket_contract, on the lwIP

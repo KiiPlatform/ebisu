@@ -89,7 +89,8 @@ TEST_CASE( "The DNS probe asks lwIP's name servers" ) {
     char detail[EBISU_DNS_PROBE_DETAIL_SIZE] = "";
 
     SECTION("one that answers") {
-        Responder responder(53);
+        test_sockets::name_server responder(test_sockets::name_server::ANSWER, 53);
+        REQUIRE( responder.ready() );
         Servers servers("127.0.0.1");
         CHECK( ebisu_dns_probe(ebisu_lwip_dns(), "host.example", 1000, detail, sizeof(detail)) ==
                 EBISU_DNS_PROBE_ANSWERED );
@@ -97,7 +98,8 @@ TEST_CASE( "The DNS probe asks lwIP's name servers" ) {
         CHECK( responder.queries == 1 );
     }
     SECTION("the next, past one that doesn't") {
-        Responder responder(53);
+        test_sockets::name_server responder(test_sockets::name_server::ANSWER, 53);
+        REQUIRE( responder.ready() );
         Servers servers(SILENT, "127.0.0.1");
         CHECK( ebisu_dns_probe(ebisu_lwip_dns(), "host.example", 300, detail, sizeof(detail)) ==
                 EBISU_DNS_PROBE_ANSWERED );
@@ -141,7 +143,8 @@ TEST_CASE( "The probing socket fails a connect over lwIP at once when no name se
         CHECK( detail == EAI_FAIL );
     }
     SECTION("connecting when one does") {
-        Responder responder(53);
+        test_sockets::name_server responder(test_sockets::name_server::ANSWER, 53);
+        REQUIRE( responder.ready() );
         Servers servers("127.0.0.1");
         Server server;
         REQUIRE( ops->connect(&sock.base, "server.test", server.port) == EBISU_SOCK_OK );
