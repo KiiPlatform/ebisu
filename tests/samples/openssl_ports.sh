@@ -107,8 +107,9 @@ mkdir /tmp/src
 tar -C /src --exclude=./build --exclude=./.claude --exclude=./.git -cf - . | tar -C /tmp/src -xf -
 cp /out/VERSION /tmp/src/version/VERSION
 
-# The large tests are configured with an application of no one's, as only the
-# OpenSSL port's are run, which need no server but the test's own.
+# The large tests are configured with an application of no one's, for them to
+# be built against this OpenSSL: none of them runs, as each needs the live
+# application.
 configure() {
     local build=$1
     shift
@@ -122,13 +123,10 @@ cmake --build /tmp/b --parallel "$(nproc)" > /tmp/build.log 2>&1 || { tail -60 /
 # And without logging, as -DEBISU_LOG=OFF builds it, whose OpenSSL tests check
 # that nothing is logged.
 configure /tmp/b-no-log -DEBISU_LOG=OFF
-cmake --build /tmp/b-no-log --parallel "$(nproc)" --target large_test_kii \
+cmake --build /tmp/b-no-log --parallel "$(nproc)" --target small_test_openssl \
     > /tmp/build-no-log.log 2>&1 || { tail -60 /tmp/build-no-log.log; exit 1; }
 
-openssl_cases="The OpenSSL socket*,A TLS configuration*,OpenSSL sockets*,A connection that failed*"
-echo "The small tests:"
+echo "The small tests, the OpenSSL port's among them:"
 ctest --test-dir /tmp/b -L small --parallel "$(nproc)" --output-on-failure
-echo "The OpenSSL port's large tests:"
-(cd /tmp/b/tests/large_test && timeout 300 ./large_test_kii "$openssl_cases")
-echo "The OpenSSL port's large tests, without logging:"
-(cd /tmp/b-no-log/tests/large_test && timeout 300 ./large_test_kii "$openssl_cases")
+echo "The OpenSSL port's tests, without logging:"
+ctest --test-dir /tmp/b-no-log -R '^small_test_openssl$' --output-on-failure

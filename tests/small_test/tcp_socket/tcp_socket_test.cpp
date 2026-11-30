@@ -2,9 +2,9 @@
 // 127.0.0.1: the POSIX port's, and on Windows the Win32 port's. The two take
 // the same tests, and differ in their error codes and in how they wait.
 //
-// Their lookups are the TLS ports' code, which the OpenSSL port's large tests
-// and the Schannel port's test hold back and let through: these only look up a
-// name that doesn't resolve.
+// Their lookups are the TLS ports' code, which the OpenSSL port's suite and the
+// Schannel port's test hold back and let through: these only look up a name
+// that doesn't resolve.
 
 #include "catch_amalgamated.hpp"
 #include "test_callbacks.h"

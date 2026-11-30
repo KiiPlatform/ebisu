@@ -50,7 +50,3 @@ for target in ebisu_posix ebisu_openssl ebisu_loggers ebisu_dns_probe exampleapp
 done
 
 (cd /tmp/build && ctest -L small --output-on-failure)
-# The OpenSSL port's tests, from the large tests' kii suite, against a server of
-# their own on the loopback: the others need the live application, which the
-# application ID and site given above are not.
-(cd /src/tests/large_test/kii && /tmp/build/tests/large_test/large_test_kii -# '[#openssl_socket_test]')

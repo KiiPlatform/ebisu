@@ -359,31 +359,39 @@ elseif(TARGET ebisu_freertos)
         DEFINES EBISU_TEST_SYSTEM_FREERTOS)
 endif()
 
-# platform's mbedTLS port, over the POSIX port's socket, against TLS servers of
-# the test's own on the loopback, made with OpenSSL, where mbedTLS, the POSIX
-# port and OpenSSL all are.
-if(TARGET ebisu_mbedtls AND TARGET ebisu_posix)
-    find_package(OpenSSL)
-    if(OPENSSL_FOUND)
-        ebisu_add_test_suite(small_test_mbedtls
-            LABEL small
-            WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
-            SOURCES mbedtls/mbedtls_socket_test.cpp
-            LINK ebisu_mbedtls ebisu_posix ebisu_core_objs OpenSSL::SSL OpenSSL::Crypto
-                Threads::Threads)
+# platform's TLS ports over another socket, its mbedTLS port and its PolarSSL
+# port, experimental: tls_over_socket's suite, built for each, over the POSIX
+# port's socket, against TLS servers of the test's own on the loopback, made
+# with OpenSSL, where the port, the POSIX port and OpenSSL all are.
+foreach(port IN ITEMS mbedtls polarssl)
+    if(TARGET ebisu_${port} AND TARGET ebisu_posix)
+        find_package(OpenSSL)
+        if(OPENSSL_FOUND)
+            string(TOUPPER ${port} port_define)
+            ebisu_add_test_suite(small_test_${port}
+                LABEL small
+                WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+                SOURCES tls_over_socket/tls_over_socket_test.cpp
+                LINK ebisu_${port} ebisu_posix ebisu_core_objs OpenSSL::SSL OpenSSL::Crypto
+                    Threads::Threads
+                DEFINES EBISU_TEST_TLS_${port_define})
+        endif()
     endif()
-endif()
+endforeach()
 
-# platform's PolarSSL port, as the mbedTLS port's: experimental.
-if(TARGET ebisu_polarssl AND TARGET ebisu_posix)
+# platform's OpenSSL port, against TLS servers of the test's own on the
+# loopback, made with OpenSSL: with the POSIX port's system, for a clock to
+# check the certificates' dates at, and dlsym(), with which the suite's
+# getaddrinfo() calls the C library's.
+if(TARGET ebisu_openssl AND TARGET ebisu_posix)
     find_package(OpenSSL)
     if(OPENSSL_FOUND)
-        ebisu_add_test_suite(small_test_polarssl
+        ebisu_add_test_suite(small_test_openssl
             LABEL small
             WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
-            SOURCES polarssl/polarssl_socket_test.cpp
-            LINK ebisu_polarssl ebisu_posix ebisu_core_objs OpenSSL::SSL OpenSSL::Crypto
-                Threads::Threads)
+            SOURCES openssl/openssl_socket_test.cpp
+            LINK ebisu_openssl ebisu_posix ebisu_core_objs OpenSSL::SSL OpenSSL::Crypto
+                ${CMAKE_DL_LIBS} Threads::Threads)
     endif()
 endif()
 
