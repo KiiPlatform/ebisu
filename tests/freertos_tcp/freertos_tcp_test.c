@@ -555,10 +555,13 @@ static void test_dns_ask(void)
     CHECK(ask(ports.nxdomain, 3000, &took, why, sizeof(why)) == EBISU_DNS_ASKED_ANSWERED);
     CHECK_EQ(answer.datagrams, 1);
 
-    /* The answer to another query skipped, and the wait gone on. */
+    /* The answer to another query skipped, and the wait gone on, until the
+       answer the server sends 300 ms after it. Those are the host's 300 ms,
+       which the board's timer counts, but not always its ticks: QEMU may
+       run fewer of them than their periods under a busy host. */
     CHECK(ask(ports.stray, 3000, &took, why, sizeof(why)) == EBISU_DNS_ASKED_ANSWERED);
     CHECK_EQ(answer.datagrams, 2);
-    CHECK_LE(250, took);
+    CHECK_LE(250000, answer.took_us);
     CHECK_LE(took, 1500);
 
     /* None in time: the whole of it waited, whatever comes meanwhile. */
