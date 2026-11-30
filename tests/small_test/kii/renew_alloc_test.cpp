@@ -2,7 +2,7 @@
 // it, which can fail: _KII_RENEW_MALLOC.
 #include "catch_amalgamated.hpp"
 #include "kii.h"
-#include "http_script.h"
+#include "test_http_script.h"
 
 #include <stdlib.h>
 #include <string.h>

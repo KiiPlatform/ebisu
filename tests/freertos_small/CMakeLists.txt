@@ -33,15 +33,9 @@ set(EBISU_TEST_CLIENTS TRUE)
 set(EBISU_KII_OBJS ebisu_kii_objs ${EBISU_KHC_OBJS} ${EBISU_KMQTT_OBJS} ${EBISU_JKII_OBJS})
 list(REMOVE_DUPLICATES EBISU_KII_OBJS)
 set(EBISU_TIO_OBJS ebisu_tio_objs ${EBISU_KII_OBJS})
-# Threads, which the suites link for the files left out below only.
+# Threads, which the suites link on a host: here their tasks are FreeRTOS's,
+# test_tasks.h's.
 add_library(Threads::Threads INTERFACE IMPORTED)
-
-# The files of tests/small_test that don't run here, and why.
-set(left_out
-    # It logs from several std::threads at once.
-    core/log_test.cpp
-    # It runs tasks on std::thread.
-    kii/session_test.cpp)
 
 # What runs a suite: the board, the FreeRTOS task the suite runs in, and the
 # C library's calls, over semihosting, for the suites' files and output.
@@ -52,19 +46,11 @@ ebisu_test_suite_runner()
 # the suite's files in.
 function(ebisu_add_test_suite name)
     cmake_parse_arguments(T "" "LABEL;WORKING_DIR" "SOURCES;LINK;INCLUDES;DEFINES" ${ARGN})
-    set(sources "")
-    foreach(source IN LISTS T_SOURCES)
-        if(NOT source IN_LIST left_out)
-            list(APPEND sources ${source})
-        endif()
-    endforeach()
-
-    add_executable(${name} ${sources})
+    add_executable(${name} ${T_SOURCES})
     target_compile_features(${name} PRIVATE cxx_std_14)
     target_compile_options(${name} PRIVATE -Wall)
-    if(T_DEFINES)
-        target_compile_definitions(${name} PRIVATE ${T_DEFINES})
-    endif()
+    # test_tasks.h's tasks, mutexes and delays FreeRTOS's.
+    target_compile_definitions(${name} PRIVATE EBISU_TEST_FREERTOS ${T_DEFINES})
     target_link_libraries(${name} PRIVATE suite_runner ebisu_catch ${T_LINK})
     if(T_INCLUDES)
         target_include_directories(${name} PRIVATE ${T_INCLUDES})

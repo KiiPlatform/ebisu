@@ -1,5 +1,5 @@
-#ifndef EBISU_TESTS_MQTT_CTX_H
-#define EBISU_TESTS_MQTT_CTX_H
+#ifndef EBISU_TEST_MQTT_CTX_H
+#define EBISU_TEST_MQTT_CTX_H
 
 #include "kmqtt.h"
 #include "test_callbacks.h"

@@ -4,9 +4,7 @@
 #include <ebisu_object.h>
 #include <stdio.h>
 #include <atomic>
-#include <chrono>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace {
@@ -102,7 +100,7 @@ void slow_log(ebisu_logger_t* self, ebisu_log_level_t, const char*, va_list)
     SlowLogger* logger = EBISU_CONTAINER_OF(self, SlowLogger, base);
     logger->started = true;
     if (logger->sleep_ms > 0) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(logger->sleep_ms));
+        test_tasks::sleep_ms(logger->sleep_ms);
     }
     ++logger->count;
     logger->done = true;
@@ -195,7 +193,7 @@ TEST_CASE("A level filter's level is set while other tasks log through it") {
     std::atomic<bool> stop(false);
     const int count = 4;
     std::atomic<long> logged[count];
-    std::vector<std::thread> tasks;
+    std::vector<test_tasks::thread> tasks;
     for (int t = 0; t < count; ++t) {
         logged[t] = 0;
         tasks.emplace_back([&filter, &stop, &logged, t] {
@@ -206,7 +204,7 @@ TEST_CASE("A level filter's level is set while other tasks log through it") {
                 // valgrind runs one thread at a time and hands over unfairly,
                 // and tasks that never let go kept the case's own from running
                 // for minutes.
-                std::this_thread::yield();
+                test_tasks::yield();
             }
         });
     }
@@ -223,12 +221,12 @@ TEST_CASE("A level filter's level is set while other tasks log through it") {
     }
     for (int t = 0; t < count; ++t) {
         for (int i = 0; i < 3000 && logged[t] < since[t] + 2; ++i) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            test_tasks::sleep_ms(10);
         }
         CHECK(logged[t] >= since[t] + 2);
     }
     int before = target.count;
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    test_tasks::sleep_ms(100);
     stop = true;
     for (auto& task : tasks) {
         task.join();
@@ -263,33 +261,33 @@ TEST_CASE("A slot's change returns once no message goes to the logger it held") 
     ebisu_log_slot_init(&slot, &lock.base);
     ebisu_log_slot_set(&slot, &slow.base);
 
-    std::thread task([&slot] { ebisu_log(&slot.base, EBISU_LOG_INFO, "%s", "slow"); });
+    test_tasks::thread task([&slot] { ebisu_log(&slot.base, EBISU_LOG_INFO, "%s", "slow"); });
     while (!slow.started) {
-        std::this_thread::yield();
+        test_tasks::yield();
     }
     CHECK(ebisu_log_slot_set(&slot, &next.base) == &slow.base);
     CHECK(slow.done);
     task.join();
 
     std::atomic<bool> stop(false);
-    std::vector<std::thread> tasks;
+    std::vector<test_tasks::thread> tasks;
     for (int t = 0; t < 4; ++t) {
         tasks.emplace_back([&slot, &stop] {
             while (!stop) {
                 ebisu_log(&slot.base, EBISU_LOG_INFO, "%s", "busy");
                 // As the level filter's tasks do, lets the others run.
-                std::this_thread::yield();
+                test_tasks::yield();
             }
         });
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    test_tasks::sleep_ms(20);
     SlowLogger last;
     CHECK(ebisu_log_slot_set(&slot, &last.base) == &next.base);
     int after = next.count;
     // The tasks' messages go to the new logger, once they are run: a busy
     // machine may leave them waiting longer than any fixed time.
     for (int i = 0; i < 3000 && last.count == 0; ++i) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        test_tasks::sleep_ms(10);
     }
     stop = true;
     for (auto& t : tasks) {

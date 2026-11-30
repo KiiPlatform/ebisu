@@ -1,7 +1,7 @@
 #include "catch_amalgamated.hpp"
 #include "kii.h"
 #include "picojson.h"
-#include "http_script.h"
+#include "test_http_script.h"
 #include "test_callbacks.h"
 
 #include <deque>

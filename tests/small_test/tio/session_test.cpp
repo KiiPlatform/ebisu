@@ -2,8 +2,8 @@
 #include "tio.h"
 #include "tio_impl.h"
 #include "command_parser.h"
-#include "http_script.h"
-#include "task_needs.h"
+#include "test_http_script.h"
+#include "test_task_needs.h"
 
 #include <string>
 #include <vector>

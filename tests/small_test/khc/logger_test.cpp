@@ -1,6 +1,6 @@
 #include "catch_amalgamated.hpp"
 #include <khc.h>
-#include "http_script.h"
+#include "test_http_script.h"
 #include <string>
 #include <utility>
 #include <vector>

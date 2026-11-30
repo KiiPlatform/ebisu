@@ -1,7 +1,7 @@
 #include "catch_amalgamated.hpp"
 #include "khc.h"
 #include "khc_impl.h"
-#include "http_script.h"
+#include "test_http_script.h"
 
 #include <string>
 #include <string.h>

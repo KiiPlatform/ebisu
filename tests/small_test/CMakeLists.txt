@@ -129,17 +129,17 @@ if(EBISU_TEST_CLIENTS)
 endif()
 
 set(jkii_test_sources
-    jkii/src/jkii_double_test.cpp
-    jkii/src/jkii_escape_test.cpp
-    jkii/src/jkii_find_test.cpp
-    jkii/src/jkii_lines_test.cpp
-    jkii/src/jkii_primitive_test.cpp
-    jkii/src/jkii_read_test.cpp
-    jkii/src/jkii_test.cpp
-    jkii/src/jkii_unescape_test.cpp
-    jkii/src/jkii_writer_test.cpp
+    jkii/jkii_double_test.cpp
+    jkii/jkii_escape_test.cpp
+    jkii/jkii_find_test.cpp
+    jkii/jkii_lines_test.cpp
+    jkii/jkii_primitive_test.cpp
+    jkii/jkii_read_test.cpp
+    jkii/jkii_test.cpp
+    jkii/jkii_unescape_test.cpp
+    jkii/jkii_writer_test.cpp
     # An application's own coreJSON, beside jkii's.
-    jkii/src/app_core_json_test.cpp
+    jkii/app_core_json_test.cpp
     ${PROJECT_SOURCE_DIR}/jkii/libs/coreJSON/core_json.c)
 
 ebisu_add_test_suite(small_test_jkii
@@ -180,7 +180,7 @@ if(EBISU_STRTOD)
     ebisu_add_test_suite(small_test_jkii_strtod_without_errno
         LABEL small
         WORKING_DIR ${CMAKE_CURRENT_SOURCE_DIR}/jkii
-        SOURCES jkii/strtod_without_errno_test.cpp jkii/src/jkii_double_test.cpp
+        SOURCES jkii/strtod_without_errno_test.cpp jkii/jkii_double_test.cpp
         LINK ebisu_jkii_strtod_without_errno_objs ebisu_core_objs)
 endif()
 

@@ -2,7 +2,7 @@
 #include "tio.h"
 #include "command_parser.h"
 #include "jkii.h"
-#include "http_script.h"
+#include "test_http_script.h"
 #include "test_callbacks.h"
 #include <memory>
 #include <string>

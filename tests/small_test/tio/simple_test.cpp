@@ -1,5 +1,5 @@
 #include "catch_amalgamated.hpp"
-#include "task_needs.h"
+#include "test_task_needs.h"
 #include "tio.h"
 #include "ebisu_server_clock.h"
 
