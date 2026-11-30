@@ -44,7 +44,10 @@ runs:
     # downloads with them. A download that stalls for 30 seconds goes to the
     # next mirror, rather than after the default two minutes. autoclean then
     # drops the packages no list has any more, superseded by newer ones, so
-    # that a cache that starts from another doesn't keep growing.
+    # that a cache that starts from another doesn't keep growing. A runner
+    # once had no Ubuntu archive among apt's sources, only the image's other
+    # repositories, so that no package of Ubuntu's could be found: where no
+    # list has base-files, the job adds Ubuntu's archive, and updates again.
     - name: Install the packages
       id: install
       shell: bash
@@ -62,6 +65,24 @@ runs:
              -o Acquire::https::Timeout=30)
         if [ "$UPDATE" = true ]; then
           "${apt[@]}" update
+          if [ -z "$(apt-cache madison base-files)" ]; then
+            echo "::warning::apt's sources have no Ubuntu archive: adding it"
+            . /etc/os-release
+            printf '%s\n' \
+                'Types: deb' \
+                'URIs: http://archive.ubuntu.com/ubuntu' \
+                "Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-backports" \
+                'Components: main restricted universe multiverse' \
+                'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+                '' \
+                'Types: deb' \
+                'URIs: http://security.ubuntu.com/ubuntu' \
+                "Suites: $VERSION_CODENAME-security" \
+                'Components: main restricted universe multiverse' \
+                'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' |
+              sudo tee /etc/apt/sources.list.d/ubuntu-archive.sources > /dev/null
+            "${apt[@]}" update
+          fi
         fi
         "${apt[@]}" install $OPTIONS $PACKAGES
         "${apt[@]}" autoclean
