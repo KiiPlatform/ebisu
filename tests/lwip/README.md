@@ -19,9 +19,11 @@ builds them. CTest runs the program.
   list, and an address as written, which it takes without asking; and, in
   configuration b, IPv6.
 - **Receives**: one that times out says so, and leaves the connection as it
-  was; a peer's close is the end of the stream; a reset is a failure, but in
-  lwIP 2.0, whose receive takes it for the end of the stream, and a send after
-  it fails; so does a send to a peer that has gone.
+  was; a peer's close is the end of the stream; a reset is a failure, and so
+  is a send to a peer that has gone. The server resets a connection by
+  aborting it in lwIP's core: a close with `SO_LINGER`'s timeout at 0 resets
+  nothing in lwIP 1.4, which has no `SO_LINGER`, and in 2.0 only a connection
+  with data left to send.
 - **`recv_wait`**: it waits for its timeout with nothing arriving, not at all
   for 0, and not for data or the end of the stream.
 - **Failures to connect**: a host that doesn't resolve, with

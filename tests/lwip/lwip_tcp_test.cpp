@@ -253,19 +253,8 @@ TEST_CASE( "The lwIP socket says a peer reset the connection" ) {
     ebisu_sock_code_t code = EBISU_SOCK_OK;
     CHECK( c.receive(16, &code).empty() );
     long detail = 0;
-#if LWIP_VERSION_MAJOR == 2 && LWIP_VERSION_MINOR == 0
-    // lwIP 2.0's receive takes a reset for the end of the stream, and the
-    // sends after it fail.
-    REQUIRE( code == EBISU_SOCK_OK );
-    const std::string data(1024, 'y');
-    for (int i = 0; i < 100 && code == EBISU_SOCK_OK; ++i) {
-        code = c.ops->send(&c.sock.base, data.data(), data.size(), &sent);
-    }
-    REQUIRE( code == EBISU_SOCK_FAIL );
-#else
     REQUIRE( code == EBISU_SOCK_FAIL );
     CHECK_FALSE( c.ops->recv_timed_out(&c.sock.base) );
-#endif
     CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_CLOSED );
     INFO( "errno " << detail );
     CHECK( is_gone(detail) );
@@ -287,15 +276,10 @@ TEST_CASE( "The lwIP socket says a peer reset the connection while it received" 
     resetter.join();
     CHECK( got.empty() );
     long detail = 0;
-#if LWIP_VERSION_MAJOR == 2 && LWIP_VERSION_MINOR == 0
-    // lwIP 2.0's receive takes a reset for the end of the stream, as above.
-    CHECK( code == EBISU_SOCK_OK );
-#else
     CHECK( code == EBISU_SOCK_FAIL );
     CHECK( c.last_error(&detail) == EBISU_SOCK_ERROR_CLOSED );
     INFO( "errno " << detail );
     CHECK( is_gone(detail) );
-#endif
 }
 
 TEST_CASE( "The lwIP socket's send to a peer that has gone fails" ) {
