@@ -10,8 +10,11 @@ and ebisu with its own, as an application builds them, and the board's support
 is the [FreeRTOS sample's](../../tio/freertos-sample/board/board.h).
 
 - **The suites:** core, khc, kii, jkii, jkii without `strtod()`, and tio, those
-  tests/small_test has for every platform. Its others test the POSIX, Win32
-  and mbedTLS ports and the loggers, which aren't built for the board.
+  tests/small_test has for every platform, and the system's, on the FreeRTOS
+  port's system: the tasks it runs, the locks it makes, and its delays, by its
+  own clock, the kernel's ticks, as there is no other here to time them by. Its
+  others test the POSIX, Win32 and mbedTLS ports and the loggers, which aren't
+  built for the board.
 - **Left out:** `core/log_test.cpp` and `kii/session_test.cpp`, which run
   `std::thread`s, which newlib's C++ library hasn't. [CMakeLists.txt](CMakeLists.txt)
   lists them, and why.
@@ -36,7 +39,8 @@ is the [FreeRTOS sample's](../../tio/freertos-sample/board/board.h).
 Each suite prints how much of its task's stack, 256 KB, it never used. They
 take about 90 seconds in QEMU, 70 of them core's checks of every day to the
 year 9999, in 64-bit arithmetic on a 32-bit processor. FreeRTOS-Kernel is
-V11.3.3, the latest: the suites ask nothing of it but a task.
+V11.3.3, the latest: the suites ask nothing of it but tasks and, the system's,
+mutexes.
 
 With CMake, the Arm GNU toolchain, newlib and its C++ library, and QEMU (on
 Ubuntu, `cmake gcc-arm-none-eabi libnewlib-arm-none-eabi
