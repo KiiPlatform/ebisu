@@ -497,13 +497,18 @@ class Test:
         into the step and the rest. With stderr, what it writes there is in the
         output too. With gated, its lookups of gated_host()s are held back.
         Killed after timeout seconds, it fails the checks of the steps it
-        didn't finish, rather than stop the test."""
+        didn't finish, rather than stop the test. A run that came to no step
+        at all says how it ended, and what it wrote to stderr: on CI, one
+        under wine printed nothing, once, and said nothing of why."""
         env = self.gated_env if gated else self.env
         try:
-            out = subprocess.run(self.command + [host, str(port), str(to_recv)] + list(steps),
+            run = subprocess.run(self.command + [host, str(port), str(to_recv)] + list(steps),
                                  env=env, stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT if stderr else subprocess.DEVNULL,
-                                 text=True, timeout=timeout).stdout
+                                 stderr=subprocess.STDOUT if stderr else subprocess.PIPE,
+                                 text=True, timeout=timeout)
+            out = run.stdout
+            if not any(line.startswith('STEP ') for line in out.replace('\r', '').splitlines()):
+                out += '\nno step, exit status %d, stderr: %r\n' % (run.returncode, run.stderr or '')
         except subprocess.TimeoutExpired as e:
             out = e.stdout.decode() if isinstance(e.stdout, bytes) else e.stdout or ''
             out += '\nkilled after %d s\n' % timeout
