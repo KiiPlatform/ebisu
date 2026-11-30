@@ -82,6 +82,12 @@ typedef struct ebisu_winhttp_http_t {
  * and WinHTTP's documentation has it never done to a synchronous one, as the
  * client's are.
  *
+ * The client takes no asynchronous session, which would let it end a request
+ * at its timeout. Where a request has to end then, khc over the Schannel
+ * socket does as long as it waits for the server: it waits with the socket's
+ * recv_wait, and ends the request within a turn of 100 milliseconds of its
+ * timeout, as khc_set_timeout_ms() has it.
+ *
  * \param [out] http The client.
  * \param [in] session The session, from WinHttpOpen() without
  * WINHTTP_FLAG_ASYNC, which has to outlive the client. The application closes
