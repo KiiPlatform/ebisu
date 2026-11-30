@@ -3,7 +3,7 @@
 // as it does without one. The rest of kii's tests run against the same build.
 #include "catch_amalgamated.hpp"
 #include "kii.h"
-#include "http_script.h"
+#include "test_http_script.h"
 
 #include <string>
 #include <string.h>

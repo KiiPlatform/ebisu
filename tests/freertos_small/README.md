@@ -15,9 +15,10 @@ is the [FreeRTOS sample's](../../tio/freertos-sample/board/board.h).
   own clock, the kernel's ticks, as there is no other here to time them by. Its
   others test the POSIX, Win32 and mbedTLS ports and the loggers, which aren't
   built for the board.
-- **Left out:** `core/log_test.cpp` and `kii/session_test.cpp`, which run
-  `std::thread`s, which newlib's C++ library hasn't. [CMakeLists.txt](CMakeLists.txt)
-  lists them, and why.
+- **Tasks:** the suites that run work on several tasks at once, core's logging
+  and kii's sessions, run it on FreeRTOS's, as
+  [tests/test_tasks.h](../test_tasks.h) has them, as newlib's C++ library has no
+  `std::thread`.
 - **Catch's `main()`** is renamed, and called in the suite's task with the
   arguments QEMU has for it, through semihosting, the first of them the
   suite's name, then `--colour-mode none`: Catch can't tell semihosting's

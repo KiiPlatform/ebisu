@@ -1,15 +1,14 @@
 #include "catch_amalgamated.hpp"
 #include "kii.h"
 #include "kii_mqtt_task.h"
-#include "http_script.h"
+#include "test_http_script.h"
 #include "kmqtt.h"
+#include "test_tasks.h"
 #include <ebisu_retry.h>
 
 #include <atomic>
-#include <mutex>
 #include <set>
 #include <string>
-#include <thread>
 #include <vector>
 #include <string.h>
 
@@ -2000,15 +1999,11 @@ namespace {
 // A lock that is one, for tasks that really run at once. The system's
 // monotonic clock stays at 0.
 struct SharedPlatform {
-    std::mutex mutex;
     std::atomic<int> refreshes;
     std::vector<kii_author_t> updates;
-    khct::cb::LockCtx lock;
+    test_tasks::ebisu_lock lock;
     khct::cb::SystemCtx system;
-    SharedPlatform() : refreshes(0) {
-        lock.on_lock = [this] { mutex.lock(); };
-        lock.on_unlock = [this] { mutex.unlock(); };
-    }
+    SharedPlatform() : refreshes(0) {}
 };
 
 void cb_shared_updated(const kii_author_t* author, void* userdata) {
@@ -2025,7 +2020,7 @@ std::string serve(SharedPlatform* platform, const std::string& request) {
         return INVALID_GRANT;
     }
     // Let the other task in between.
-    std::this_thread::yield();
+    test_tasks::yield();
     if (contains(request, "Authorization: Bearer at2\r\n")) {
         return contains(request, ENDPOINT_LINE) ? endpoint("user2") : DONE;
     }
@@ -2040,7 +2035,7 @@ TEST_CASE( "Tasks refused at the same time renew the token once" ) {
         SharedPlatform platform;
         kii_session_t session;
         kii_session_init(&session);
-        kii_session_set_lock(&session, platform.lock.get());
+        kii_session_set_lock(&session, &platform.lock.base);
         kii_session_set_system(&session, platform.system.system());
         kii_session_set_cb_author_updated(&session, cb_shared_updated, &platform);
         kii_author_t author = make_author("th.1", "at1", "rt1");
@@ -2060,17 +2055,17 @@ TEST_CASE( "Tasks refused at the same time renew the token once" ) {
 
         kii_code_t put_res = KII_ERR_FAIL;
         std::atomic<int> ready(0);
-        std::thread mqtt([&] {
+        test_tasks::thread mqtt([&] {
             ++ready;
             while (ready < 2) {
-                std::this_thread::yield();
+                test_tasks::yield();
             }
             _mqtt_state_get_endpoint(&state);
         });
-        std::thread update([&] {
+        test_tasks::thread update([&] {
             ++ready;
             while (ready < 2) {
-                std::this_thread::yield();
+                test_tasks::yield();
             }
             put_res = updater.put(BODY);
         });

@@ -3,7 +3,7 @@
 #include "ebisu_http_date_impl.h"
 #include "ebisu_time.h"
 #include "ebisu_version.h"
-#include "http_script.h"
+#include "test_http_script.h"
 
 #include <string>
 #include <stdio.h>

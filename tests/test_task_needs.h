@@ -1,9 +1,9 @@
-#ifndef EBISU_TESTS_TASK_NEEDS_H
-#define EBISU_TESTS_TASK_NEEDS_H
+#ifndef EBISU_TEST_TASK_NEEDS_H
+#define EBISU_TEST_TASK_NEEDS_H
 
 #include "kii.h"
-#include "http_script.h"
-#include "mqtt_ctx.h"
+#include "test_http_script.h"
+#include "test_mqtt_ctx.h"
 
 namespace khct {
 

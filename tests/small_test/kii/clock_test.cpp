@@ -4,7 +4,7 @@
 #include "ebisu_server_clock.h"
 #include "ebisu_version.h"
 #include "ebisu_time.h"
-#include "http_script.h"
+#include "test_http_script.h"
 #include "test_callbacks.h"
 
 #include <cstdio>

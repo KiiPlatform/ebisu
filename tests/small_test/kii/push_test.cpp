@@ -1,6 +1,6 @@
 #include "catch_amalgamated.hpp"
 #include "kii.h"
-#include "http_script.h"
+#include "test_http_script.h"
 #include "test_callbacks.h"
 
 #include <cstdio>

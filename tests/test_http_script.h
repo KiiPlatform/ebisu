@@ -1,5 +1,5 @@
-#ifndef EBISU_TESTS_HTTP_SCRIPT_H
-#define EBISU_TESTS_HTTP_SCRIPT_H
+#ifndef EBISU_TEST_HTTP_SCRIPT_H
+#define EBISU_TEST_HTTP_SCRIPT_H
 
 #include "khc.h"
 #include "test_callbacks.h"

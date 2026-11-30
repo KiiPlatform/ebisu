@@ -103,6 +103,12 @@ inline void sleep_ms(unsigned int ms)
 {
     vTaskDelay(pdMS_TO_TICKS(ms) > 0 ? pdMS_TO_TICKS(ms) : 1);
 }
+
+// Lets another task of the same priority run.
+inline void yield()
+{
+    taskYIELD();
+}
 #else
 typedef std::thread thread;
 typedef std::mutex mutex;
@@ -111,6 +117,11 @@ typedef std::chrono::steady_clock steady_clock;
 inline void sleep_ms(unsigned int ms)
 {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
+
+inline void yield()
+{
+    std::this_thread::yield();
 }
 #endif
 
