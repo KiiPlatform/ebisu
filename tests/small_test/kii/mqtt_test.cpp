@@ -3001,26 +3001,6 @@ TEST_CASE( "kii_enable_insecure_mqtt test" ) {
     REQUIRE( call_connect == 1 );
 }
 
-// Stands in for the platform's task creation: records the call and returns
-// the result the test chose.
-struct TaskCreateCtx {
-    ebisu_task_code_t result;
-    int calls;
-    std::string name;
-    void* entry_param;
-    EBISU_TASK_ENTRY entry;
-};
-
-static ebisu_task_code_t mock_task_create(const char* name, EBISU_TASK_ENTRY entry, void* entry_param, void* userdata)
-{
-    TaskCreateCtx* ctx = (TaskCreateCtx*)userdata;
-    ++ctx->calls;
-    ctx->name = name;
-    ctx->entry_param = entry_param;
-    ctx->entry = entry;
-    return ctx->result;
-}
-
 // The task-create callback is what starts the MQTT task, so its result is
 // whether push is running. kii_start_push_task() ignored it and returned
 // KII_ERR_OK even when no task had been created, and called through the
@@ -3317,27 +3297,23 @@ TEST_CASE( "kii_start_push_task reports a task it could not create" ) {
     khct::set_push_needs(&kii, buff, sizeof(buff));
 
     SECTION("task created") {
-        TaskCreateCtx ctx = { EBISU_TASK_OK, 0 };
+        khct::cb::TaskCreations tasks;
         khct::cb::SystemCtx kii_sys;
-        kii_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-            return mock_task_create(name, entry, entry_param, &ctx);
-        };
+        kii_sys.on_task_create = tasks.creator();
         kii_set_system(&kii, kii_sys.system());
         CHECK( kii_start_push_task(&kii, 300) == KII_ERR_OK );
-        CHECK( ctx.calls == 1 );
-        CHECK( ctx.name == KII_TASK_NAME_MQTT );
-        CHECK( ctx.entry_param == &kii );
+        CHECK( tasks.calls == 1 );
+        CHECK( tasks.name == KII_TASK_NAME_MQTT );
+        CHECK( tasks.entry_param == &kii );
     }
 
     SECTION("task not created") {
-        TaskCreateCtx ctx = { EBISU_TASK_FAIL, 0 };
+        khct::cb::TaskCreations tasks(EBISU_TASK_FAIL);
         khct::cb::SystemCtx kii_sys;
-        kii_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-            return mock_task_create(name, entry, entry_param, &ctx);
-        };
+        kii_sys.on_task_create = tasks.creator();
         kii_set_system(&kii, kii_sys.system());
         CHECK( kii_start_push_task(&kii, 300) == KII_ERR_CREATE_TASK );
-        CHECK( ctx.calls == 1 );
+        CHECK( tasks.calls == 1 );
     }
 
     SECTION("no task-create callback") {
@@ -3354,11 +3330,9 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
     khct::set_push_needs(&kii, buff, sizeof(buff));
     khct::cb::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
-    TaskCreateCtx ctx = { EBISU_TASK_OK, 0 };
+    khct::cb::TaskCreations tasks;
     khct::cb::SystemCtx kii_sys;
-    kii_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-        return mock_task_create(name, entry, entry_param, &ctx);
-    };
+    kii_sys.on_task_create = tasks.creator();
     kii_set_system(&kii, kii_sys.system());
     mqtt_ctx.set_system(kii_sys.system());
     khct::cb::HttpCtx http_ctx;
@@ -3393,7 +3367,7 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
         INFO("left out " << c.left_out);
         c.unset();
         CHECK( kii_start_push_task(&kii, 300) == KII_ERR_FAIL );
-        CHECK( ctx.calls == 0 );
+        CHECK( tasks.calls == 0 );
         kii = complete;
         kii_sys.ops = sys_ops;
         http_ctx.http_ops = http_ops;
@@ -3402,7 +3376,7 @@ TEST_CASE( "kii_start_push_task needs what the task uses" ) {
     }
 
     CHECK( kii_start_push_task(&kii, 300) == KII_ERR_OK );
-    CHECK( ctx.calls == 1 );
+    CHECK( tasks.calls == 1 );
 }
 
 static bool stop_task(void*, void*) {
@@ -3427,23 +3401,21 @@ TEST_CASE( "kii_start_push_task refuses while its task is running" ) {
     kii_init(&kii);
     khct::set_push_needs(&kii, buff, sizeof(buff));
     kii_set_cb_task_continue(&kii, stop_task, NULL);
-    TaskCreateCtx ctx = { EBISU_TASK_OK, 0 };
+    khct::cb::TaskCreations tasks;
     khct::cb::SystemCtx kii_sys;
-    kii_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-        return mock_task_create(name, entry, entry_param, &ctx);
-    };
+    kii_sys.on_task_create = tasks.creator();
     kii_set_system(&kii, kii_sys.system());
 
     SECTION("until it has ended") {
         REQUIRE( kii_start_push_task(&kii, 300) == KII_ERR_OK );
 
         CHECK( kii_start_push_task(&kii, 60) == KII_ERR_FAIL );
-        CHECK( ctx.calls == 1 );
+        CHECK( tasks.calls == 1 );
         CHECK( kii._keep_alive_interval == 300 );
 
-        ctx.entry(ctx.entry_param);
+        tasks.entry(tasks.entry_param);
         CHECK( kii_start_push_task(&kii, 60) == KII_ERR_OK );
-        CHECK( ctx.calls == 2 );
+        CHECK( tasks.calls == 2 );
         CHECK( kii._keep_alive_interval == 60 );
     }
 
@@ -3452,16 +3424,16 @@ TEST_CASE( "kii_start_push_task refuses while its task is running" ) {
         kii_set_cb_task_exit(&kii, restart_on_exit, &restart);
         REQUIRE( kii_start_push_task(&kii, 300) == KII_ERR_OK );
 
-        ctx.entry(ctx.entry_param);
+        tasks.entry(tasks.entry_param);
         CHECK( restart.result == KII_ERR_OK );
-        CHECK( ctx.calls == 2 );
+        CHECK( tasks.calls == 2 );
     }
 
     SECTION("but not after a task that could not be created") {
-        ctx.result = EBISU_TASK_FAIL;
+        tasks.result = EBISU_TASK_FAIL;
         REQUIRE( kii_start_push_task(&kii, 300) == KII_ERR_CREATE_TASK );
 
-        ctx.result = EBISU_TASK_OK;
+        tasks.result = EBISU_TASK_OK;
         CHECK( kii_start_push_task(&kii, 300) == KII_ERR_OK );
     }
 
@@ -3636,12 +3608,6 @@ TEST_CASE( "An MQTT endpoint without the obsolete TTL is an endpoint" ) {
     }
 }
 
-static ebisu_task_code_t count_task_create(const char* name, EBISU_TASK_ENTRY entry, void* entry_param, void* userdata)
-{
-    ++*(int*)userdata;
-    return EBISU_TASK_OK;
-}
-
 // CONNECT carries the keep-alive in 16 bits, and it was written there with no
 // check, so 70000 reached the broker as 4464 while the task pinged every 70000
 // seconds, and the broker dropped the connection in between.
@@ -3656,11 +3622,9 @@ TEST_CASE( "MQTT keep-alive interval range" ) {
     khct::cb::MqttCtx mqtt_ctx(1);
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
-    int call_task_create = 0;
+    khct::cb::TaskCreations tasks;
     khct::cb::SystemCtx kii_sys;
-    kii_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-        return count_task_create(name, entry, entry_param, &call_task_create);
-    };
+    kii_sys.on_task_create = tasks.creator();
     kii_set_system(&kii, kii_sys.system());
     mqtt_ctx.set_system(kii_sys.system());
 
@@ -3683,9 +3647,9 @@ TEST_CASE( "MQTT keep-alive interval range" ) {
 
         for (const auto& c : cases) {
             INFO("keep-alive " << c.interval);
-            call_task_create = 0;
+            tasks.calls = 0;
             CHECK( kii_start_push_task(&kii, c.interval) == KII_ERR_OK );
-            CHECK( call_task_create == 1 );
+            CHECK( tasks.calls == 1 );
             // The callback runs no task, which would have said so when it ended.
             kii._push_task_running = false;
 
@@ -3715,9 +3679,9 @@ TEST_CASE( "MQTT keep-alive interval range" ) {
         for (uint32_t interval : intervals) {
             INFO("keep-alive " << interval);
             kii._keep_alive_interval = 300;
-            call_task_create = 0;
+            tasks.calls = 0;
             CHECK( kii_start_push_task(&kii, interval) == KII_ERR_FAIL );
-            CHECK( call_task_create == 0 );
+            CHECK( tasks.calls == 0 );
             CHECK( kii._keep_alive_interval == 300 );
         }
     }
@@ -3736,11 +3700,9 @@ TEST_CASE( "The push task ends when its MQTT client refuses to connect" ) {
     khct::cb::MqttCtx mqtt_ctx;
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
-    int call_task_create = 0;
+    khct::cb::TaskCreations tasks;
     khct::cb::SystemCtx sys;
-    sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-        return count_task_create(name, entry, entry_param, &call_task_create);
-    };
+    sys.on_task_create = tasks.creator();
     kii_set_system(&kii, sys.system());
     mqtt_ctx.set_system(sys.system());
     int connects = 0;
@@ -3765,7 +3727,7 @@ TEST_CASE( "The push task ends when its MQTT client refuses to connect" ) {
     }
 
     REQUIRE( kii_start_mqtt_task_with_endpoint(&kii, &endpoint, 300) == KII_ERR_OK );
-    CHECK( call_task_create == 1 );
+    CHECK( tasks.calls == 1 );
     // The callback runs no task, which would have said so when it ended.
     kii._push_task_running = false;
 

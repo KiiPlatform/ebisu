@@ -1164,22 +1164,6 @@ TEST_CASE( "The OpenSSL socket tries each of the host's addresses" ) {
 
 namespace {
 
-// A loopback port nothing listens on: one just bound and let go.
-uint16_t closed_port()
-{
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    REQUIRE( fd >= 0 );
-    struct sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    REQUIRE( bind(fd, (struct sockaddr*)&addr, sizeof(addr)) == 0 );
-    socklen_t len = sizeof(addr);
-    REQUIRE( getsockname(fd, (struct sockaddr*)&addr, &len) == 0 );
-    close(fd);
-    return ntohs(addr.sin_port);
-}
-
 ebisu_sock_error_t last_error(ebisu_openssl_socket_t* sock, long* detail)
 {
     REQUIRE( sock->base.ops->last_error != nullptr );
@@ -1722,7 +1706,9 @@ extern "C" int getaddrinfo(const char* host, const char* service,
 // getaddrinfo() can't be stopped, and the next connect started another: where
 // the name servers didn't answer, each connect left a thread waiting.
 TEST_CASE( "The OpenSSL socket doesn't look a host up again while a lookup of it runs" ) {
-    const uint16_t port = closed_port();
+    const test_sockets::refusing_port refusing;
+    REQUIRE( refusing.s != test_sockets::no_socket );
+    const uint16_t port = refusing.port;
     ClosedGate gate;
     const int before = gate.lookups();
     ebisu_openssl_socket_t sock;
@@ -1754,7 +1740,9 @@ TEST_CASE( "The OpenSSL socket doesn't look a host up again while a lookup of it
 }
 
 TEST_CASE( "OpenSSL sockets waiting on a running lookup take its addresses when it ends" ) {
-    const uint16_t port = closed_port();
+    const test_sockets::refusing_port refusing;
+    REQUIRE( refusing.s != test_sockets::no_socket );
+    const uint16_t port = refusing.port;
     ClosedGate gate;
     const int before = gate.lookups();
     ebisu_openssl_socket_t first;

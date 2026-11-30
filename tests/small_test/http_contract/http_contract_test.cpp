@@ -325,19 +325,6 @@ private:
 };
 
 // A port nobody listens on, as far as anything here knows.
-uint16_t closed_port() {
-    start_sockets();
-    socket_t fd = socket(AF_INET, SOCK_STREAM, 0);
-    sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    bind(fd, (sockaddr*)&addr, sizeof(addr));
-    address_size_t len = sizeof(addr);
-    getsockname(fd, (sockaddr*)&addr, &len);
-    close_socket(fd);
-    return ntohs(addr.sin_port);
-}
 
 // A server that isn't TLS's: it writes text to the first connection as soon
 // as it is made, whatever comes, then reads until the client closes it.
@@ -1018,7 +1005,9 @@ TEMPLATE_LIST_TEST_CASE( "An HTTP client says why a request failed", "[http]", C
     ebisu_http_response_t out;
 
     SECTION("no connection") {
-        CHECK( perform(client.http(), request("GET", "/", closed_port()), taken, &out) ==
+        refusing_port refusing;
+        REQUIRE( refusing.s != no_socket );
+        CHECK( perform(client.http(), request("GET", "/", refusing.port), taken, &out) ==
                 EBISU_HTTP_ERR_CONNECT );
         CHECK( out.sock_error == EBISU_SOCK_ERROR_CONNECT );
         // As the system's sockets give it, where the client can tell.

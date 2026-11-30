@@ -7,6 +7,9 @@
 #ifndef EBISU_TEST_TASKS_H
 #define EBISU_TEST_TASKS_H
 
+#include <ebisu_object.h>
+#include <ebisu_system.h>
+
 #include <chrono>
 #include <functional>
 #include <utility>
@@ -122,6 +125,25 @@ public:
 
 private:
     M& m_;
+};
+
+// An ebisu_lock_t of the test's own, over a mutex, as an application has one
+// of its system's.
+struct ebisu_lock {
+    ebisu_lock_t base;
+    mutex m;
+
+    ebisu_lock() : base{ ops() } {}
+    ebisu_lock(const ebisu_lock&) = delete;
+    ebisu_lock& operator=(const ebisu_lock&) = delete;
+
+private:
+    static void acquire(ebisu_lock_t* self) { EBISU_CONTAINER_OF(self, ebisu_lock, base)->m.lock(); }
+    static void release(ebisu_lock_t* self) { EBISU_CONTAINER_OF(self, ebisu_lock, base)->m.unlock(); }
+    static const ebisu_lock_ops_t* ops() {
+        static const ebisu_lock_ops_t o = { acquire, release };
+        return &o;
+    }
 };
 
 } // namespace test_tasks

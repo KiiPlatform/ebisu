@@ -109,12 +109,6 @@ static bool no_action(tio_action_t*, tio_action_err_t*, tio_action_result_data_t
     return true;
 }
 
-static ebisu_task_code_t count_task_create(const char* name, EBISU_TASK_ENTRY entry, void* entry_param, void* userdata)
-{
-    ++*(int*)userdata;
-    return EBISU_TASK_OK;
-}
-
 // MQTT carries a keep-alive of at most 65535 seconds. tio takes it as a
 // uint32_t rather than a uint16_t, so a larger one arrives whole at
 // tio_handler_start() to be turned away, rather than cut down at the call.
@@ -150,20 +144,18 @@ TEST_CASE( "tio_handler_start keep-alive range" ) {
     tio_handler_t handler;
     tio_handler_init(&handler);
     khct::set_push_needs(&handler._kii, buff, sizeof(buff));
-    int call_task_create = 0;
+    khct::cb::TaskCreations tasks;
     khct::cb::SystemCtx handler_sys;
-    handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-        return count_task_create(name, entry, entry_param, &call_task_create);
-    };
+    handler_sys.on_task_create = tasks.creator();
     tio_handler_set_system(&handler, handler_sys.system());
     tio_author_t author = {};
 
     for (uint32_t interval : { (uint32_t)0, (uint32_t)300, (uint32_t)65535 }) {
         INFO("keep-alive " << interval);
-        call_task_create = 0;
+        tasks.calls = 0;
         tio_handler_set_keep_alive_interval(&handler, interval);
         CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_OK );
-        CHECK( call_task_create == 1 );
+        CHECK( tasks.calls == 1 );
         CHECK( handler._kii._keep_alive_interval == interval );
         // The callback runs no task, which would have said so when it ended.
         handler._kii._push_task_running = false;
@@ -171,10 +163,10 @@ TEST_CASE( "tio_handler_start keep-alive range" ) {
 
     for (uint32_t interval : { (uint32_t)65536, (uint32_t)70000, UINT32_MAX }) {
         INFO("keep-alive " << interval);
-        call_task_create = 0;
+        tasks.calls = 0;
         tio_handler_set_keep_alive_interval(&handler, interval);
         CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_FAIL );
-        CHECK( call_task_create == 0 );
+        CHECK( tasks.calls == 0 );
     }
 }
 
@@ -188,33 +180,17 @@ TEST_CASE( "tio_handler_start leaves the receive timeout to the MQTT client" ) {
     khct::set_push_needs(&handler._kii, buff, sizeof(buff));
     khct::cb::MqttCtx mqtt_ctx(300);
     tio_handler_set_mqtt(&handler, mqtt_ctx.mqtt());
-    int call_task_create = 0;
+    khct::cb::TaskCreations tasks;
     khct::cb::SystemCtx handler_sys;
-    handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-        return count_task_create(name, entry, entry_param, &call_task_create);
-    };
+    handler_sys.on_task_create = tasks.creator();
     tio_handler_set_system(&handler, handler_sys.system());
     tio_author_t author = {};
     strcpy(author.author_id, "th.1");
 
     REQUIRE( handler._keep_alive_interval == 300 );
     CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_OK );
-    CHECK( call_task_create == 1 );
+    CHECK( tasks.calls == 1 );
     CHECK( std::string(handler._kii._author.author_id) == "th.1" );
-}
-
-// Stands in for the platform's task creation: counts the calls and returns the
-// result the test chose.
-struct TaskCreateCtx {
-    ebisu_task_code_t result;
-    int calls;
-};
-
-static ebisu_task_code_t mock_task_create(const char* name, EBISU_TASK_ENTRY entry, void* entry_param, void* userdata)
-{
-    TaskCreateCtx* ctx = (TaskCreateCtx*)userdata;
-    ++ctx->calls;
-    return ctx->result;
 }
 
 // tio_handler_start() returns what kii_start_push_task() does, which was
@@ -243,25 +219,21 @@ TEST_CASE( "tio_handler_start reports a task it could not create" ) {
     tio_author_t author = {};
 
     SECTION("task created") {
-        TaskCreateCtx ctx = { EBISU_TASK_OK, 0 };
+        khct::cb::TaskCreations tasks;
         khct::cb::SystemCtx handler_sys;
-        handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-            return mock_task_create(name, entry, entry_param, &ctx);
-        };
+        handler_sys.on_task_create = tasks.creator();
         tio_handler_set_system(&handler, handler_sys.system());
         CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_OK );
-        CHECK( ctx.calls == 1 );
+        CHECK( tasks.calls == 1 );
     }
 
     SECTION("task not created") {
-        TaskCreateCtx ctx = { EBISU_TASK_FAIL, 0 };
+        khct::cb::TaskCreations tasks(EBISU_TASK_FAIL);
         khct::cb::SystemCtx handler_sys;
-        handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-            return mock_task_create(name, entry, entry_param, &ctx);
-        };
+        handler_sys.on_task_create = tasks.creator();
         tio_handler_set_system(&handler, handler_sys.system());
         CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_CREATE_TASK );
-        CHECK( ctx.calls == 1 );
+        CHECK( tasks.calls == 1 );
     }
 
     SECTION("no task-create callback") {
@@ -315,16 +287,14 @@ TEST_CASE( "tio_handler says why its MQTT connection failed" ) {
 TEST_CASE( "tio_updater_start without an interval" ) {
     tio_updater_t updater;
     tio_updater_init(&updater);
-    TaskCreateCtx ctx = { EBISU_TASK_OK, 0 };
+    khct::cb::TaskCreations tasks;
     khct::cb::SystemCtx updater_sys;
-    updater_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
-        return mock_task_create(name, entry, entry_param, &ctx);
-    };
+    updater_sys.on_task_create = tasks.creator();
     tio_updater_set_system(&updater, updater_sys.system());
     tio_author_t author = {};
 
     CHECK( tio_updater_start(&updater, &author, NULL, NULL, NULL, NULL) == TIO_ERR_FAIL );
-    CHECK( ctx.calls == 0 );
+    CHECK( tasks.calls == 0 );
 }
 
 namespace {
