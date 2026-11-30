@@ -1108,11 +1108,9 @@ TEST_CASE( "A socket says why it failed to connect" ) {
     Client client;
     long detail = 0;
     SECTION("a port that refuses the connection") {
-        uint16_t port = 0;
-        socket_t refusing = bound_socket(&port, false, false);
-        REQUIRE( refusing != no_socket );
-        CHECK( connect(client, port) == EBISU_SOCK_FAIL );
-        close_socket(refusing);
+        refusing_port refusing;
+        REQUIRE( refusing.s != no_socket );
+        CHECK( connect(client, refusing.port) == EBISU_SOCK_FAIL );
         CHECK( error_of(client, &detail) == EBISU_SOCK_ERROR_CONNECT );
         CHECK( detail == Client::refused() );
     }

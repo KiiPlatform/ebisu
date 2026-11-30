@@ -334,18 +334,6 @@ private:
     std::thread thread_;
 };
 
-uint16_t closed_port() {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    bind(fd, (sockaddr*)&addr, sizeof(addr));
-    socklen_t len = sizeof(addr);
-    getsockname(fd, (sockaddr*)&addr, &len);
-    close(fd);
-    return ntohs(addr.sin_port);
-}
 
 // What the handler is given.
 struct Handled {
@@ -539,7 +527,9 @@ TEMPLATE_LIST_TEST_CASE( "An MQTT client says why a connection didn't come about
         CHECK( broker.connections() == 2 );
     }
     SECTION("no broker") {
-        CHECK( connect(client, connect_to(closed_port()), &status) == EBISU_MQTT_ERR_CONNECT );
+        test_sockets::refusing_port refusing;
+        REQUIRE( refusing.s != test_sockets::no_socket );
+        CHECK( connect(client, connect_to(refusing.port), &status) == EBISU_MQTT_ERR_CONNECT );
         CHECK( status.connack == -1 );
         // As errno has it.
         CHECK( status.sock_error == EBISU_SOCK_ERROR_CONNECT );

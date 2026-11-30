@@ -1008,6 +1008,22 @@ struct name_server {
     }
 };
 
+// A port of the loopback's 127.0.0.1 that refuses TCP connections for as long
+// as this lives: one bound and not listening, which nothing else can take
+// meanwhile. s is no_socket if the port couldn't be had.
+struct refusing_port {
+    uint16_t port = 0;
+    socket_t s;
+    refusing_port() : s(bound_socket(&port, false, false)) {}
+    ~refusing_port() {
+        if (s != no_socket) {
+            close_socket(s);
+        }
+    }
+    refusing_port(const refusing_port&) = delete;
+    refusing_port& operator=(const refusing_port&) = delete;
+};
+
 // A port of the loopback's 127.0.0.1 nothing listens on, for UDP: one just
 // bound and let go.
 inline uint16_t unused_datagram_port()

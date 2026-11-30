@@ -153,6 +153,30 @@ struct SystemCtx {
     }
 };
 
+// Stands in for the platform's task creation, as a SystemCtx's
+// on_task_create: records each call, and returns the result the test chose.
+struct TaskCreations {
+    ebisu_task_code_t result;
+    int calls = 0;
+    std::string name;
+    EBISU_TASK_ENTRY entry = nullptr;
+    void* entry_param = nullptr;
+
+    explicit TaskCreations(ebisu_task_code_t result = EBISU_TASK_OK) : result(result) {}
+    TaskCreations(const TaskCreations&) = delete;
+    TaskCreations& operator=(const TaskCreations&) = delete;
+
+    std::function<ebisu_task_code_t(const char*, EBISU_TASK_ENTRY, void*)> creator() {
+        return [this](const char* task_name, EBISU_TASK_ENTRY task_entry, void* param) {
+            ++calls;
+            name = task_name;
+            entry = task_entry;
+            entry_param = param;
+            return result;
+        };
+    }
+};
+
 inline SystemCtx* system_ctx_of(ebisu_system_t* self) {
     return reinterpret_cast<MockSystem*>(self)->owner;
 }

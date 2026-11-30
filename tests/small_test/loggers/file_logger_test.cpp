@@ -2,6 +2,7 @@
 // working directory, the build tree, and is read back through streams of the
 // test's own.
 #include "catch_amalgamated.hpp"
+#include "test_tasks.h"
 #include <ebisu_loggers.h>
 #include <ebisu_object.h>
 
@@ -21,7 +22,6 @@
 
 #include <stdio.h>
 #include <time.h>
-#include <mutex>
 #include <set>
 #include <string>
 #include <thread>
@@ -63,25 +63,6 @@ struct Files {
         remove(BACKUP);
     }
 };
-
-// A lock of the test's own, as an application has one of its system's.
-struct TestLock {
-    ebisu_lock_t base;
-    std::mutex mutex;
-    TestLock();
-};
-
-void test_lock(ebisu_lock_t* self) {
-    EBISU_CONTAINER_OF(self, TestLock, base)->mutex.lock();
-}
-
-void test_unlock(ebisu_lock_t* self) {
-    EBISU_CONTAINER_OF(self, TestLock, base)->mutex.unlock();
-}
-
-const ebisu_lock_ops_t test_lock_ops = { test_lock, test_unlock };
-
-TestLock::TestLock() : base{ &test_lock_ops } {}
 
 std::string numbered(int i) {
     char line[32];
@@ -252,7 +233,7 @@ TEST_CASE("The file logger fails on a path too long, or a file it can't open") {
 // file is renamed once and nothing is dropped.
 TEST_CASE("The file logger's lines from several tasks at once stay whole, and none is lost") {
     Files files;
-    TestLock lock;
+    test_tasks::ebisu_lock lock;
     ebisu_file_logger_t logger;
     REQUIRE(ebisu_file_logger_init(&logger, PATH, 128 * 1024, EBISU_LOG_DEBUG, &lock.base, nullptr));
     const int threads = 8;
@@ -419,7 +400,7 @@ TEST_CASE("The file logger's line with its timestamp is at most the longest a lo
 // times in the order the file has them.
 TEST_CASE("The file logger's timestamps are in the order of its lines") {
     Files files;
-    TestLock lock;
+    test_tasks::ebisu_lock lock;
     ebisu_file_logger_t logger;
     REQUIRE(ebisu_file_logger_init(&logger, PATH, 0, EBISU_LOG_DEBUG, &lock.base, nullptr));
     ebisu_file_logger_set_timestamps(&logger, true);

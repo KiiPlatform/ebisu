@@ -1,10 +1,10 @@
 #include "catch_amalgamated.hpp"
+#include "test_tasks.h"
 #include <ebisu_log.h>
 #include <ebisu_object.h>
 #include <stdio.h>
 #include <atomic>
 #include <chrono>
-#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -86,27 +86,6 @@ TEST_CASE("A fan-out logger gives each message to each of its loggers, in order"
 
 namespace {
 
-// A lock of the test's own, as an application has one of its system's.
-struct TestLock {
-    ebisu_lock_t base;
-    std::mutex mutex;
-    TestLock();
-};
-
-void test_lock(ebisu_lock_t* self)
-{
-    EBISU_CONTAINER_OF(self, TestLock, base)->mutex.lock();
-}
-
-void test_unlock(ebisu_lock_t* self)
-{
-    EBISU_CONTAINER_OF(self, TestLock, base)->mutex.unlock();
-}
-
-const ebisu_lock_ops_t test_lock_ops = { test_lock, test_unlock };
-
-TestLock::TestLock() : base{ &test_lock_ops } {}
-
 // Counts what it is given, from any task, and takes its time over it if told
 // to, saying when it has started.
 struct SlowLogger {
@@ -179,7 +158,7 @@ TEST_CASE("Level names are written as they are read") {
 }
 
 TEST_CASE("A level filter gives its logger the messages of its level, which can change") {
-    TestLock lock;
+    test_tasks::ebisu_lock lock;
     RecordingLogger target;
     ebisu_log_level_filter_t filter;
     ebisu_lock_t* locks[] = { &lock.base, nullptr };
@@ -207,7 +186,7 @@ TEST_CASE("A level filter gives its logger the messages of its level, which can 
 }
 
 TEST_CASE("A level filter's level is set while other tasks log through it") {
-    TestLock lock;
+    test_tasks::ebisu_lock lock;
     // Slow, as under valgrind: a message that read the level before it
     // changed goes on, and gets there a while after.
     SlowLogger target(200);
@@ -258,7 +237,7 @@ TEST_CASE("A level filter's level is set while other tasks log through it") {
 }
 
 TEST_CASE("A slot gives the logger it holds the messages, and none while empty") {
-    TestLock lock;
+    test_tasks::ebisu_lock lock;
     RecordingLogger first, second;
     ebisu_log_slot_t slot;
     ebisu_log_slot_init(&slot, &lock.base);
@@ -278,7 +257,7 @@ TEST_CASE("A slot gives the logger it holds the messages, and none while empty")
 // The old logger may be closed once the change returns: a message going to it
 // is done, and no other starts.
 TEST_CASE("A slot's change returns once no message goes to the logger it held") {
-    TestLock lock;
+    test_tasks::ebisu_lock lock;
     SlowLogger slow(200), next;
     ebisu_log_slot_t slot;
     ebisu_log_slot_init(&slot, &lock.base);
