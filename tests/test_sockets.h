@@ -4,7 +4,326 @@
 #ifndef EBISU_TEST_SOCKETS_H
 #define EBISU_TEST_SOCKETS_H
 
-#if defined(EBISU_TEST_SOCKET_LWIP)
+#if defined(EBISU_TEST_SOCKET_FREERTOS_TCP)
+// FreeRTOS-Plus-TCP's sockets, on the network of
+// tests/freertos_socket_contract/test_network.h: the peers are on its
+// loopback, 127.0.0.1, and its other interface, 10.255.0.1/24, drops all it
+// is given.
+#include <FreeRTOS.h>
+#include <task.h>
+#include <FreeRTOS_IP.h>
+#include <FreeRTOS_Sockets.h>
+
+#include <stdint.h>
+#include <string.h>
+
+#include <atomic>
+#include <map>
+
+#include "test_network.h"
+#include "test_tasks.h"
+
+namespace test_sockets {
+
+typedef Socket_t socket_t;
+const socket_t no_socket = FREERTOS_INVALID_SOCKET;
+typedef socklen_t address_size_t;
+const int send_flags = 0;
+// The address the code below over either kind of socket takes.
+typedef struct freertos_sockaddr sockaddr_in;
+
+inline uint32_t loopback_address()
+{
+    return FreeRTOS_inet_addr_quick(127, 0, 0, 1);
+}
+
+// What each socket the tests made is, as FreeRTOS-Plus-TCP's waits differ, and
+// the connection a wait for a listener took, for accept_socket() to give.
+enum socket_kind_t { CONNECTION, LISTENER, DATAGRAM };
+
+struct socket_registry {
+    test_tasks::mutex lock;
+    std::map<socket_t, socket_kind_t> kinds;
+    std::map<socket_t, socket_t> accepted;
+};
+
+inline socket_registry& registry()
+{
+    static socket_registry r;
+    return r;
+}
+
+inline void set_kind(socket_t s, socket_kind_t kind)
+{
+    test_tasks::lock_guard<test_tasks::mutex> guard(registry().lock);
+    registry().kinds[s] = kind;
+}
+
+inline socket_kind_t kind_of(socket_t s)
+{
+    test_tasks::lock_guard<test_tasks::mutex> guard(registry().lock);
+    auto at = registry().kinds.find(s);
+    return at == registry().kinds.end() ? CONNECTION : at->second;
+}
+
+// Whether s has something to read within ms: more than 0 if it has, as the
+// end of the stream counts. With a receive that peeks, as the ebisu socket
+// waits, rather than FreeRTOS-Plus-TCP's select(), whose socket sets, made and
+// deleted for each wait, raced the IP task's events. The wait's time is the
+// socket's receive timeout from then on.
+inline int wait_readable(socket_t s, int ms)
+{
+    TickType_t timeout = pdMS_TO_TICKS((uint32_t)ms) > 0 ? pdMS_TO_TICKS((uint32_t)ms) : 1;
+    FreeRTOS_setsockopt(s, 0, FREERTOS_SO_RCVTIMEO, &timeout, sizeof(timeout));
+    switch (kind_of(s)) {
+        case LISTENER: {
+            {
+                test_tasks::lock_guard<test_tasks::mutex> guard(registry().lock);
+                if (registry().accepted.count(s) != 0) {
+                    return 1;
+                }
+            }
+            struct freertos_sockaddr addr;
+            socklen_t length = sizeof(addr);
+            socket_t c = FreeRTOS_accept(s, &addr, &length);
+            if (c == nullptr || c == no_socket) {
+                return 0;
+            }
+            test_tasks::lock_guard<test_tasks::mutex> guard(registry().lock);
+            registry().accepted[s] = c;
+            return 1;
+        }
+        case DATAGRAM: {
+            char byte;
+            struct freertos_sockaddr from;
+            socklen_t length = sizeof(from);
+            return FreeRTOS_recvfrom(s, &byte, 1, FREERTOS_MSG_PEEK, &from, &length) > 0 ? 1 : 0;
+        }
+        case CONNECTION:
+        default: {
+            char byte;
+            return FreeRTOS_recv(s, &byte, 1, FREERTOS_MSG_PEEK) != 0 ? 1 : 0;
+        }
+    }
+}
+
+// The end of a connection, as TCP has it: a FIN, then the socket closed once
+// the peer has closed its side, 2 seconds at the most, as FreeRTOS-Plus-TCP
+// resets one closed before. Of another socket, closed.
+inline void close_socket(socket_t s)
+{
+    socket_t taken = no_socket;
+    {
+        test_tasks::lock_guard<test_tasks::mutex> guard(registry().lock);
+        auto at = registry().accepted.find(s);
+        if (at != registry().accepted.end()) {
+            taken = at->second;
+            registry().accepted.erase(at);
+        }
+        registry().kinds.erase(s);
+    }
+    if (taken != no_socket) {
+        FreeRTOS_closesocket(taken);
+    }
+    if (FreeRTOS_shutdown(s, FREERTOS_SHUT_RDWR) == 0) {
+        const TickType_t until = xTaskGetTickCount() + pdMS_TO_TICKS(2000);
+        char buffer[64];
+        while (xTaskGetTickCount() < until) {
+            TickType_t short_wait = pdMS_TO_TICKS(50);
+            FreeRTOS_setsockopt(s, 0, FREERTOS_SO_RCVTIMEO, &short_wait, sizeof(short_wait));
+            if (FreeRTOS_recv(s, buffer, sizeof(buffer), 0) < 0) {
+                break;
+            }
+        }
+    }
+    FreeRTOS_closesocket(s);
+}
+
+inline void start_sockets()
+{
+}
+
+inline socket_t bound_socket(uint16_t* out_port, bool ipv6 = false, bool listening = true)
+{
+    if (ipv6) {
+        return no_socket;
+    }
+    socket_t s = FreeRTOS_socket(FREERTOS_AF_INET, FREERTOS_SOCK_STREAM, FREERTOS_IPPROTO_TCP);
+    if (s == no_socket) {
+        return no_socket;
+    }
+    struct freertos_sockaddr addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_len = sizeof(addr);
+    addr.sin_family = FREERTOS_AF_INET;
+    addr.sin_address.ulIP_IPv4 = loopback_address();
+    if (FreeRTOS_bind(s, &addr, sizeof(addr)) != 0 ||
+            (listening && FreeRTOS_listen(s, 16) != 0)) {
+        FreeRTOS_closesocket(s);
+        return no_socket;
+    }
+    FreeRTOS_GetLocalAddress(s, &addr);
+    *out_port = FreeRTOS_ntohs(addr.sin_port);
+    if (listening) {
+        set_kind(s, LISTENER);
+    }
+    return s;
+}
+
+inline bool send_all(socket_t s, const char* data, size_t length)
+{
+    while (length > 0) {
+        BaseType_t n = FreeRTOS_send(s, data, length, 0);
+        if (n <= 0) {
+            return false;
+        }
+        data += n;
+        length -= (size_t)n;
+    }
+    return true;
+}
+
+inline socket_t accept_socket(socket_t listener)
+{
+    {
+        test_tasks::lock_guard<test_tasks::mutex> guard(registry().lock);
+        auto at = registry().accepted.find(listener);
+        if (at != registry().accepted.end()) {
+            socket_t taken = at->second;
+            registry().accepted.erase(at);
+            return taken;
+        }
+    }
+    struct freertos_sockaddr addr;
+    socklen_t length = sizeof(addr);
+    socket_t s = FreeRTOS_accept(listener, &addr, &length);
+    return s == nullptr ? no_socket : s;
+}
+
+// What recv() would: data, 0 at the end of the stream, which FreeRTOS-Plus-TCP
+// says as -pdFREERTOS_ERRNO_ENOTCONN, or -1, for its 0 of a timeout too.
+inline int recv_some(socket_t s, char* buffer, size_t length)
+{
+    BaseType_t n = FreeRTOS_recv(s, buffer, length, 0);
+    if (n > 0) {
+        return (int)n;
+    }
+    return n == -pdFREERTOS_ERRNO_ENOTCONN ? 0 : -1;
+}
+
+inline void set_receive_timeout(socket_t s, int seconds)
+{
+    TickType_t timeout = pdMS_TO_TICKS((uint32_t)seconds * 1000u);
+    FreeRTOS_setsockopt(s, 0, FREERTOS_SO_RCVTIMEO, &timeout, sizeof(timeout));
+}
+
+// Closes s with a reset, which FreeRTOS-Plus-TCP's close doesn't send: see
+// tests/freertos_socket_contract/test_network.h.
+inline void reset_socket(socket_t s)
+{
+    {
+        test_tasks::lock_guard<test_tasks::mutex> guard(registry().lock);
+        registry().kinds.erase(s);
+    }
+    test_reset_connection(s);
+}
+
+// What doesn't answer: a host on the interface that drops all it is given.
+struct unanswered_port {
+    const char* host = "10.255.0.2";
+    uint16_t port = 80;
+    bool ready() const { return true; }
+    void end() {}
+};
+
+inline socket_t bound_datagram_socket(uint16_t port, uint16_t* out_port)
+{
+    socket_t s = FreeRTOS_socket(FREERTOS_AF_INET, FREERTOS_SOCK_DGRAM, FREERTOS_IPPROTO_UDP);
+    if (s == no_socket) {
+        return no_socket;
+    }
+    struct freertos_sockaddr addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_len = sizeof(addr);
+    addr.sin_family = FREERTOS_AF_INET;
+    addr.sin_port = FreeRTOS_htons(port);
+    addr.sin_address.ulIP_IPv4 = loopback_address();
+    if (FreeRTOS_bind(s, &addr, sizeof(addr)) != 0) {
+        FreeRTOS_closesocket(s);
+        return no_socket;
+    }
+    FreeRTOS_GetLocalAddress(s, &addr);
+    *out_port = FreeRTOS_ntohs(addr.sin_port);
+    set_kind(s, DATAGRAM);
+    return s;
+}
+
+inline int receive_datagram(socket_t s, char* buffer, size_t length, sockaddr_in* from)
+{
+    socklen_t from_length = sizeof(*from);
+    int32_t n = FreeRTOS_recvfrom(s, buffer, length, 0, from, &from_length);
+    return n > 0 ? (int)n : -1;
+}
+
+inline void send_datagram(socket_t s, const char* data, size_t length, const sockaddr_in& to)
+{
+    FreeRTOS_sendto(s, data, length, 0, &to, sizeof(to));
+}
+
+// FreeRTOS-Plus-TCP answers no datagram to a port nothing listens on.
+inline bool refusal_is_told()
+{
+    return false;
+}
+
+// The loopback's end-point asks 127.0.0.1, as the suite's runner sets it, and
+// a name server of the tests' is there while it lives, which says each name it
+// is asked doesn't exist.
+struct unknown_names {
+    socket_t sock = no_socket;
+    std::atomic<bool> stop{false};
+    test_tasks::thread thread;
+
+    unknown_names() {
+        uint16_t port = 0;
+        sock = bound_datagram_socket(53, &port);
+        if (sock != no_socket) {
+            thread = test_tasks::thread([this] { serve(); });
+        }
+    }
+    ~unknown_names() {
+        if (thread.joinable()) {
+            stop = true;
+            thread.join();
+        }
+        if (sock != no_socket) {
+            close_socket(sock);
+        }
+    }
+    unknown_names(const unknown_names&) = delete;
+    unknown_names& operator=(const unknown_names&) = delete;
+
+    void serve() {
+        while (!stop) {
+            if (wait_readable(sock, 100) <= 0) {
+                continue;
+            }
+            char buffer[512];
+            sockaddr_in from;
+            int got = receive_datagram(sock, buffer, sizeof(buffer), &from);
+            if (got < 4) {
+                continue;
+            }
+            buffer[2] = (char)(buffer[2] | 0x80);
+            buffer[3] = (char)((buffer[3] & 0xf0) | 3);
+            send_datagram(sock, buffer, (size_t)got, from);
+        }
+    }
+};
+
+} // namespace test_sockets
+
+#elif defined(EBISU_TEST_SOCKET_LWIP)
 // lwIP's sockets, as the lwIP port's tests have them, tests/lwip: lwIP runs in
 // the program, started by the tests' main(), and the peers are on its loopback
 // interface, which reaches nothing else. Its other interface, 10.255.0.1/24,
@@ -28,10 +347,10 @@
 
 #include <atomic>
 #include <map>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <utility>
+
+#include "test_tasks.h"
 
 namespace test_sockets {
 
@@ -42,9 +361,9 @@ const int send_flags = 0;
 
 // Each connection accepted, by its socket: its ports, the local and the
 // remote, as reset_socket() looks the connection up by them.
-inline std::map<socket_t, std::pair<u16_t, u16_t>>& accepted_ports(std::mutex** out_lock)
+inline std::map<socket_t, std::pair<u16_t, u16_t>>& accepted_ports(test_tasks::mutex** out_lock)
 {
-    static std::mutex lock;
+    static test_tasks::mutex lock;
     static std::map<socket_t, std::pair<u16_t, u16_t>> ports;
     *out_lock = &lock;
     return ports;
@@ -52,9 +371,9 @@ inline std::map<socket_t, std::pair<u16_t, u16_t>>& accepted_ports(std::mutex** 
 
 inline void forget_ports(socket_t s)
 {
-    std::mutex* lock;
+    test_tasks::mutex* lock;
     std::map<socket_t, std::pair<u16_t, u16_t>>& ports = accepted_ports(&lock);
-    std::lock_guard<std::mutex> guard(*lock);
+    test_tasks::lock_guard<test_tasks::mutex> guard(*lock);
     ports.erase(s);
 }
 
@@ -135,9 +454,9 @@ inline socket_t accept_socket(socket_t listener)
     socklen_t remote_length = sizeof(remote);
     if (s != no_socket && lwip_getsockname(s, (sockaddr*)&local, &local_length) == 0 &&
             lwip_getpeername(s, (sockaddr*)&remote, &remote_length) == 0) {
-        std::mutex* lock;
+        test_tasks::mutex* lock;
         std::map<socket_t, std::pair<u16_t, u16_t>>& ports = accepted_ports(&lock);
-        std::lock_guard<std::mutex> guard(*lock);
+        test_tasks::lock_guard<test_tasks::mutex> guard(*lock);
         ports[s] = std::make_pair(lwip_ntohs(local.sin_port), lwip_ntohs(remote.sin_port));
     }
     return s;
@@ -168,9 +487,9 @@ inline void reset_socket(socket_t s)
 {
     std::pair<u16_t, u16_t> found(0, 0);
     {
-        std::mutex* lock;
+        test_tasks::mutex* lock;
         std::map<socket_t, std::pair<u16_t, u16_t>>& ports = accepted_ports(&lock);
-        std::lock_guard<std::mutex> guard(*lock);
+        test_tasks::lock_guard<test_tasks::mutex> guard(*lock);
         auto at = ports.find(s);
         if (at != ports.end()) {
             found = at->second;
@@ -237,7 +556,7 @@ inline bool refusal_is_told()
 struct unknown_names {
     socket_t sock = no_socket;
     std::atomic<bool> stop{false};
-    std::thread thread;
+    test_tasks::thread thread;
 
     unknown_names() {
         sock = lwip_socket(AF_INET, SOCK_DGRAM, 0);
@@ -250,7 +569,7 @@ struct unknown_names {
             return;
         }
         set_server("127.0.0.1");
-        thread = std::thread([this] { serve(); });
+        thread = test_tasks::thread([this] { serve(); });
     }
     ~unknown_names() {
         if (thread.joinable()) {
@@ -580,9 +899,9 @@ inline void reset_socket(socket_t s)
 #endif // the system's sockets
 
 #include <atomic>
-#include <chrono>
 #include <string>
-#include <thread>
+
+#include "test_tasks.h"
 
 namespace test_sockets {
 
@@ -617,14 +936,14 @@ struct name_server {
     std::atomic<bool> stop{false};
     std::atomic<int> queries{0};
     std::string last_query;
-    std::thread thread;
+    test_tasks::thread thread;
 
     explicit name_server(mode_t m) : mode(m) {
         uint16_t unused = 0;
         sock = bound_datagram_socket(0, &port);
         other = bound_datagram_socket(0, &unused);
         if (sock != no_socket && other != no_socket) {
-            thread = std::thread([this] { serve(); });
+            thread = test_tasks::thread([this] { serve(); });
         }
     }
     ~name_server() {
@@ -671,10 +990,10 @@ struct name_server {
                     // By the clock, rather than in so many sleeps, each of
                     // which may take longer than asked: on Windows, 15.6 ms
                     // for 10, which put the noise past a second.
-                    const auto when = std::chrono::steady_clock::now() +
+                    const auto when = test_tasks::steady_clock::now() +
                         std::chrono::milliseconds(700);
-                    while (!stop && std::chrono::steady_clock::now() < when) {
-                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    while (!stop && test_tasks::steady_clock::now() < when) {
+                        test_tasks::sleep_ms(10);
                     }
                     send_datagram(sock, "noise", 5, from);
                     break;
