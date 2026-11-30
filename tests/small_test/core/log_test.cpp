@@ -223,6 +223,11 @@ TEST_CASE("A level filter's level is set while other tasks log through it") {
             while (!stop) {
                 ebisu_log(&filter.base, EBISU_LOG_INFO, "%s", "info");
                 ++logged[t];
+                // Lets the others run, as a task does between its messages:
+                // valgrind runs one thread at a time and hands over unfairly,
+                // and tasks that never let go kept the case's own from running
+                // for minutes.
+                std::this_thread::yield();
             }
         });
     }
@@ -293,6 +298,8 @@ TEST_CASE("A slot's change returns once no message goes to the logger it held") 
         tasks.emplace_back([&slot, &stop] {
             while (!stop) {
                 ebisu_log(&slot.base, EBISU_LOG_INFO, "%s", "busy");
+                // As the level filter's tasks do, lets the others run.
+                std::this_thread::yield();
             }
         });
     }
