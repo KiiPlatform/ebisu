@@ -33,13 +33,8 @@ CMakeFiles/
 # The FreeRTOS sample's CMake builds.
 /tio/freertos-sample/build*/
 
-# Test binaries and results.
-tests/small_test/khc/testapp
-tests/small_test/kii/small-test
-tests/small_test/jkii/testapp
-tests/small_test/tio/small-test
-tests/large_test/khc/large-test
-tests/large_test/kii/testapp
+# The test suites' JUnit reports, which -DEBISU_TEST_JUNIT=ON has written into
+# the build tree, wherever that is.
 test-results/
 # CTest's dashboard results, which ctest -T writes in the directory it runs in.
 Testing/
