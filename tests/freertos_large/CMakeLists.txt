@@ -9,14 +9,10 @@
 # CMake. See README.md.
 cmake_minimum_required(VERSION 3.24)
 
-get_filename_component(ebisu_root ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
+# The board, its toolchain, the kernel's and FreeRTOS-Plus-TCP's releases, and
+# what runs a suite, as the tests' other firmwares have them.
+include(${CMAKE_CURRENT_LIST_DIR}/../freertos_common/firmware.cmake)
 set(sample ${ebisu_root}/tio/freertos-sample)
-set(board ${sample}/board)
-
-# The FreeRTOS sample's toolchain, for the same board, unless told otherwise.
-if(NOT CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${sample}/arm-none-eabi.cmake)
-endif()
 # mbedTLS's handshakes are slow enough under QEMU unoptimized.
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
@@ -53,7 +49,6 @@ endif()
 if(EBISU_LTEST_TLS STREQUAL "polarssl" AND NOT EBISU_LTEST_LWIP)
     message(FATAL_ERROR "PolarSSL is tested with lwIP alone")
 endif()
-include(${ebisu_root}/tests/freertos/kernel.cmake)
 if(NOT DEFINED ebisu_kernel_sha256_${EBISU_LTEST_KERNEL})
     message(FATAL_ERROR "No such kernel to test with: ${EBISU_LTEST_KERNEL}")
 endif()
@@ -66,7 +61,7 @@ endif()
 # For --gc-sections, which leaves out what nothing uses.
 add_compile_options(-ffunction-sections -fdata-sections)
 
-# The kernel, from kernel.cmake, with heap_3: pvPortMalloc() is the C
+# The kernel, from freertos_common/kernel.cmake, with heap_3: pvPortMalloc() is the C
 # library's malloc(), which mbedTLS and the tests' C++ allocate with too.
 add_library(freertos_config INTERFACE)
 target_include_directories(freertos_config SYSTEM INTERFACE config)
@@ -79,11 +74,7 @@ include(FetchContent)
 # alone, which it ships, and mbedTLS: their releases, checked against their
 # hashes. mbedTLS 2's tag's archive, which came before its releases had
 # archives of their own.
-FetchContent_Declare(freertos_plus_tcp
-    URL https://github.com/FreeRTOS/FreeRTOS-Plus-TCP/releases/download/V4.4.2/FreeRTOS-Plus-TCP-V4.4.2.zip
-    URL_HASH SHA256=bea95f97c6eecfc957e3fba411a21055ef9f26906b3268bee911a7d2756bf181
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    SOURCE_SUBDIR not-built)
+ebisu_test_freertos_plus_tcp(V4.4.2 SOURCE_SUBDIR not-built)
 if(EBISU_LTEST_TLS STREQUAL "polarssl")
     # PolarSSL's tag's archive, in mbedTLS's repository.
     FetchContent_Declare(polarssl
@@ -195,17 +186,14 @@ foreach(line IN LISTS ca_lines)
 endforeach()
 configure_file(${sample}/config/ca_pem.c.in ca_pem.c @ONLY)
 
-# What runs a suite: the board; the network and the random generator, the
-# sample's, with its mbedTLS mutexes, or lwip/'s; the FreeRTOS task the suite
-# runs in; and the C library's calls, over semihosting, as the small tests'
-# firmware has them.
-add_library(suite_runner OBJECT
-    large_main.cpp
-    ${ebisu_root}/tests/freertos_small/syscalls.c
-    ${sample}/log.c
-    ${board}/board.c
-    ${board}/startup.c
-    ${CMAKE_CURRENT_BINARY_DIR}/ca_pem.c)
+# What runs a suite, as the small tests' firmware has it, with large_main.cpp,
+# which sets the suite up: the network and the random generator, the
+# sample's, with its mbedTLS mutexes, or lwip/'s, and TLS. The suite's task
+# below FreeRTOS-Plus-TCP's, as the sample's tasks are; the tasks the tests
+# start take its priority.
+ebisu_test_catch()
+ebisu_test_suite_runner(large_main.cpp ${sample}/log.c ${CMAKE_CURRENT_BINARY_DIR}/ca_pem.c)
+target_compile_definitions(suite_runner PRIVATE SUITE_PRIORITY_ABOVE_IDLE=2)
 if(EBISU_LTEST_LWIP)
     if(EBISU_LTEST_TLS STREQUAL "polarssl")
         target_sources(suite_runner PRIVATE lwip/net.c lwip/random_polarssl.c)
@@ -234,27 +222,12 @@ target_include_directories(ebisu_ltest_board INTERFACE ${CMAKE_CURRENT_SOURCE_DI
 target_compile_definitions(ebisu_ltest_board INTERFACE ${board_defines})
 target_link_libraries(ebisu_ltest_board INTERFACE ${board_libs})
 
-# As tests/CMakeLists.txt has them, for tests/large_test's suites, and as the
-# small tests' firmware has them: Catch's main() named ebisu_test_main(), which
-# large_main.cpp calls, and no signals to catch.
-add_library(ebisu_catch STATIC
-    ${ebisu_root}/tests/catch_amalgamated.cpp
-    ${ebisu_root}/tests/catch_main.cpp)
-target_include_directories(ebisu_catch PUBLIC ${ebisu_root}/tests)
-target_compile_features(ebisu_catch PUBLIC cxx_std_14)
-target_compile_definitions(ebisu_catch
-    PUBLIC CATCH_CONFIG_NO_POSIX_SIGNALS
-    PRIVATE CATCH_AMALGAMATED_CUSTOM_MAIN)
-set_property(SOURCE ${ebisu_root}/tests/catch_main.cpp APPEND PROPERTY
-    COMPILE_DEFINITIONS main=ebisu_test_main)
-
 # ltest_platform.h's names too, as ltest_board.h has them, without the socket
 # callbacks, which each suite has.
 target_include_directories(suite_runner PRIVATE
     ${sample} ${board} ${CMAKE_CURRENT_SOURCE_DIR} ${ebisu_root}/tests/large_test)
 target_compile_definitions(suite_runner PRIVATE ${board_defines})
-target_compile_options(suite_runner PRIVATE -Wall -Werror)
-target_link_libraries(suite_runner PUBLIC ${board_libs} ebisu_catch)
+target_link_libraries(suite_runner PUBLIC ${board_libs})
 if(EBISU_LTEST_ENV_FILE)
     set_property(SOURCE large_main.cpp APPEND PROPERTY COMPILE_DEFINITIONS
         EBISU_LTEST_ENV_FILE="${EBISU_LTEST_ENV_FILE}")
@@ -268,17 +241,12 @@ set(EBISU_TIO_OBJS ebisu_tio_objs ${EBISU_KII_OBJS})
 # Threads, which the suites link on a host only.
 add_library(Threads::Threads INTERFACE IMPORTED)
 
-find_program(QEMU_SYSTEM_ARM qemu-system-arm REQUIRED)
-
 # tests/large_test's, for a firmware of each suite: its sources, run in QEMU in
 # the suite's working directory, with QEMU's user-mode networking on the
 # board's Ethernet controller.
 function(ebisu_add_test_suite name)
     cmake_parse_arguments(T "" "LABEL;WORKING_DIR" "SOURCES;LINK;INCLUDES;DEFINES" ${ARGN})
     add_executable(${name} ${T_SOURCES})
-    set_target_properties(${name} PROPERTIES
-        SUFFIX .elf
-        LINK_DEPENDS ${board}/mps2_an385.ld)
     target_compile_features(${name} PRIVATE cxx_std_14)
     target_compile_options(${name} PRIVATE -Wall)
     if(T_DEFINES)
@@ -288,18 +256,10 @@ function(ebisu_add_test_suite name)
     if(T_INCLUDES)
         target_include_directories(${name} PRIVATE ${T_INCLUDES})
     endif()
-    target_link_options(${name} PRIVATE
-        -nostartfiles
-        --specs=rdimon.specs
-        -T ${board}/mps2_an385.ld
-        -Wl,--gc-sections)
-    add_test(NAME ${name}
-        COMMAND ${QEMU_SYSTEM_ARM} -machine mps2-an385 -cpu cortex-m3
-            -display none -monitor none -serial stdio
-            -semihosting-config enable=on,target=native,arg=${name},arg=--colour-mode,arg=none
-            -netdev user,id=net0 -net nic,model=lan9118,netdev=net0
-            -kernel $<TARGET_FILE:${name}>
-        WORKING_DIRECTORY ${T_WORKING_DIR})
+    ebisu_test_firmware(${name} SEMIHOSTED)
+    ebisu_test_qemu(NAME ${name} TARGET ${name} WORKING_DIRECTORY ${T_WORKING_DIR}
+        ARGS ${name} --colour-mode none
+        QEMU_OPTIONS -netdev user,id=net0 -net nic,model=lan9118,netdev=net0)
     set_tests_properties(${name} PROPERTIES LABELS "${T_LABEL}" TIMEOUT 2400)
 endfunction()
 

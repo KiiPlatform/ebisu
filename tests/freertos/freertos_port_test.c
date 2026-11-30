@@ -4,16 +4,15 @@
 #include <ebisu_freertos.h>
 #include <ebisu_server_clock.h>
 
-#include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 
 #include <FreeRTOS.h>
 #include <task.h>
 
 #include "board.h"
+#include "check.h"
 
 /* The name of a task is V9's pcTaskGetName(), and V8's pcTaskGetTaskName(). */
 #if tskKERNEL_VERSION_MAJOR < 9
@@ -29,53 +28,13 @@
 #define RUNNER_STACK 1024
 
 static ebisu_freertos_system_t test_system;
-static int checks;
-static int failures;
 
-static void print(const char* format, ...) __attribute__((format(printf, 1, 2)));
-
-static void print(const char* format, ...)
-{
-    char line[192];
-    va_list args;
-    va_start(args, format);
-    int length = vsnprintf(line, sizeof(line), format, args);
-    va_end(args);
-    if (length < 0) {
-        length = 0;
-    } else if ((size_t)length >= sizeof(line)) {
-        length = sizeof(line) - 1;
-    }
-    board_write(line, (size_t)length);
-    board_write("\r\n", 2);
-}
-
-static void check(bool ok, const char* what, int line)
-{
-    ++checks;
-    if (!ok) {
-        ++failures;
-        print("FAILED at line %d: %s", line, what);
-    }
-}
-
-/* A comparison, with the values compared in a failure's line. */
-static void check_compare(bool ok, const char* what, uint64_t left, uint64_t right, int line)
-{
-    ++checks;
-    if (!ok) {
-        ++failures;
-        print("FAILED at line %d: %s, with %llu and %llu", line, what,
-                (unsigned long long)left, (unsigned long long)right);
-    }
-}
-
-#define CHECK(condition) check((condition), #condition, __LINE__)
+/* A comparison of check.h's, as unsigned numbers. */
 #define CHECK_LE(left, right) \
-    check_compare((uint64_t)(left) <= (uint64_t)(right), #left " <= " #right, (left), (right), \
+    check_unsigned((uint64_t)(left) <= (uint64_t)(right), #left " <= " #right, (left), (right), \
             __LINE__)
 #define CHECK_EQ(left, right) \
-    check_compare((uint64_t)(left) == (uint64_t)(right), #left " == " #right, (left), (right), \
+    check_unsigned((uint64_t)(left) == (uint64_t)(right), #left " == " #right, (left), (right), \
             __LINE__)
 
 static uint64_t monotonic(void)
@@ -572,8 +531,7 @@ static void runner(void* arg)
     test_lock_create();
     test_clock_set();
     test_clock_counts();
-    print("%d checks, %d failed", checks, failures);
-    board_exit(failures == 0 ? 0 : 1);
+    check_end();
 }
 
 #if EBISU_FREERTOS_STATIC_ALLOCATION
@@ -609,15 +567,3 @@ void vApplicationGetIdleTaskMemory(StaticTask_t** task, StackType_t** stack, uin
     *depth = configMINIMAL_STACK_SIZE;
 }
 #endif
-
-void vApplicationStackOverflowHook(TaskHandle_t task, char* name)
-{
-    (void)task;
-    board_fatal("stack overflow in task %s", name);
-}
-
-/* The board's vector table has the Ethernet controller's interrupt, which
-   FreeRTOS-Plus-TCP's driver handles in the sample. Nothing raises it here. */
-void EthernetISR(void)
-{
-}

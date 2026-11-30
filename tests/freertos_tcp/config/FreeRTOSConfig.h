@@ -46,6 +46,11 @@
 #define configKERNEL_INTERRUPT_PRIORITY 0xff
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY (5 << 5)
 
+/* The board's, of C, which C++ calls too, as in the socket contract's
+   suites, which have this configuration. */
+#ifdef __cplusplus
+extern "C"
+#endif
 void board_assert_failed(const char* file, int line);
 #define configASSERT(x) do { if (!(x)) board_assert_failed(__FILE__, __LINE__); } while (0)
 

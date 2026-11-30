@@ -15,7 +15,11 @@ FreeRTOS's, as newlib's C++ library has no threads.
 
 FreeRTOS-Plus-TCP has two interfaces of the suites' own,
 [test_network.c](test_network.c), its network interface as an application's,
-which [suite_main.cpp](suite_main.cpp) brings up before the suite runs:
+which [suite_network.c](suite_network.c) brings up before the suite runs, as
+[tests/freertos_common](../freertos_common/README.md) runs it. FreeRTOS's
+configuration is tests/freertos_tcp's, and FreeRTOS-Plus-TCP's is too, with
+what [config/FreeRTOSIPConfig.h](config/FreeRTOSIPConfig.h) changes for the
+suites:
 
 - a **loopback**, at 127.0.0.1, which the peers and the name servers are on,
   and whose end-point asks 127.0.0.1 for names. It sends each frame back as

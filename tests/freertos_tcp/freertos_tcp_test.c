@@ -25,6 +25,8 @@
 #include <FreeRTOS_Sockets.h>
 
 #include "board.h"
+#include "check.h"
+#include "firmware.h"
 
 #define RUNNER_STACK 2048
 #define RUNNER_PRIORITY (tskIDLE_PRIORITY + 2)
@@ -55,56 +57,17 @@ static struct {
     uint16_t refused;
 } ports;
 
-static int checks;
-static int failures;
-
-static void print(const char* format, ...) __attribute__((format(printf, 1, 2)));
-
-static void print(const char* format, ...)
-{
-    char line[192];
-    va_list args;
-    va_start(args, format);
-    int length = vsnprintf(line, sizeof(line), format, args);
-    va_end(args);
-    if (length < 0) {
-        length = 0;
-    } else if ((size_t)length >= sizeof(line)) {
-        length = sizeof(line) - 1;
-    }
-    board_write(line, (size_t)length);
-    board_write("\r\n", 2);
-}
-
-static void check(bool ok, const char* what, int line)
-{
-    ++checks;
-    if (!ok) {
-        ++failures;
-        print("FAILED at line %d: %s", line, what);
-    }
-}
-
-static void check_compare(bool ok, const char* what, long long left, long long right, int line)
-{
-    ++checks;
-    if (!ok) {
-        ++failures;
-        print("FAILED at line %d: %s, with %lld and %lld", line, what, left, right);
-    }
-}
-
-/* Each side evaluated once: they may receive. */
-#define CHECK(condition) check((condition), #condition, __LINE__)
+/* Comparisons of check.h's, as signed numbers, each side evaluated once:
+   they may receive. */
 #define CHECK_EQ(left, right) \
     do { \
         long long l_ = (long long)(left), r_ = (long long)(right); \
-        check_compare(l_ == r_, #left " == " #right, l_, r_, __LINE__); \
+        check_signed(l_ == r_, #left " == " #right, l_, r_, __LINE__); \
     } while (0)
 #define CHECK_LE(left, right) \
     do { \
         long long l_ = (long long)(left), r_ = (long long)(right); \
-        check_compare(l_ <= r_, #left " <= " #right, l_, r_, __LINE__); \
+        check_signed(l_ <= r_, #left " <= " #right, l_, r_, __LINE__); \
     } while (0)
 
 static uint32_t now_ms(void)
@@ -138,23 +101,11 @@ static uint32_t us_since(uint32_t start)
     return (uint32_t)((uint64_t)(cycles() - start) * 1000000u / TIMER_HZ);
 }
 
-/* The command line QEMU is given with -semihosting-config arg=..., as
-   name=value words: SYS_GET_CMDLINE. */
-static int semihosting(int operation, const void* arguments)
-{
-    register int r0 __asm__("r0") = operation;
-    register const void* r1 __asm__("r1") = arguments;
-    __asm__ volatile("bkpt 0xab" : "+r"(r0) : "r"(r1) : "memory");
-    return r0;
-}
-
+/* The command line QEMU is given, as name=value words. */
 static void read_ports(void)
 {
     static char line[512];
-    uintptr_t arguments[] = { (uintptr_t)line, sizeof(line) };
-    if (semihosting(0x15, arguments) != 0) {
-        board_fatal("no command line");
-    }
+    firmware_command_line(line, sizeof(line));
     for (char* word = strtok(line, " "); word != NULL; word = strtok(NULL, " ")) {
         char* equals = strchr(word, '=');
         if (equals == NULL) {
@@ -795,8 +746,7 @@ static void runner(void* arg)
     test_dns_servers();
     test_dns_probe();
     test_dns_probe_socket();
-    print("%d checks, %d failed", checks, failures);
-    board_exit(failures == 0 ? 0 : 1);
+    check_end();
 }
 
 /* From FreeRTOS-Plus-TCP's driver for the LAN9118, which has no header. */
@@ -846,42 +796,4 @@ void vApplicationIPNetworkEventHook_Multi(eIPCallbackEvent_t eNetworkEvent,
     if (eNetworkEvent == eNetworkUp && pxEndPoint == &end_point) {
         xSemaphoreGive(network_up);
     }
-}
-
-#if ipconfigUSE_LLMNR != 0
-/* No name LLMNR asks of is the board's. */
-BaseType_t xApplicationDNSQueryHook_Multi(struct xNetworkEndPoint* pxEndPoint, const char* pcName)
-{
-    (void)pxEndPoint;
-    (void)pcName;
-    return pdFALSE;
-}
-#endif
-
-BaseType_t xApplicationGetRandomNumber(uint32_t* pulNumber)
-{
-    return board_entropy((unsigned char*)pulNumber, sizeof(*pulNumber)) == 0 ? pdTRUE : pdFALSE;
-}
-
-uint32_t ulApplicationGetNextSequenceNumber(uint32_t ulSourceAddress,
-        uint16_t usSourcePort, uint32_t ulDestinationAddress,
-        uint16_t usDestinationPort)
-{
-    (void)ulSourceAddress;
-    (void)usSourcePort;
-    (void)ulDestinationAddress;
-    (void)usDestinationPort;
-    uint32_t number = 0;
-    return board_entropy((unsigned char*)&number, sizeof(number)) == 0 ? number : 0;
-}
-
-void vApplicationMallocFailedHook(void)
-{
-    board_fatal("out of memory");
-}
-
-void vApplicationStackOverflowHook(TaskHandle_t task, char* name)
-{
-    (void)task;
-    board_fatal("stack overflow in task %s", name);
 }
