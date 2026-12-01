@@ -4,6 +4,9 @@
 # FetchContent, after the kernel. The options are FetchContent_Declare()'s, as
 # SOURCE_SUBDIR not-built, for a caller that builds the sources itself.
 
+# ebisu_fetch_declare(), which downloads with retries.
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/EbisuFetch.cmake)
+
 # The releases, checked against their hashes: FreeRTOS LTS 202406's, and the
 # latest.
 set(ebisu_plus_tcp_sha256_V4.2.6 76190ec494c584104bec69fcfa7b17868cb3691fff2e133bf18eed557e7a6145)
@@ -14,7 +17,7 @@ macro(ebisu_test_freertos_plus_tcp version)
         message(FATAL_ERROR "No such FreeRTOS-Plus-TCP to test with: ${version}")
     endif()
     include(FetchContent)
-    FetchContent_Declare(freertos_plus_tcp
+    ebisu_fetch_declare(freertos_plus_tcp
         URL https://github.com/FreeRTOS/FreeRTOS-Plus-TCP/releases/download/${version}/FreeRTOS-Plus-TCP-${version}.zip
         URL_HASH SHA256=${ebisu_plus_tcp_sha256_${version}}
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE

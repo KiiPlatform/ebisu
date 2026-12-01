@@ -933,6 +933,17 @@ jobs:
         with:
           packages: cmake gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
           options: --no-install-recommends
+      # The archives CMake downloads, kept from an earlier run, as the mbedTLS
+      # jobs' are: GitHub has answered a download with an error at times.
+      # ebisu_fetch_declare() keeps them in EBISU_DOWNLOADS, for every build
+      # here to share, and checks their hashes either way.
+      - name: Restore the downloaded archives
+        uses: actions/cache@v6
+        with:
+          path: ~/ebisu-downloads
+          key: download-freertos-sample-${{ hashFiles('cmake/EbisuFetch.cmake', 'tio/freertos-sample/CMakeLists.txt') }}
+      - name: Keep the downloads in ~/ebisu-downloads
+        run: echo "EBISU_DOWNLOADS=$HOME/ebisu-downloads" >> "$GITHUB_ENV"
       - name: build with the clock's floor in 2040
         run: |
           cmake -B build-refused -D EBISU_SAMPLE_CLOCK_FLOOR=2208988800
@@ -1069,6 +1080,17 @@ jobs:
         with:
           packages: cmake gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
           options: --no-install-recommends
+      # The archives CMake downloads, kept from an earlier run, as the mbedTLS
+      # jobs' are: GitHub has answered a download with an error at times.
+      # ebisu_fetch_declare() keeps them in EBISU_DOWNLOADS, for every build
+      # here to share, and checks their hashes either way.
+      - name: Restore the downloaded archives
+        uses: actions/cache@v6
+        with:
+          path: ~/ebisu-downloads
+          key: download-freertos-port-${{ matrix.kernel }}-${{ hashFiles('cmake/EbisuFetch.cmake', 'tests/freertos_common/kernel.cmake') }}
+      - name: Keep the downloads in ~/ebisu-downloads
+        run: echo "EBISU_DOWNLOADS=$HOME/ebisu-downloads" >> "$GITHUB_ENV"
       - name: ticks of 32 bits, static and dynamic allocation (a)
         if: matrix.kernel != 'V8.1.2'
         run: tests/freertos/run.sh ${{ matrix.kernel }} a
@@ -1114,6 +1136,17 @@ jobs:
         with:
           packages: cmake g++ valgrind
           options: --no-install-recommends
+      # The archives CMake downloads, kept from an earlier run, as the mbedTLS
+      # jobs' are: GitHub has answered a download with an error at times.
+      # ebisu_fetch_declare() keeps them in EBISU_DOWNLOADS, for every build
+      # here to share, and checks their hashes either way.
+      - name: Restore the downloaded archives
+        uses: actions/cache@v6
+        with:
+          path: ~/ebisu-downloads
+          key: download-lwip-${{ matrix.lwip }}-${{ hashFiles('cmake/EbisuFetch.cmake', 'tests/lwip/lwip.cmake') }}
+      - name: Keep the downloads in ~/ebisu-downloads
+        run: echo "EBISU_DOWNLOADS=$HOME/ebisu-downloads" >> "$GITHUB_ENV"
       - name: keepalive's options, IPv4, timeouts of struct timeval from 2.0 on (a)
         run: tests/lwip/run.sh ${{ matrix.lwip }} a
       - name: no keepalive options, timeouts of int ms, poll from 2.1 on, IPv6 from 2.0 on (b)
@@ -1153,6 +1186,17 @@ jobs:
         with:
           packages: cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm
           options: --no-install-recommends
+      # The archives CMake downloads, kept from an earlier run, as the mbedTLS
+      # jobs' are: GitHub has answered a download with an error at times.
+      # ebisu_fetch_declare() keeps them in EBISU_DOWNLOADS, for every build
+      # here to share, and checks their hashes either way.
+      - name: Restore the downloaded archives
+        uses: actions/cache@v6
+        with:
+          path: ~/ebisu-downloads
+          key: download-freertos-small-${{ hashFiles('cmake/EbisuFetch.cmake', 'tests/freertos_common/*.cmake') }}
+      - name: Keep the downloads in ~/ebisu-downloads
+        run: echo "EBISU_DOWNLOADS=$HOME/ebisu-downloads" >> "$GITHUB_ENV"
       - name: Build and run the suites
         run: tests/freertos_small/run.sh
       - name: Publish Test Report
@@ -1216,6 +1260,17 @@ jobs:
         with:
           packages: cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm
           options: --no-install-recommends
+      # The archives CMake downloads, kept from an earlier run, as the mbedTLS
+      # jobs' are: GitHub has answered a download with an error at times.
+      # ebisu_fetch_declare() keeps them in EBISU_DOWNLOADS, for every build
+      # here to share, and checks their hashes either way.
+      - name: Restore the downloaded archives
+        uses: actions/cache@v6
+        with:
+          path: ~/ebisu-downloads
+          key: download-freertos-large-${{ matrix.kernel }}-${{ matrix.lwip }}-${{ matrix.library }}-${{ hashFiles('cmake/EbisuFetch.cmake', 'tests/freertos_common/*.cmake', 'tests/freertos_large/CMakeLists.txt', 'tests/lwip/lwip.cmake') }}
+      - name: Keep the downloads in ~/ebisu-downloads
+        run: echo "EBISU_DOWNLOADS=$HOME/ebisu-downloads" >> "$GITHUB_ENV"
       # As in the large job: on master, losing the secrets must not look like
       # passing, and run.sh fails without them.
       - name: Build and run the suites
@@ -1268,6 +1323,17 @@ jobs:
         with:
           packages: cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm python3
           options: --no-install-recommends
+      # The archives CMake downloads, kept from an earlier run, as the mbedTLS
+      # jobs' are: GitHub has answered a download with an error at times.
+      # ebisu_fetch_declare() keeps them in EBISU_DOWNLOADS, for every build
+      # here to share, and checks their hashes either way.
+      - name: Restore the downloaded archives
+        uses: actions/cache@v6
+        with:
+          path: ~/ebisu-downloads
+          key: download-freertos-tcp-${{ matrix.kernel }}-${{ matrix.plus_tcp }}-${{ hashFiles('cmake/EbisuFetch.cmake', 'tests/freertos_common/*.cmake') }}
+      - name: Keep the downloads in ~/ebisu-downloads
+        run: echo "EBISU_DOWNLOADS=$HOME/ebisu-downloads" >> "$GITHUB_ENV"
       - name: test (QEMU)
         run: tests/freertos_tcp/run.sh ${{ matrix.kernel }} ${{ matrix.plus_tcp }} ${{ matrix.ipv6 && 'ipv6' || '' }}
       # What every socket does, and every system's name servers, the suites of

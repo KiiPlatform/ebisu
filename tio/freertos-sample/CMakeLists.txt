@@ -70,18 +70,20 @@ add_compile_options(-ffunction-sections -fdata-sections)
 # FreeRTOS, FreeRTOS-Plus-TCP and mbedTLS, from their releases, checked against
 # the hashes of these. FreeRTOS is built with its own CMake, as ebisu's port to
 # it needs. The others' own CMake builds are not used: SOURCE_SUBDIR names a
-# directory neither has, so they are only downloaded.
+# directory neither has, so they are only downloaded. ebisu_fetch_declare() is
+# FetchContent_Declare() that tries a download again where it fails.
 include(FetchContent)
-FetchContent_Declare(freertos_kernel
+include(${ebisu_root}/cmake/EbisuFetch.cmake)
+ebisu_fetch_declare(freertos_kernel
     URL https://github.com/FreeRTOS/FreeRTOS-Kernel/releases/download/V11.3.3/FreeRTOS-KernelV11.3.3.zip
     URL_HASH SHA256=dd728be9ecfdcea4121b89ed015dff77eb0d3fa8ce2bff4b660da748b298990f
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_Declare(freertos_plus_tcp
+ebisu_fetch_declare(freertos_plus_tcp
     URL https://github.com/FreeRTOS/FreeRTOS-Plus-TCP/releases/download/V4.4.2/FreeRTOS-Plus-TCP-V4.4.2.zip
     URL_HASH SHA256=bea95f97c6eecfc957e3fba411a21055ef9f26906b3268bee911a7d2756bf181
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SOURCE_SUBDIR not-built)
-FetchContent_Declare(mbedtls
+ebisu_fetch_declare(mbedtls
     URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2
     URL_HASH SHA256=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE

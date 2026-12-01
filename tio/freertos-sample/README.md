@@ -37,7 +37,8 @@ The rest is ebisu's ports:
 
 FreeRTOS V11.3.3, FreeRTOS-Plus-TCP V4.4.2 and mbedTLS 3.6.7 are downloaded
 when CMake configures the build, from their releases, and checked against
-their hashes. FreeRTOS is built with its own CMake, and FreeRTOS-Plus-TCP and
+their hashes; a download that fails is tried again, up to five times, by
+[`cmake/EbisuFetch.cmake`](../../cmake/EbisuFetch.cmake). FreeRTOS is built with its own CMake, and FreeRTOS-Plus-TCP and
 mbedTLS from their sources, mbedTLS's library under the name its own CMake
 gives it, `MbedTLS::mbedtls`. ebisu is built with its own CMake, added after
 them, which builds its ports as their targets are there, and generates its
