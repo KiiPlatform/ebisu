@@ -29,7 +29,7 @@ TEST_CASE( "kii_send_push_message posts the message to the topic" ) {
     size_t resp_pos = 0;
     int connected = 0;
     std::string sent;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&connected](void*, const char*, unsigned int) {
         ++connected;
         return EBISU_SOCK_OK;

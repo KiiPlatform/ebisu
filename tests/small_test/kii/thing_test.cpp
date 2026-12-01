@@ -40,7 +40,7 @@ TEST_CASE( "Thing requests send the values they are given" ) {
     std::string resp;
     size_t resp_pos = 0;
     std::string sent;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&](void*, const char*, unsigned int) {
         if (responses.empty()) {
             return EBISU_SOCK_FAIL;

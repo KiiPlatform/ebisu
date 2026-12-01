@@ -9,13 +9,11 @@
 #include <vector>
 #include <string.h>
 
-namespace khct {
-
-namespace cb {
+namespace test_http_script {
 
 // A SockCtx with khc on it, for what takes an ebisu_http_t, such as kii.
 // http_ops is the HttpCtx's own copy of khc's, so a test may leave one out.
-struct HttpCtx : SockCtx {
+struct HttpCtx : test_callbacks::SockCtx {
     khc_t khc;
     ebisu_http_ops_t http_ops;
 
@@ -37,8 +35,6 @@ struct HttpCtx : SockCtx {
 inline ebisu_http_t* unused_http() {
     static HttpCtx ctx;
     return ctx.http();
-}
-
 }
 
 inline std::string http_response(uint16_t status, const std::string& body) {
@@ -64,7 +60,7 @@ struct HttpScript {
     std::vector<std::string> responses;
     std::vector<std::string> requests;
     size_t pos;
-    khct::cb::SockCtx ctx;
+    test_callbacks::SockCtx ctx;
     std::function<void(size_t)> on_connect;
     std::function<std::string(const std::string& request)> respond;
     // ctx is a SockCtx, as the khc tests attach it to a khc of their own; kii

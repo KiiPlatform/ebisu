@@ -21,10 +21,10 @@ TEST_CASE( "HTTP Get" ) {
     khc_set_socket(&http, s_ctx.tls());
 #endif
 
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_read(&http, khct::cb::cb_read, &io_ctx);
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_read(&http, test_callbacks::cb_read, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     int on_read_called = 0;
     io_ctx.on_read = [=, &on_read_called](char *buffer, size_t size, void *userdata) {

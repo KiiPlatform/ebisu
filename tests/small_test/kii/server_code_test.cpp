@@ -44,7 +44,7 @@ void check_absent(const jkii_member_t& member) {
 struct Client {
     char buff[4096];
     kii_t kii;
-    khct::HttpScript http;
+    test_http_script::HttpScript http;
     kii_server_code_result_t result;
 
     Client() {

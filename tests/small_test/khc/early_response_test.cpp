@@ -22,7 +22,7 @@ namespace {
 // request, closing the connection then if it closes: sends after that fail,
 // as on a connection reset. recv_wait says whether the answer is there.
 struct Server {
-    khct::cb::SockCtx sock;
+    test_callbacks::SockCtx sock;
     std::string request;
     std::string answer;
     size_t answer_after;
@@ -37,7 +37,7 @@ struct Server {
     explicit Server(bool with_recv_wait = true) :
         answer_after(0), closes(true), request_length(0), answered(0), sends_failed(0) {
         if (with_recv_wait) {
-            sock.ops.recv_wait = khct::cb::mock_recv_wait;
+            sock.ops.recv_wait = test_callbacks::mock_recv_wait;
         }
         sock.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
         sock.on_send = [this](void*, const char* buffer, size_t length, size_t* out_sent) {
@@ -82,7 +82,7 @@ struct Server {
 
 struct Request {
     khc_t http;
-    khct::cb::IOCtx io;
+    test_callbacks::IOCtx io;
     std::string body;
     size_t read;
     std::string received;
@@ -110,9 +110,9 @@ struct Request {
             received.append(buffer, size);
             return size;
         };
-        khc_set_cb_read(&http, khct::cb::cb_read, &io);
-        khc_set_cb_write(&http, khct::cb::cb_write, &io);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io);
+        khc_set_cb_read(&http, test_callbacks::cb_read, &io);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io);
     }
 };
 

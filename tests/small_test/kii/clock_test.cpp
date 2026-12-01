@@ -48,8 +48,8 @@ struct Platform {
     int locks;
     int clock_reads_unlocked;
     bool locked;
-    khct::cb::SystemCtx system;
-    khct::cb::LockCtx lock;
+    test_callbacks::SystemCtx system;
+    test_callbacks::LockCtx lock;
     Platform() : now_ms(1000000), depth(0), max_depth(0), locks(0),
         clock_reads_unlocked(0), locked(false) {
         system.on_monotonic_ms = [this] { return ::now_ms(this); };
@@ -325,7 +325,7 @@ TEST_CASE( "Without a monotonic clock, the clock has its floor alone, and takes 
     CHECK_FALSE( exact );
 
     // A system without monotonic_ms is none either.
-    khct::cb::SystemCtx system;
+    test_callbacks::SystemCtx system;
     system.ops.monotonic_ms = nullptr;
     CHECK_FALSE( ebisu_server_clock_init(&clock, system.system()) );
     CHECK_FALSE( ebisu_server_clock_override_time(&clock, floor - 1) );
@@ -400,7 +400,7 @@ struct Client {
     std::string resp;
     size_t resp_pos;
     std::vector<std::pair<int64_t, bool> > times_at_connect;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
 
     explicit Client(ebisu_clock_t* c) : clock(c), next(0), resp_pos(0) {
         kii_init(&kii);

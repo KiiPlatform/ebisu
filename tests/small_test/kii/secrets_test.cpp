@@ -5,7 +5,7 @@
 #include <string>
 #include <string.h>
 
-using khct::http_response;
+using test_http_script::http_response;
 
 // kii clears what held a password, a token or MQTT credentials once done with
 // it: the buffers set by kii_set_buff() and kii_set_req_header_buff() after
@@ -21,7 +21,7 @@ struct Client {
     char stream[512];
     char headers[1024];
     kii_t kii;
-    khct::HttpScript http;
+    test_http_script::HttpScript http;
 
     Client() {
         // Defined, as holds() looks through all of them.
@@ -61,7 +61,7 @@ TEST_CASE( "kii clears the password and the tokens of a thing's authentication" 
                 "{\"id\":\"th.1\",\"access_token\":\"ACCESS-TOKEN-SECRET\",\"expires_in\":3600}") };
         REQUIRE( kii_auth_thing(&c.kii, "vendor-1", PASSWORD) == KII_ERR_OK );
         REQUIRE( c.http.requests.size() == 1 );
-        REQUIRE( khct::contains(c.http.requests[0], PASSWORD) );
+        REQUIRE( test_http_script::contains(c.http.requests[0], PASSWORD) );
 
         CHECK( std::string(c.kii._author.access_token) == "ACCESS-TOKEN-SECRET" );
         CHECK_FALSE( c.holds(PASSWORD) );
@@ -87,7 +87,7 @@ TEST_CASE( "kii clears the password and the token of a thing's registration" ) {
     c.http.responses = { http_response(201,
             "{\"_accessToken\":\"ACCESS-TOKEN-SECRET\",\"_thingID\":\"th.2\"}") };
     REQUIRE( kii_register_thing(&c.kii, "vendor-2", "type", PASSWORD) == KII_ERR_OK );
-    REQUIRE( khct::contains(c.http.requests[0], PASSWORD) );
+    REQUIRE( test_http_script::contains(c.http.requests[0], PASSWORD) );
 
     CHECK( std::string(c.kii._author.access_token) == "ACCESS-TOKEN-SECRET" );
     CHECK_FALSE( c.holds(PASSWORD) );
@@ -104,7 +104,7 @@ TEST_CASE( "kii clears the password, the token and the MQTT credentials of onboa
             "\"password\":\"MQTT-PASSWORD-SECRET\",\"mqttTopic\":\"topic\","
             "\"host\":\"mqtt.example\",\"portTCP\":1883,\"portSSL\":8883}}") };
     REQUIRE( kii_ti_onboard(&c.kii, "vendor-3", PASSWORD, NULL, NULL, NULL, NULL) == KII_ERR_OK );
-    REQUIRE( khct::contains(c.http.requests[0], PASSWORD) );
+    REQUIRE( test_http_script::contains(c.http.requests[0], PASSWORD) );
 
     // Kept where kii uses them.
     CHECK( std::string(c.kii._author.access_token) == "ACCESS-TOKEN-SECRET" );
@@ -127,7 +127,7 @@ TEST_CASE( "kii clears the MQTT credentials it fetched, and the token's header" 
     kii_mqtt_endpoint_t endpoint;
     memset(&endpoint, 0, sizeof(endpoint));
     REQUIRE( kii_get_mqtt_endpoint(&c.kii, "inst", &endpoint) == KII_ERR_OK );
-    REQUIRE( khct::contains(c.http.requests[0], "Authorization: Bearer ACCESS-TOKEN-SECRET") );
+    REQUIRE( test_http_script::contains(c.http.requests[0], "Authorization: Bearer ACCESS-TOKEN-SECRET") );
 
     CHECK( std::string(endpoint.password) == "MQTT-PASSWORD-SECRET" );
     CHECK_FALSE( c.holds("MQTT-PASSWORD-SECRET") );
@@ -149,6 +149,6 @@ TEST_CASE( "An API call leaves the token's header line in neither buffer" ) {
                 "application/json", true) == KII_ERR_OK );
     REQUIRE( kii_api_call_append_body(&c.kii, "{}", 2) == KII_ERR_OK );
     REQUIRE( kii_api_call_run(&c.kii) == KII_ERR_OK );
-    REQUIRE( khct::contains(c.http.requests[0], "Authorization: Bearer ACCESS-TOKEN-SECRET") );
+    REQUIRE( test_http_script::contains(c.http.requests[0], "Authorization: Bearer ACCESS-TOKEN-SECRET") );
     CHECK_FALSE( c.holds("ACCESS-TOKEN-SECRET") );
 }

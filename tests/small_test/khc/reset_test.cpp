@@ -9,13 +9,13 @@
 TEST_CASE( "khc_reset_except_request sends the same request again" ) {
     khc_t http;
     khc_init(&http);
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&http);
 
     const std::string body = "{\"k\":1}";
     size_t body_pos = 0;
     std::string received;
-    khct::cb::IOCtx io;
+    test_callbacks::IOCtx io;
     io.on_read = [&](char* buffer, size_t size, void*) {
         size_t n = body.size() - body_pos;
         if (n > size) {
@@ -30,9 +30,9 @@ TEST_CASE( "khc_reset_except_request sends the same request again" ) {
         return size;
     };
     io.on_header = [](char*, size_t size, void*) { return size; };
-    khc_set_cb_read(&http, khct::cb::cb_read, &io);
-    khc_set_cb_write(&http, khct::cb::cb_write, &io);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io);
+    khc_set_cb_read(&http, test_callbacks::cb_read, &io);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io);
 
     khc_set_host(&http, "api.kii.com");
     khc_set_method(&http, "POST");
@@ -47,7 +47,7 @@ TEST_CASE( "khc_reset_except_request sends the same request again" ) {
         "Transfer-Encoding: chunked\r\n"
         "\r\n"
         "7\r\n{\"e\":1}\r\n0\r\n\r\n",
-        khct::http_response(200, "{\"ok\":true}")
+        test_http_script::http_response(200, "{\"ok\":true}")
     };
 
     REQUIRE( khc_perform(&http) == KHC_ERR_OK );
@@ -65,21 +65,21 @@ TEST_CASE( "khc_reset_except_request sends the same request again" ) {
 
     REQUIRE( script.requests.size() == 2 );
     REQUIRE( script.requests[0] == script.requests[1] );
-    REQUIRE( khct::contains(script.requests[1], "POST /x HTTP/1.1\r\n") );
-    REQUIRE( khct::contains(script.requests[1], "X-Test: 1\r\n") );
-    REQUIRE( khct::contains(script.requests[1], body) );
+    REQUIRE( test_http_script::contains(script.requests[1], "POST /x HTTP/1.1\r\n") );
+    REQUIRE( test_http_script::contains(script.requests[1], "X-Test: 1\r\n") );
+    REQUIRE( test_http_script::contains(script.requests[1], body) );
 }
 
 TEST_CASE( "khc_get_close_failed says what the last request's close did" ) {
     khc_t http;
     khc_init(&http);
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&http);
-    khct::cb::IOCtx io;
+    test_callbacks::IOCtx io;
     io.on_write = [](char*, size_t size, void*) { return size; };
     io.on_header = [](char*, size_t size, void*) { return size; };
-    khc_set_cb_write(&http, khct::cb::cb_write, &io);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io);
     khc_set_host(&http, "api.kii.com");
     khc_set_method(&http, "POST");
     khc_set_path(&http, "/x");
@@ -87,9 +87,9 @@ TEST_CASE( "khc_get_close_failed says what the last request's close did" ) {
     const auto close_fails = [](void*) { return EBISU_SOCK_FAIL; };
     const auto close_works = [](void*) { return EBISU_SOCK_OK; };
     script.responses = {
-        khct::http_response(200, "{}"),
-        khct::http_response(200, "{}"),
-        khct::http_response(200, "{}"),
+        test_http_script::http_response(200, "{}"),
+        test_http_script::http_response(200, "{}"),
+        test_http_script::http_response(200, "{}"),
     };
 
     CHECK_FALSE( khc_get_close_failed(&http) );
@@ -116,8 +116,8 @@ namespace {
 // The request every khc in the next test is given, and what it reads the body
 // from and writes the response to.
 struct Request {
-    khct::HttpScript script;
-    khct::cb::IOCtx io;
+    test_http_script::HttpScript script;
+    test_callbacks::IOCtx io;
     const char* headers = "X-Test: 1\r\n";
     char stream_buff[64];
     char resp_header_buff[256];
@@ -135,9 +135,9 @@ struct Request {
     // callbacks and settings it keeps across them.
     void set(khc_t* http, bool own_buffers) {
         script.attach(http);
-        khc_set_cb_read(http, khct::cb::cb_read, &io);
-        khc_set_cb_write(http, khct::cb::cb_write, &io);
-        khc_set_cb_header(http, khct::cb::cb_header, &io);
+        khc_set_cb_read(http, test_callbacks::cb_read, &io);
+        khc_set_cb_write(http, test_callbacks::cb_write, &io);
+        khc_set_cb_header(http, test_callbacks::cb_header, &io);
         khc_enable_insecure(http, false);
         khc_enable_absolute_target(http, false);
         khc_set_system(http, NULL);
@@ -189,7 +189,7 @@ TEST_CASE( "khc_reset_except_request leaves khc as if the request were new" ) {
         "Transfer-Encoding: chunked\r\n"
         "\r\n"
         "7\r\n{\"e\":1}\r\n0\r\n\r\n",
-        khct::http_response(401, "{\"e\":1}"),
+        test_http_script::http_response(401, "{\"e\":1}"),
     };
     for (const std::string& response : responses) {
         for (bool own_buffers : { true, false }) {
@@ -271,9 +271,9 @@ TEST_CASE( "khc_reset_except_request resets all that the request does not set" )
 TEST_CASE( "khc_reset_except_cb clears the port, and khc_reset_except_request keeps it" ) {
     khc_t http;
     khc_init(&http);
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&http);
-    khct::cb::IOCtx io;
+    test_callbacks::IOCtx io;
     io.on_write = [](char*, size_t size, void*) { return size; };
     io.on_header = [](char*, size_t size, void*) { return size; };
     const std::string ok = "HTTP/1.1 204 No Content\r\n\r\n";
@@ -285,8 +285,8 @@ TEST_CASE( "khc_reset_except_cb clears the port, and khc_reset_except_request ke
         return connect(ctx, host, p);
     };
     auto set = [&]() {
-        khc_set_cb_write(&http, khct::cb::cb_write, &io);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io);
         khc_set_host(&http, "api.kii.com");
         khc_set_method(&http, "GET");
         khc_set_path(&http, "/x");
@@ -298,23 +298,23 @@ TEST_CASE( "khc_reset_except_cb clears the port, and khc_reset_except_request ke
     khc_reset_except_request(&http);
     REQUIRE( khc_perform(&http) == KHC_ERR_OK );
     CHECK( port == 8443 );
-    CHECK( khct::contains(script.requests[1], "\r\nHOST: api.kii.com:8443\r\n") );
+    CHECK( test_http_script::contains(script.requests[1], "\r\nHOST: api.kii.com:8443\r\n") );
     khc_reset_except_cb(&http);
     set();
     REQUIRE( khc_perform(&http) == KHC_ERR_OK );
     CHECK( port == 443 );
-    CHECK( khct::contains(script.requests[2], "\r\nHOST: api.kii.com\r\n") );
+    CHECK( test_http_script::contains(script.requests[2], "\r\nHOST: api.kii.com\r\n") );
 }
 
 TEST_CASE( "khc_perform starts afresh after a response, without a reset" ) {
     const std::string first_body(2000, 'a');
     const std::string next_body(1500, 'b');
     const std::string first[] = {
-        khct::http_response(200, first_body),
+        test_http_script::http_response(200, first_body),
         "HTTP/1.1 200 OK\r\n\r\n" + first_body,
     };
     const std::string next[] = {
-        khct::http_response(201, next_body),
+        test_http_script::http_response(201, next_body),
         "HTTP/1.1 201 Created\r\n\r\n" + next_body,
     };
     const int i = GENERATE(0, 1);
@@ -323,17 +323,17 @@ TEST_CASE( "khc_perform starts afresh after a response, without a reset" ) {
 
     khc_t http;
     khc_init(&http);
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&http);
     std::string received;
-    khct::cb::IOCtx io;
+    test_callbacks::IOCtx io;
     io.on_write = [&](char* buffer, size_t size, void*) {
         received.append(buffer, size);
         return size;
     };
     io.on_header = [](char*, size_t size, void*) { return size; };
-    khc_set_cb_write(&http, khct::cb::cb_write, &io);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io);
     khc_set_host(&http, "api.kii.com");
     khc_set_method(&http, "GET");
     khc_set_path(&http, "/x");

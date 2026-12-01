@@ -9,8 +9,8 @@
 #include <vector>
 #include <string.h>
 
-using khct::contains;
-using khct::http_response;
+using test_http_script::contains;
+using test_http_script::http_response;
 
 namespace {
 
@@ -18,8 +18,8 @@ namespace {
 struct Platform {
     uint64_t now_ms;
     std::vector<kii_author_t> updates;
-    khct::cb::LockCtx lock;
-    khct::cb::SystemCtx system;
+    test_callbacks::LockCtx lock;
+    test_callbacks::SystemCtx system;
     Platform() : now_ms(0) {
         system.on_monotonic_ms = [this] { return now_ms; };
     }
@@ -91,8 +91,8 @@ TEST_CASE( "The updater uploads again when its token was renewed" ) {
     char buff[2048];
     tio_updater_set_app(&updater, "app", "api.kii.com");
     tio_updater_set_http_buff(&updater, buff, sizeof(buff));
-    tio_updater_set_system(&updater, khct::cb::delay_only_system());
-    khct::HttpScript http;
+    tio_updater_set_system(&updater, test_callbacks::delay_only_system());
+    test_http_script::HttpScript http;
     http.attach(&updater._kii);
     REQUIRE( tio_updater_set_session(&updater, &session) == TIO_ERR_OK );
     // tio's tokens come from onboarding, and are renewed by onboarding again.
@@ -157,8 +157,8 @@ TEST_CASE( "A command's results are sent again after the token is renewed" ) {
     char buff[2048];
     tio_handler_set_app(&handler, "app", "api.kii.com");
     tio_handler_set_http_buff(&handler, buff, size);
-    tio_handler_set_system(&handler, khct::cb::delay_only_system());
-    khct::HttpScript http;
+    tio_handler_set_system(&handler, test_callbacks::delay_only_system());
+    test_http_script::HttpScript http;
     http.attach(&handler._kii);
     REQUIRE( tio_handler_set_session(&handler, &session) == TIO_ERR_OK );
 
@@ -197,8 +197,8 @@ TEST_CASE( "A command's results go to the session's thing" ) {
     char buff[2048];
     tio_handler_set_app(&handler, "app", "api.kii.com");
     tio_handler_set_http_buff(&handler, buff, sizeof(buff));
-    tio_handler_set_system(&handler, khct::cb::delay_only_system());
-    khct::HttpScript http;
+    tio_handler_set_system(&handler, test_callbacks::delay_only_system());
+    test_http_script::HttpScript http;
     http.attach(&handler._kii);
     REQUIRE( tio_handler_set_session(&handler, &session) == TIO_ERR_OK );
 
@@ -207,8 +207,8 @@ TEST_CASE( "A command's results go to the session's thing" ) {
     char ubuff[2048];
     tio_updater_set_app(&updater, "app", "api.kii.com");
     tio_updater_set_http_buff(&updater, ubuff, sizeof(ubuff));
-    tio_updater_set_system(&updater, khct::cb::delay_only_system());
-    khct::HttpScript uhttp;
+    tio_updater_set_system(&updater, test_callbacks::delay_only_system());
+    test_http_script::HttpScript uhttp;
     uhttp.attach(&updater._kii);
     REQUIRE( tio_updater_set_session(&updater, &session) == TIO_ERR_OK );
     uhttp.responses = { http_response(200, "{\"accessToken\":\"at2\",\"thingID\":\"th.2\"}") };
@@ -242,8 +242,8 @@ TEST_CASE( "A command for a thing whose ID can't be a path segment is refused" )
     char buff[2048];
     tio_handler_set_app(&handler, "app", "api.kii.com");
     tio_handler_set_http_buff(&handler, buff, sizeof(buff));
-    tio_handler_set_system(&handler, khct::cb::delay_only_system());
-    khct::HttpScript http;
+    tio_handler_set_system(&handler, test_callbacks::delay_only_system());
+    test_http_script::HttpScript http;
     http.attach(&handler._kii);
     REQUIRE( tio_handler_set_session(&handler, &session) == TIO_ERR_OK );
 
@@ -265,8 +265,8 @@ TEST_CASE( "With a session, start takes the session's author" ) {
     char buff[64];
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::set_push_needs(&handler._kii, buff, sizeof(buff));
-    khct::cb::SystemCtx handler_sys;
+    test_task_needs::set_push_needs(&handler._kii, buff, sizeof(buff));
+    test_callbacks::SystemCtx handler_sys;
     handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return cb_task_not_started(name, entry, entry_param, NULL);
     };
@@ -286,8 +286,8 @@ TEST_CASE( "With a session, start takes the session's author" ) {
 
     tio_updater_t updater;
     tio_updater_init(&updater);
-    khct::set_updater_needs(&updater._kii, buff, sizeof(buff));
-    khct::cb::SystemCtx updater_sys;
+    test_task_needs::set_updater_needs(&updater._kii, buff, sizeof(buff));
+    test_callbacks::SystemCtx updater_sys;
     updater_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return cb_task_not_started(name, entry, entry_param, NULL);
     };
@@ -349,7 +349,7 @@ TEST_CASE( "Without a session, the author is what onboarding left" ) {
 TEST_CASE( "Without a session, start needs an author" ) {
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::cb::SystemCtx handler_sys;
+    test_callbacks::SystemCtx handler_sys;
     handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return cb_task_not_started(name, entry, entry_param, NULL);
     };
@@ -358,7 +358,7 @@ TEST_CASE( "Without a session, start needs an author" ) {
 
     tio_updater_t updater;
     tio_updater_init(&updater);
-    khct::cb::SystemCtx updater_sys;
+    test_callbacks::SystemCtx updater_sys;
     updater_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return cb_task_not_started(name, entry, entry_param, NULL);
     };
@@ -407,14 +407,14 @@ TEST_CASE( "A command is handled, and its results sent, holding the handler's HT
     char buff[2048];
     tio_handler_set_app(&handler, "app", "api.kii.com");
     tio_handler_set_http_buff(&handler, buff, sizeof(buff));
-    tio_handler_set_system(&handler, khct::cb::delay_only_system());
+    tio_handler_set_system(&handler, test_callbacks::delay_only_system());
     strcpy(handler._kii._author.author_id, "th.1");
     strcpy(handler._kii._author.access_token, "at1");
-    khct::HttpScript http;
+    test_http_script::HttpScript http;
     http.attach(&handler._kii);
     int depth = 0;
     int taken = 0;
-    khct::cb::LockCtx lock;
+    test_callbacks::LockCtx lock;
     lock.on_lock = [&]() { ++depth; ++taken; };
     lock.on_unlock = [&]() { --depth; };
     std::vector<int> depth_at_connect;
@@ -465,8 +465,8 @@ TEST_CASE( "A response tio can't read is TIO_ERR_INVALID_RESPONSE" ) {
     char buff[2048];
     tio_updater_set_app(&updater, "app", "api.kii.com");
     tio_updater_set_http_buff(&updater, buff, sizeof(buff));
-    tio_updater_set_system(&updater, khct::cb::delay_only_system());
-    khct::HttpScript http;
+    tio_updater_set_system(&updater, test_callbacks::delay_only_system());
+    test_http_script::HttpScript http;
     http.attach(&updater._kii);
     http.responses = { "HTTP/1.1 abc OK\r\n\r\n" };
     CHECK( tio_updater_onboard(&updater, "vid", "pass", NULL, NULL, NULL, NULL) ==

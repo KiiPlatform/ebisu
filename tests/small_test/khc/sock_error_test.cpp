@@ -11,8 +11,8 @@ namespace {
 
 struct Fixture {
     khc_t http;
-    khct::HttpScript script;
-    khct::cb::IOCtx io;
+    test_http_script::HttpScript script;
+    test_callbacks::IOCtx io;
     int closes = 0;
     // What the socket says, and whether it was asked before the close.
     ebisu_sock_error_t says = EBISU_SOCK_ERROR_NONE;
@@ -29,8 +29,8 @@ struct Fixture {
         script.attach(&http);
         io.on_header = [](char*, size_t size, void*) { return size; };
         io.on_write = [](char*, size_t size, void*) { return size; };
-        khc_set_cb_write(&http, khct::cb::cb_write, &io);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io);
         script.ctx.on_close = [this](void*) {
             ++closes;
             return EBISU_SOCK_OK;
@@ -63,7 +63,7 @@ TEST_CASE( "khc says why the socket failed" ) {
     }
 
     SECTION("sending, asked before the close") {
-        f.script.responses = { khct::http_response(200, "{}") };
+        f.script.responses = { test_http_script::http_response(200, "{}") };
         f.script.ctx.on_send = [](void*, const char*, size_t, size_t*) { return EBISU_SOCK_FAIL; };
         f.says = EBISU_SOCK_ERROR_CLOSED;
         f.says_detail = 32;
@@ -76,7 +76,7 @@ TEST_CASE( "khc says why the socket failed" ) {
     }
 
     SECTION("receiving") {
-        f.script.responses = { khct::http_response(200, "{}") };
+        f.script.responses = { test_http_script::http_response(200, "{}") };
         f.script.ctx.on_recv = [](void*, char*, size_t, size_t* out_actual_length) {
             *out_actual_length = 0;
             return EBISU_SOCK_FAIL;
@@ -105,7 +105,7 @@ TEST_CASE( "khc says why the socket failed" ) {
     SECTION("nothing, after a request that went well, and none asked") {
         f.says = EBISU_SOCK_ERROR_DNS;
         CHECK( khc_perform(&f.http) == KHC_ERR_SOCK_CONNECT );
-        f.script.responses = { "", khct::http_response(200, "{}") };
+        f.script.responses = { "", test_http_script::http_response(200, "{}") };
         khc_reset_except_request(&f.http);
         CHECK( khc_get_sock_error(&f.http, NULL) == EBISU_SOCK_ERROR_NONE );
         CHECK( khc_perform(&f.http) == KHC_ERR_OK );

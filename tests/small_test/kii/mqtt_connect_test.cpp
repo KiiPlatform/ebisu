@@ -25,7 +25,7 @@ TEST_CASE( "The version of MQTT CONNECT names" ) {
     char mqtt_buff[1024];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
@@ -100,7 +100,7 @@ TEST_CASE( "The version of MQTT CONNECT names" ) {
 TEST_CASE( "The buffer SUBSCRIBE needs" ) {
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii._keep_alive_interval = 300;
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
@@ -170,14 +170,14 @@ TEST_CASE( "CONNECT's password is cleared from the buffer once sent" ) {
     char mqtt_buff[256] = { 0 };
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
     std::string sent;
     bool fail = false;
     mqtt_ctx.on_send = [&sent, &fail](void*, const char* buffer, size_t length, size_t* out_sent_length) {
@@ -217,7 +217,7 @@ TEST_CASE( "CONNECT carries the last will" ) {
     char mqtt_buff[1024];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
@@ -347,7 +347,7 @@ TEST_CASE( "kii_enable_insecure_mqtt test" ) {
 
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
@@ -357,14 +357,14 @@ TEST_CASE( "kii_enable_insecure_mqtt test" ) {
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
 
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
 
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
 
-    khct::cb::PushCtx push_ctx;
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    test_callbacks::PushCtx push_ctx;
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     REQUIRE(kii._insecure_http == false);
     REQUIRE(kii._insecure_mqtt == false);

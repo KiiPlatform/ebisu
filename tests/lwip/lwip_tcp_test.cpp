@@ -409,7 +409,7 @@ TEST_CASE( "The lwIP socket says why it failed to connect" ) {
 }
 
 TEST_CASE( "The lwIP socket says why it failed to its logger" ) {
-    khct::cb::LoggerCtx logs;
+    test_callbacks::LoggerCtx logs;
     ebisu_lwip_tcp_socket_t sock;
     ebisu_lwip_tcp_socket_init(&sock, 5, 5);
     ebisu_lwip_tcp_socket_set_logger(&sock, logs.get());
@@ -461,7 +461,7 @@ TEST_CASE( "The lwIP socket says why it failed to its logger" ) {
 // notices a peer that has gone while the connection is idle, and TCP_NODELAY
 // sends a request in two pieces without waiting for the first's ACK.
 TEST_CASE( "The lwIP socket checks an idle connection, and sends at once, when asked" ) {
-    khct::cb::LoggerCtx logs;
+    test_callbacks::LoggerCtx logs;
     Server server;
     ebisu_lwip_tcp_socket_t sock;
     ebisu_lwip_tcp_socket_init(&sock, 5, 5);

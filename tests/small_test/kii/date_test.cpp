@@ -21,7 +21,7 @@ struct Client {
     size_t next;
     std::string resp;
     size_t resp_pos;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
 
     // Most of these responses are dated 1994: unless asked, refuse nothing.
     explicit Client(bool keep_floor = false) : next(0), resp_pos(0) {

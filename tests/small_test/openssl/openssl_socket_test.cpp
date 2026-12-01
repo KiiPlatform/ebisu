@@ -1461,7 +1461,7 @@ TEST_CASE( "The OpenSSL socket says why it failed to its logger, and nowhere wit
     SECTION("a host that doesn't resolve") {
         for (unsigned int timeout : { 5u, 0u }) {
             INFO( "connect timeout " << timeout );
-            khct::cb::LoggerCtx log;
+            test_callbacks::LoggerCtx log;
             ebisu_openssl_socket_t sock;
             ebisu_openssl_socket_init(&sock, 0, 0);
             ebisu_openssl_socket_set_connect_timeout(&sock, timeout);
@@ -1487,7 +1487,7 @@ TEST_CASE( "The OpenSSL socket says why it failed to its logger, and nowhere wit
     SECTION("a certificate the socket doesn't trust") {
         LocalServer server;
         REQUIRE( server.listening );
-        khct::cb::LoggerCtx log;
+        test_callbacks::LoggerCtx log;
         ebisu_openssl_socket_t sock;
         ebisu_openssl_socket_init(&sock, 5, 5);
         ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1536,7 +1536,7 @@ TEST_CASE( "The OpenSSL socket built without logging logs nothing, to its logger
     long detail = 0;
 
     SECTION("a host that doesn't resolve") {
-        khct::cb::LoggerCtx log;
+        test_callbacks::LoggerCtx log;
         ebisu_openssl_socket_t sock;
         ebisu_openssl_socket_init(&sock, 0, 0);
         ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1551,7 +1551,7 @@ TEST_CASE( "The OpenSSL socket built without logging logs nothing, to its logger
     SECTION("a certificate the socket doesn't trust") {
         LocalServer server;
         REQUIRE( server.listening );
-        khct::cb::LoggerCtx log;
+        test_callbacks::LoggerCtx log;
         ebisu_openssl_socket_t sock;
         ebisu_openssl_socket_init(&sock, 5, 5);
         ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1776,7 +1776,7 @@ ebisu_sock_code_t connect_by_address(ebisu_openssl_socket_t* sock, const LocalSe
     return sock->base.ops->connect(&sock->base, "127.0.0.1", server.port);
 }
 
-bool logged(const khct::cb::LoggerCtx& log, ebisu_log_level_t level, const std::string& part)
+bool logged(const test_callbacks::LoggerCtx& log, ebisu_log_level_t level, const std::string& part)
 {
     for (const auto& m : log.lines) {
         if (m.first == level && m.second.find(part) != std::string::npos) {
@@ -1794,7 +1794,7 @@ TEST_CASE( "The OpenSSL socket checks the server's certificate as its configurat
     LocalServer server;
     REQUIRE( server.listening );
     CaFile ca;
-    khct::cb::LoggerCtx log;
+    test_callbacks::LoggerCtx log;
     ebisu_openssl_socket_t sock;
     ebisu_openssl_socket_init(&sock, 5, 5);
     ebisu_openssl_socket_set_logger(&sock, log.get());
@@ -1907,7 +1907,7 @@ TEST_CASE( "The OpenSSL socket's close does nothing without a connection" ) {
     LocalServer server;
     REQUIRE( server.listening );
     CaFile ca;
-    khct::cb::LoggerCtx log;
+    test_callbacks::LoggerCtx log;
     ebisu_openssl_tls_t tls;
     REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
     ebisu_openssl_socket_t sock;
@@ -1975,7 +1975,7 @@ TEST_CASE( "The OpenSSL socket checks an idle connection, and sends at once, whe
     LocalServer server;
     REQUIRE( server.listening );
     CaFile ca;
-    khct::cb::LoggerCtx log;
+    test_callbacks::LoggerCtx log;
     ebisu_openssl_tls_t tls;
     REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
     REQUIRE( ebisu_openssl_tls_set_verify(&tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
@@ -2081,7 +2081,7 @@ TEST_CASE( "The OpenSSL socket says when the server has no TLS version or suite 
         CAPTURE( c.what );
         LocalServer server(AF_INET, false, c.version, c.ciphers);
         REQUIRE( server.listening );
-        khct::cb::LoggerCtx log;
+        test_callbacks::LoggerCtx log;
         ebisu_openssl_tls_t tls;
         REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
         REQUIRE( ebisu_openssl_tls_set_verify(&tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );
@@ -2106,7 +2106,7 @@ TEST_CASE( "The OpenSSL socket says when the server has no TLS version or suite 
         ebisu_openssl_tls_free(&tls);
     }
 
-    khct::cb::LoggerCtx log;
+    test_callbacks::LoggerCtx log;
     ebisu_openssl_tls_t tls;
     REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
     REQUIRE( ebisu_openssl_tls_set_verify(&tls, EBISU_TLS_VERIFY_CHAIN, nullptr) );

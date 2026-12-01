@@ -13,9 +13,9 @@ namespace {
 
 struct Fixture {
     khc_t http;
-    khct::HttpScript script;
-    khct::cb::IOCtx io;
-    khct::cb::LoggerCtx log;
+    test_http_script::HttpScript script;
+    test_callbacks::IOCtx io;
+    test_callbacks::LoggerCtx log;
     std::string headers;
     std::string body;
     size_t body_read = 0;
@@ -37,9 +37,9 @@ struct Fixture {
             body_read += n;
             return n;
         };
-        khc_set_cb_read(&http, khct::cb::cb_read, &io);
-        khc_set_cb_write(&http, khct::cb::cb_write, &io);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io);
+        khc_set_cb_read(&http, test_callbacks::cb_read, &io);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io);
         khc_set_logger(&http, log.get());
     }
 
@@ -146,7 +146,7 @@ TEST_CASE( "khc logs a request that failed, and a connection that didn't close" 
     }
 
     SECTION("closing, after a response read whole") {
-        f.script.responses = { khct::http_response(204, "") };
+        f.script.responses = { test_http_script::http_response(204, "") };
         f.script.ctx.on_close = [](void*) { return EBISU_SOCK_FAIL; };
         REQUIRE( khc_perform(&f.http) == KHC_ERR_OK );
         CHECK( f.log.lines.back() == std::make_pair(EBISU_LOG_WARNING,
@@ -161,7 +161,7 @@ TEST_CASE( "khc built without logging logs nothing" ) {
     f.header("Authorization: Bearer the-access-token");
     f.body = "{}";
     khc_set_req_body_length(&f.http, f.body.size());
-    f.script.responses = { khct::http_response(200, "{}") };
+    f.script.responses = { test_http_script::http_response(200, "{}") };
     REQUIRE( khc_perform(&f.http) == KHC_ERR_OK );
     // No response for the next connection, which refuses it.
     REQUIRE( khc_perform(&f.http) == KHC_ERR_SOCK_CONNECT );
@@ -172,7 +172,7 @@ TEST_CASE( "khc built without logging logs nothing" ) {
 TEST_CASE( "khc logs to the logger it is given, whose setting the resets keep" ) {
     Fixture f;
     khc_set_method(&f.http, "GET");
-    f.script.responses = { khct::http_response(200, "{}"), khct::http_response(200, "{}") };
+    f.script.responses = { test_http_script::http_response(200, "{}"), test_http_script::http_response(200, "{}") };
 
     SECTION("none, by khc_init()") {
         khc_init(&f.http);

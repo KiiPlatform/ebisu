@@ -1218,7 +1218,7 @@ TEST_CASE("A probing socket doesn't connect when no server answers") {
     REQUIRE(silent.listening);
     REQUIRE(answering.listening);
     ebisu_dns_server_t servers[] = { { "127.0.0.1", silent.port } };
-    khct::cb::LoggerCtx logger;
+    test_callbacks::LoggerCtx logger;
     const auto& lines = logger.lines;
     Inner inner(true, true);
     ebisu_dns_probe_socket_t sock;

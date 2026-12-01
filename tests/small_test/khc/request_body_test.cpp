@@ -48,12 +48,12 @@ Sent perform(const Request& req) {
         khc_set_req_body_length(&http, req.body_length);
     }
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
-    khc_set_cb_read(&http, khct::cb::cb_read, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
+    khc_set_cb_read(&http, test_callbacks::cb_read, &io_ctx);
 
     Sent sent = {};
     std::vector<std::string> sends;
@@ -314,16 +314,16 @@ TEST_CASE( "khc refuses what would break the request line or a header" ) {
     }
 
     SECTION("in a header, without connecting") {
-        khct::cb::SockCtx s_ctx;
-        khct::cb::IOCtx io_ctx;
+        test_callbacks::SockCtx s_ctx;
+        test_callbacks::IOCtx io_ctx;
         int connects = 0;
         s_ctx.on_connect = [&connects](void*, const char*, uint16_t) {
             ++connects;
             return EBISU_SOCK_FAIL;
         };
         khc_set_socket(&http, s_ctx.socket());
-        khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
         const std::vector<std::string> bad_headers = {
             // No CRLF at the end, or only half of one.
             "X-A: 1",

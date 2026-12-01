@@ -45,7 +45,7 @@ std::string packet(int byte1, const std::string& rest) {
 const std::string CONNACK_ACCEPTED = bytes({ 0x20, 0x02, 0x00, 0x00 });
 
 struct Broker {
-    khct::cb::SockCtx ctx;
+    test_callbacks::SockCtx ctx;
     // What the broker sends, read as it is asked for, and what kmqtt sent.
     std::string to_send;
     size_t served = 0;
@@ -58,7 +58,7 @@ struct Broker {
     uint16_t port = 0;
     std::vector<uint32_t> recv_waits;
     std::vector<uint32_t> delays;
-    khct::cb::SystemCtx sys;
+    test_callbacks::SystemCtx sys;
 
     Broker() {
         ctx.on_connect = [this](void*, const char* h, uint16_t p) {
@@ -92,7 +92,7 @@ struct Broker {
 
     // Whether recv_wait would find something: what is left to serve.
     void can_wait() {
-        ctx.ops.recv_wait = khct::cb::mock_recv_wait;
+        ctx.ops.recv_wait = test_callbacks::mock_recv_wait;
         ctx.on_recv_wait = [this](uint32_t timeout_ms) {
             recv_waits.push_back(timeout_ms);
             return served < to_send.size() || closes;
@@ -971,7 +971,7 @@ TEST_CASE( "kmqtt's wait says how long it waited" ) {
 
     SECTION("with a clock, by it") {
         uint64_t now_ms = 7000;
-        k.broker.sys.ops.monotonic_ms = khct::cb::mock_monotonic_ms;
+        k.broker.sys.ops.monotonic_ms = test_callbacks::mock_monotonic_ms;
         k.broker.sys.on_monotonic_ms = [&now_ms]() { return now_ms; };
         k.broker.sys.on_delay_ms = [&now_ms](uint32_t ms) { now_ms += ms + 3; };
         CHECK( k.wait(UINT32_MAX) == EBISU_MQTT_OK );
