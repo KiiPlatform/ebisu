@@ -73,24 +73,24 @@ include(FetchContent)
 # FreeRTOS-Plus-TCP, for its stack, or for the driver of the board's LAN9118
 # alone, which it ships, and mbedTLS: their releases, checked against their
 # hashes. mbedTLS 2's tag's archive, which came before its releases had
-# archives of their own.
+# archives of their own. ebisu_fetch_declare() is firmware.cmake's.
 ebisu_test_freertos_plus_tcp(V4.4.2 SOURCE_SUBDIR not-built)
 if(EBISU_LTEST_TLS STREQUAL "polarssl")
     # PolarSSL's tag's archive, in mbedTLS's repository.
-    FetchContent_Declare(polarssl
+    ebisu_fetch_declare(polarssl
         URL https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/polarssl-1.3.8.tar.gz
         URL_HASH SHA256=3e96a8a1c54be98e0d74ebc39f4926f432f5c6e83cc8941a6571a537bc0a62af
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         SOURCE_SUBDIR not-built)
 elseif(EBISU_LTEST_LWIP)
-    FetchContent_Declare(mbedtls
+    ebisu_fetch_declare(mbedtls
         URL https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/mbedtls-2.4.0.tar.gz
         URL_HASH SHA256=9a1730ce07848d61ba2c2739566a3f61941f648bf626391afa93d1cd659d491b
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         SOURCE_SUBDIR not-built)
     set(mbedtls_config ${CMAKE_CURRENT_SOURCE_DIR}/lwip/mbedtls_config.h)
 else()
-    FetchContent_Declare(mbedtls
+    ebisu_fetch_declare(mbedtls
         URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2
         URL_HASH SHA256=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE

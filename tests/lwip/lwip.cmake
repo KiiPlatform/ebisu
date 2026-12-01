@@ -15,6 +15,9 @@
 #
 # Macros, so that the caller has what they set.
 
+# ebisu_fetch_declare(), which downloads with retries.
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/EbisuFetch.cmake)
+
 # The releases' tags' archives, checked against their hashes.
 set(ebisu_lwip_sha256_1.4.1 8959cd9520a47e25a99054e2e677748591127c0b4228a5ca1552dd522490e29e)
 set(ebisu_lwip_sha256_2.0.2 690e1303e71f0d21ff7e773e43990d52ac2d46208b8b72c0cd0d44e011959c49)
@@ -37,7 +40,7 @@ macro(ebisu_test_lwip version)
     include(FetchContent)
     # lwIP's own CMakeLists.txt builds its examples, which this doesn't: from a
     # directory without one, its sources are only fetched.
-    FetchContent_Declare(lwip
+    ebisu_fetch_declare(lwip
         URL https://github.com/lwip-tcpip/lwip/archive/refs/tags/${ebisu_lwip_tag}.tar.gz
         URL_HASH SHA256=${ebisu_lwip_sha256_${version}}
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE

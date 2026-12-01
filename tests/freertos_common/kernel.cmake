@@ -7,6 +7,9 @@
 # A macro, so that the caller has freertos_kernel_SOURCE_DIR, and the
 # kernel's major version, in ebisu_test_kernel_major.
 
+# ebisu_fetch_declare(), which downloads with retries.
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/EbisuFetch.cmake)
+
 # The kernels' releases, checked against their hashes. Those before V11 came
 # before the kernel had a repository and releases of its own: their tags'
 # archives.
@@ -29,7 +32,7 @@ macro(ebisu_test_freertos_kernel version)
     endif()
 
     include(FetchContent)
-    FetchContent_Declare(freertos_kernel
+    ebisu_fetch_declare(freertos_kernel
         URL ${ebisu_kernel_url}
         URL_HASH SHA256=${ebisu_kernel_sha256_${version}}
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
