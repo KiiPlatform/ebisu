@@ -1,0 +1,6 @@
+# Commits that only rename or reformat, which git blame should look through
+# to the commit before. GitHub's blame view reads this file; for a local
+# git blame, run once: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Name the shared test helpers' namespaces after their headers (#719)
+3f764fa8ee41e1fa3a3b9580306a4173e5174a7f
