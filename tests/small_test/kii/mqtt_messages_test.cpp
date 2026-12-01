@@ -32,14 +32,14 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     kii._keep_alive_interval = 300;
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
 
     // What was sent, and what had been when the push callback was called.
     std::string sent;
@@ -55,13 +55,13 @@ TEST_CASE( "QoS 1 and a session the broker keeps" ) {
     std::vector<std::string> pushed;
     std::vector<kii_mqtt_qos_t> pushed_qos;
     std::vector<std::string> sent_at_push;
-    khct::cb::PushCtx push_ctx;
+    test_callbacks::PushCtx push_ctx;
     push_ctx.on_push = [&pushed, &pushed_qos, &sent_at_push, &sent](const kii_mqtt_message_t* message) {
         pushed.push_back(std::string(message->payload, message->payload_length));
         pushed_qos.push_back(message->qos);
         sent_at_push.push_back(sent);
     };
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -270,22 +270,22 @@ TEST_CASE( "The task waits after a message it dropped, and only after it" ) {
     char mqtt_buff[64];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     // The task's waits, apart from kmqtt's, which has a system of its own.
     std::vector<uint32_t> delays;
-    khct::cb::SystemCtx sys;
+    test_callbacks::SystemCtx sys;
     sys.ops.monotonic_ms = nullptr;
     sys.on_delay_ms = [&delays](uint32_t ms) { delays.push_back(ms); };
     kii_set_system(&kii, sys.system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
     std::vector<std::string> pushed;
-    khct::cb::PushCtx push_ctx;
+    test_callbacks::PushCtx push_ctx;
     push_ctx.on_push = [&pushed](const kii_mqtt_message_t* message) {
         pushed.push_back(std::string(message->payload, message->payload_length));
     };
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -313,11 +313,11 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
     kii._keep_alive_interval = 300;
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
@@ -330,9 +330,9 @@ TEST_CASE( "CONNACK, SUBACK and PINGRESP of another length are refused" ) {
     size_t served = 0;
 
     int pushes = 0;
-    khct::cb::PushCtx push_ctx;
+    test_callbacks::PushCtx push_ctx;
     push_ctx.on_push = [&pushes](const kii_mqtt_message_t*) { ++pushes; };
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -522,11 +522,11 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
     kii._keep_alive_interval = 300;
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
@@ -548,11 +548,11 @@ TEST_CASE( "What MQTT doesn't allow a broker to send is refused" ) {
     size_t served = 0;
 
     std::vector<std::string> pushed;
-    khct::cb::PushCtx push_ctx;
+    test_callbacks::PushCtx push_ctx;
     push_ctx.on_push = [&pushed](const kii_mqtt_message_t* message) {
         pushed.emplace_back(message->payload, message->payload_length);
     };
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -812,11 +812,11 @@ TEST_CASE( "The message callback gets what the PUBLISH carried" ) {
     char mqtt_buff[64];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
     kii._keep_alive_interval = 300;
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
@@ -844,7 +844,7 @@ TEST_CASE( "The message callback gets what the PUBLISH carried" ) {
         uint16_t packet_id;
     };
     std::vector<Got> got;
-    khct::cb::PushCtx push_ctx;
+    test_callbacks::PushCtx push_ctx;
     push_ctx.on_push = [&got, &mqtt_buff](const kii_mqtt_message_t* message) {
         got.push_back({
             std::string(message->topic, message->topic_length),
@@ -858,7 +858,7 @@ TEST_CASE( "The message callback gets what the PUBLISH carried" ) {
             message->dup,
             message->packet_id });
     };
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     mqtt_state_t state;
     _init_mqtt_state(&kii, &state);
@@ -996,16 +996,16 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     char mqtt_buff[256];
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     mqtt_ctx.set_buff(mqtt_buff, sizeof(mqtt_buff));
     strcpy(kii._author.author_id, "th.1");
-    khct::cb::PushCtx push_ctx;
+    test_callbacks::PushCtx push_ctx;
     std::vector<std::string> pushed;
     push_ctx.on_push = [&pushed](const kii_mqtt_message_t* message) {
         pushed.push_back(std::string(message->payload, message->payload_length));
     };
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
     std::vector<std::pair<kii_mqtt_event_t, uint32_t>> events;
     kii_set_cb_mqtt_event(&kii, [](kii_mqtt_event_t event, uint32_t detail, void* userdata) {
         ((std::vector<std::pair<kii_mqtt_event_t, uint32_t>>*)userdata)->push_back(
@@ -1015,7 +1015,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     // Held only around what the call and the task share: never twice, nor over
     // a socket operation.
     int held = 0;
-    khct::cb::LockCtx lock;
+    test_callbacks::LockCtx lock;
     lock.on_lock = [&held]() { CHECK( held == 0 ); ++held; };
     lock.on_unlock = [&held]() { CHECK( held == 1 ); --held; };
     kii_set_mqtt_lock(&kii, lock.get());
@@ -1034,7 +1034,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     // running is let go, with a result no path gives, rather than wait for
     // good.
     int waits_before_letting_go = 0;
-    khct::cb::SystemCtx sys;
+    test_callbacks::SystemCtx sys;
     sys.on_task_create = [](const char*, EBISU_TASK_ENTRY, void*) { return EBISU_TASK_OK; };
     sys.on_monotonic_ms = [&now_ms]() { return now_ms; };
     sys.on_delay_ms = [&](uint32_t ms) {
@@ -1293,7 +1293,7 @@ TEST_CASE( "kii_mqtt_publish() has the task publish, one message at a time" ) {
     // broker that never acknowledged one message kept every one after it
     // from being sent for as long as the connection lasted.
     SECTION("timed out awaiting its PUBACK, it is done with, and the next doesn't wait for it") {
-        khct::cb::LoggerCtx log;
+        test_callbacks::LoggerCtx log;
         kii_set_logger(&kii, log.get());
         auto logged = [&log](ebisu_log_level_t level, const std::string& text) {
 #ifdef EBISU_NO_LOG

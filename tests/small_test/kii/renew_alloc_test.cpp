@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-using khct::contains;
-using khct::http_response;
+using test_http_script::contains;
+using test_http_script::http_response;
 
 namespace {
 
@@ -30,8 +30,8 @@ namespace {
 struct Platform {
     uint64_t now_ms;
     std::vector<kii_author_t> updates;
-    khct::cb::LockCtx lock;
-    khct::cb::SystemCtx system;
+    test_callbacks::LockCtx lock;
+    test_callbacks::SystemCtx system;
     Platform() : now_ms(0) {
         system.on_monotonic_ms = [this] { return now_ms; };
         asked.clear();
@@ -67,7 +67,7 @@ std::string held_token(kii_session_t* session) {
 struct Client {
     char buff[4096];
     kii_t kii;
-    khct::HttpScript http;
+    test_http_script::HttpScript http;
 
     explicit Client(size_t buff_size) {
         memset(buff, 0, sizeof(buff));
@@ -75,7 +75,7 @@ struct Client {
         kii_set_site(&kii, "api.kii.com");
         kii_set_app_id(&kii, "app");
         kii_set_buff(&kii, buff, buff_size);
-        kii_set_system(&kii, khct::cb::delay_only_system());
+        kii_set_system(&kii, test_callbacks::delay_only_system());
         http.attach(&kii);
     }
 

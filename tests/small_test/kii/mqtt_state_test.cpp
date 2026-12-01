@@ -27,7 +27,7 @@ TEST_CASE( "MQTT state test" ) {
 
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
@@ -37,14 +37,14 @@ TEST_CASE( "MQTT state test" ) {
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
 
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
 
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
 
-    khct::cb::PushCtx push_ctx;
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    test_callbacks::PushCtx push_ctx;
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     mqtt_state_t state;
 
@@ -385,7 +385,7 @@ TEST_CASE( "MQTT state abnormal tests" ) {
 
     kii_t kii;
     kii_init(&kii);
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
@@ -395,14 +395,14 @@ TEST_CASE( "MQTT state abnormal tests" ) {
     // A receive timeout below the keep-alive, which kmqtt needs to connect.
     mqtt_ctx.set_to_recv(15);
 
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
 
-    kii_set_system(&kii, khct::cb::delay_only_system());
-    mqtt_ctx.set_system(khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
+    mqtt_ctx.set_system(test_callbacks::delay_only_system());
 
-    khct::cb::PushCtx push_ctx;
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    test_callbacks::PushCtx push_ctx;
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     mqtt_state_t state;
 

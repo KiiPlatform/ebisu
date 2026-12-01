@@ -7,15 +7,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-namespace khct {
-
-namespace cb {
+namespace test_mqtt_ctx {
 
 // A SockCtx with kmqtt on it, for what takes an ebisu_mqtt_t, such as kii's
 // push task. kmqtt has the socket's receive timeout, 0 unless given, and the
 // buffer and system a test sets. mqtt_ops is the MqttCtx's own copy of
 // kmqtt's, so a test may leave one out.
-struct MqttCtx : SockCtx {
+struct MqttCtx : test_callbacks::SockCtx {
     kmqtt_t kmqtt;
     ebisu_mqtt_ops_t mqtt_ops;
 
@@ -49,8 +47,6 @@ struct MqttCtx : SockCtx {
 inline ebisu_mqtt_t* unused_mqtt() {
     static MqttCtx ctx;
     return ctx.mqtt();
-}
-
 }
 
 }

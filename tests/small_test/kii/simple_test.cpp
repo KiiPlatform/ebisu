@@ -21,15 +21,15 @@ TEST_CASE( "Simple test" ) {
     kii_set_buff(&kii, kii_buff, kii_buff_size);
     kii._keep_alive_interval = 300;
 
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
-    khct::cb::MqttCtx mqtt_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
     kii_set_mqtt(&kii, mqtt_ctx.mqtt());
 
-    kii_set_system(&kii, khct::cb::delay_only_system());
+    kii_set_system(&kii, test_callbacks::delay_only_system());
 
-    khct::cb::PushCtx push_ctx;
-    kii_set_cb_mqtt_message(&kii, khct::cb::cb_push, &push_ctx);
+    test_callbacks::PushCtx push_ctx;
+    kii_set_cb_mqtt_message(&kii, test_callbacks::cb_push, &push_ctx);
 
     SECTION("kii_enable_insecure_http test") {
         REQUIRE(kii._insecure_http == false);
@@ -122,7 +122,7 @@ TEST_CASE( "khc's stream and response header buffers are used by every request k
     size_t resp_pos = 0;
     // No Content-Length, so that the end is read into the stream buffer too.
     const std::string resp = "HTTP/1.1 200 OK\r\n\r\n{}";
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -193,7 +193,7 @@ TEST_CASE( "The ETag is read from the response, whatever the other headers" ) {
 
     std::string resp;
     size_t resp_pos = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -260,7 +260,7 @@ TEST_CASE( "The last response's ETag can be given as it is to the next request" 
     std::string resp;
     size_t resp_pos = 0;
     std::string sent;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos, &sent](void*, const char*, unsigned int) {
         resp_pos = 0;
         sent.clear();
@@ -382,7 +382,7 @@ TEST_CASE( "An ETag kii can't keep whole fails the object call that got it" ) {
 
     std::string resp;
     size_t resp_pos = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;

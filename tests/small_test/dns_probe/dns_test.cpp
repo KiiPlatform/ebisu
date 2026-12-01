@@ -404,7 +404,7 @@ namespace {
 // A system whose clock the waits move on, and each probe by what it takes.
 struct WaitWorld {
     TestDns dns;
-    khct::cb::SystemCtx sys;
+    test_callbacks::SystemCtx sys;
     uint64_t now_ms;
     std::vector<uint32_t> delays;
     // What a probe takes, and from which probe on, counted from 1, the server answers: 0 for never.
@@ -533,7 +533,7 @@ TEST_CASE("A wait for the name servers probes until one answers, or for so long"
         w.sys.ops.monotonic_ms = nullptr;
         CHECK(w.wait(5000, 60000) == EBISU_DNS_PROBE_SILENT);
         CHECK(w.probes() == 2);
-        w.sys.ops.monotonic_ms = khct::cb::mock_monotonic_ms;
+        w.sys.ops.monotonic_ms = test_callbacks::mock_monotonic_ms;
         w.sys.ops.delay_ms = nullptr;
         CHECK(w.wait(5000, 60000) == EBISU_DNS_PROBE_SILENT);
         CHECK(w.probes() == 3);

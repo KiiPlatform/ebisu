@@ -15,9 +15,9 @@ namespace {
 
 struct Fixture {
     khc_t http;
-    khct::cb::SockCtx s_ctx;
-    khct::cb::IOCtx io_ctx;
-    khct::cb::SystemCtx sys;
+    test_callbacks::SockCtx s_ctx;
+    test_callbacks::IOCtx io_ctx;
+    test_callbacks::SystemCtx sys;
     // The system's clock, which the socket's operations move on.
     uint64_t now_ms = 1000;
     std::vector<uint32_t> delays;
@@ -34,8 +34,8 @@ struct Fixture {
         khc_set_path(&http, "/api/apps");
         khc_set_req_headers(&http, NULL, 0);
         khc_set_socket(&http, s_ctx.socket());
-        khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
         s_ctx.on_connect = [this](void*, const char*, uint16_t) {
             ++connects;
             return EBISU_SOCK_OK;
@@ -183,7 +183,7 @@ TEST_CASE( "A request that takes longer than its timeout" ) {
     SECTION("waiting for the response, ends with it, on a socket that can wait") {
         std::vector<uint32_t> waits;
         int recvs = 0;
-        f.s_ctx.ops.recv_wait = khct::cb::mock_recv_wait;
+        f.s_ctx.ops.recv_wait = test_callbacks::mock_recv_wait;
         f.s_ctx.on_recv_wait = [&f, &waits](uint32_t timeout_ms) {
             waits.push_back(timeout_ms);
             f.now_ms += timeout_ms;
@@ -209,7 +209,7 @@ TEST_CASE( "A request that takes longer than its timeout" ) {
 
     // And reads it as it comes.
     SECTION("waiting for the response, reads it as it comes, on a socket that can wait") {
-        f.s_ctx.ops.recv_wait = khct::cb::mock_recv_wait;
+        f.s_ctx.ops.recv_wait = test_callbacks::mock_recv_wait;
         f.s_ctx.on_recv_wait = [](uint32_t) { return true; };
         CHECK( khc_perform(&f.http) == KHC_ERR_OK );
         CHECK( f.body == "{}" );

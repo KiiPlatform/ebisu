@@ -413,7 +413,7 @@ TEST_CASE( "_handle_command action name length" ) {
     // socket has to answer. Everything sent is captured, which is how the body
     // the action name is written into gets inspected.
     std::string sent;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [](void*, const char*, unsigned int) { return EBISU_SOCK_OK; };
     http_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
@@ -554,7 +554,7 @@ TEST_CASE( "_handle_command response status" ) {
     strcpy(handler._kii._author.author_id, "thingid");
 
     // Each section sets the response before calling _handle_command.
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [](void*, const char*, unsigned int) { return EBISU_SOCK_OK; };
     http_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
         *out_sent_length = length;
@@ -626,7 +626,7 @@ TEST_CASE( "_handle_command empty objects" ) {
 
     // No request may be performed, so connecting is recorded and fails.
     bool connected = false;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&connected](void*, const char*, unsigned int) {
         connected = true;
         return EBISU_SOCK_FAIL;
@@ -679,7 +679,7 @@ TEST_CASE( "_handle_command result body opening does not fit" ) {
     // Nothing should reach the socket; it answers anyway, so that sending is
     // seen as such rather than as a connection error.
     std::string sent;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [](void*, const char*, unsigned int) { return EBISU_SOCK_OK; };
     http_ctx.on_send = [&sent](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         sent.append(buffer, length);
@@ -744,7 +744,7 @@ TEST_CASE( "_handle_command nothing to parse" ) {
     // command must abandon it rather than send it, so connecting fails the
     // test.
     int connects = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&connects](void*, const char*, unsigned int) {
         ++connects;
         return EBISU_SOCK_FAIL;
@@ -795,7 +795,7 @@ TEST_CASE( "_handle_command refuses a command ID that can't be a path segment" )
 
     std::string sent;
     int connects = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&connects](void*, const char*, unsigned int) {
         ++connects;
         return EBISU_SOCK_OK;
@@ -922,7 +922,7 @@ TEST_CASE( "_handle_command invalid primitive values" ) {
 
     // No request may be performed, so connecting is recorded and fails.
     bool connected = false;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&connected](void*, const char*, unsigned int) {
         connected = true;
         return EBISU_SOCK_FAIL;
@@ -961,7 +961,7 @@ TEST_CASE( "_handle_command unquoted key" ) {
 
     // No request may be performed, so connecting is recorded and fails.
     bool connected = false;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&connected](void*, const char*, unsigned int) {
         connected = true;
         return EBISU_SOCK_FAIL;
@@ -1050,7 +1050,7 @@ TEST_CASE( "_handle_command malformed commands" ) {
 
     // No request may be performed, so connecting is recorded and fails.
     bool connected = false;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&connected](void*, const char*, unsigned int) {
         connected = true;
         return EBISU_SOCK_FAIL;
@@ -1076,7 +1076,7 @@ TEST_CASE( "_handle_command malformed commands" ) {
 TEST_CASE( "The handler logs a step of handling a command that failed" ) {
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::cb::LoggerCtx log;
+    test_callbacks::LoggerCtx log;
     tio_handler_set_logger(&handler, log.get());
     CHECK( handler._kii._logger == log.get() );
 
@@ -1086,7 +1086,7 @@ TEST_CASE( "The handler logs a step of handling a command that failed" ) {
     kii_set_site(&handler._kii, "api.kii.com");
     strcpy(handler._kii._author.author_id, "thingid");
 
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [](void*, const char*, unsigned int) { return EBISU_SOCK_OK; };
     http_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
         *out_sent_length = length;
@@ -1139,7 +1139,7 @@ TEST_CASE( "The updater gives its kii the logger" ) {
     tio_updater_t updater;
     tio_updater_init(&updater);
     CHECK( updater._kii._logger == nullptr );
-    khct::cb::LoggerCtx log;
+    test_callbacks::LoggerCtx log;
     tio_updater_set_logger(&updater, log.get());
     CHECK( updater._kii._logger == log.get() );
 }

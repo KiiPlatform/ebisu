@@ -352,7 +352,7 @@ TEST_CASE( "The plain TCP socket says why it failed to connect" ) {
 
 TEST_CASE( "The plain TCP socket says why it failed to its logger" ) {
     start_sockets();
-    khct::cb::LoggerCtx logs;
+    test_callbacks::LoggerCtx logs;
     tcp_socket_t sock;
     tcp_socket_init(&sock, 5, 5);
     set_logger(&sock, logs.get());
@@ -402,7 +402,7 @@ TEST_CASE( "The plain TCP socket says why it failed to its logger" ) {
 // sends a request in two pieces without waiting for the first's ACK.
 TEST_CASE( "The plain TCP socket checks an idle connection, and sends at once, when asked" ) {
     start_sockets();
-    khct::cb::LoggerCtx logs;
+    test_callbacks::LoggerCtx logs;
     Server server;
     tcp_socket_t sock;
     tcp_socket_init(&sock, 5, 5);

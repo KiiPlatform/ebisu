@@ -43,7 +43,7 @@ TEST_CASE( "Every request names the SDK and its version" ) {
     std::string resp;
     size_t resp_pos = 0;
     std::vector<std::string> requests;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&](void*, const char*, unsigned int) {
         requests.push_back("");
         resp_pos = 0;
@@ -136,7 +136,7 @@ TEST_CASE( "A request reports the socket operation that failed" ) {
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
 
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     kii_set_http(&kii, http_ctx.http());
 
     const struct {
@@ -189,7 +189,7 @@ TEST_CASE( "kii_ti_put_firmware_version escapes the version" ) {
     strcpy(kii._author.author_id, "th.1");
 
     std::string request;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [](void*, const char*, unsigned int) { return EBISU_SOCK_OK; };
     http_ctx.on_send = [&request](void*, const char* buffer, size_t length, size_t* out_sent_length) {
         request.append(buffer, length);
@@ -234,7 +234,7 @@ TEST_CASE( "The byte after a response's body is a NUL, whatever fits" ) {
 
     std::string resp;
     size_t resp_pos = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -312,7 +312,7 @@ TEST_CASE( "A response too large for the buffer is reported as such" ) {
 
     const std::string resp = "HTTP/1.1 200 OK\r\nContent-Length: 1024\r\n\r\n" + std::string(1024, 'x');
     size_t resp_pos = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&resp_pos](void*, const char*, unsigned int) {
         resp_pos = 0;
         return EBISU_SOCK_OK;
@@ -361,7 +361,7 @@ TEST_CASE( "A download without a write callback is refused, nothing sent" ) {
     const std::string resp = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody";
     size_t resp_pos = 0;
     int connects = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&](void*, const char*, unsigned int) {
         ++connects;
         resp_pos = 0;
@@ -448,7 +448,7 @@ TEST_CASE( "khc_enable_absolute_target holds for every request kii sends through
     std::string request;
     const std::string resp = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
     size_t resp_pos = 0;
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     http_ctx.on_connect = [&](void*, const char*, unsigned int) {
         request.clear();
         resp_pos = 0;
@@ -495,7 +495,7 @@ TEST_CASE( "A path or method too long for khc is refused rather than left out" )
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     script.responses = { "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}" };
 
@@ -546,7 +546,7 @@ TEST_CASE( "Server code runs with the token given, or none" ) {
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "thing-token");
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     const std::string ok = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
     script.responses = { ok, ok, ok };
@@ -575,7 +575,7 @@ TEST_CASE( "Server code runs with the application's credentials" ) {
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "thing-token");
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     const std::string ok = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
     script.responses = { ok, ok };
@@ -605,7 +605,7 @@ TEST_CASE( "A body kii holds whole goes with its length, a streamed one chunked"
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "tok");
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     const std::string ok = "HTTP/1.1 204 No Content\r\n\r\n";
     script.responses = { ok, ok, ok };
@@ -655,7 +655,7 @@ TEST_CASE( "kii says why its HTTP socket failed" ) {
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     // The connection is refused, and the socket says the host didn't resolve.
     script.ctx.on_last_error = [](long* out_detail) {
@@ -681,14 +681,14 @@ TEST_CASE( "kii's requests through khc wait for their socket, and time out" ) {
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "tok");
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
-    script.responses = { khct::http_response(204, ""), khct::http_response(204, "") };
+    script.responses = { test_http_script::http_response(204, ""), test_http_script::http_response(204, "") };
 
     // A clock the system's delay moves on, as the socket below may.
     uint64_t now = 1000;
     std::vector<uint32_t> delays;
-    khct::cb::SystemCtx sys;
+    test_callbacks::SystemCtx sys;
     sys.on_delay_ms = [&now, &delays](uint32_t ms) {
         delays.push_back(ms);
         now += ms;
@@ -800,11 +800,11 @@ TEST_CASE( "An API call's body read through a callback" ) {
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     script.responses = {
-        khct::http_response(200, "{\"ok\":true}"),
-        khct::http_response(200, "{\"ok\":true}"),
+        test_http_script::http_response(200, "{\"ok\":true}"),
+        test_http_script::http_response(200, "{\"ok\":true}"),
     };
     // Several times the buffer, with a byte of each value.
     BodyReader reader;
@@ -823,8 +823,8 @@ TEST_CASE( "An API call's body read through a callback" ) {
         REQUIRE( kii_api_call_set_body_reader(&kii, read_body, &reader, reader.body.size()) == KII_ERR_OK );
         CHECK( kii_api_call_run(&kii) == KII_ERR_OK );
         REQUIRE( script.requests.size() == 1 );
-        CHECK( khct::contains(script.requests[0], "Content-Length: 1024\r\n") );
-        CHECK_FALSE( khct::contains(script.requests[0], "Transfer-Encoding") );
+        CHECK( test_http_script::contains(script.requests[0], "Content-Length: 1024\r\n") );
+        CHECK_FALSE( test_http_script::contains(script.requests[0], "Transfer-Encoding") );
         CHECK( body_of(script.requests[0]) == reader.body );
         CHECK( kii_get_resp_status(&kii) == 200 );
         CHECK( std::string(kii_buff, kii_get_resp_body_length(&kii)) == "{\"ok\":true}" );
@@ -836,7 +836,7 @@ TEST_CASE( "An API call's body read through a callback" ) {
         REQUIRE( kii_api_call_set_body_reader(&kii, read_body, &reader, KHC_REQ_BODY_LENGTH_UNKNOWN) == KII_ERR_OK );
         CHECK( kii_api_call_run(&kii) == KII_ERR_OK );
         REQUIRE( script.requests.size() == 1 );
-        CHECK( khct::contains(script.requests[0], "Transfer-Encoding: chunked\r\n") );
+        CHECK( test_http_script::contains(script.requests[0], "Transfer-Encoding: chunked\r\n") );
         CHECK( body_of(script.requests[0]) == reader.body );
         CHECK( reader.calls > 10 );
     }
@@ -858,7 +858,7 @@ TEST_CASE( "An API call's body read through a callback" ) {
         CHECK( kii_api_call_run(&kii) == KII_ERR_OK );
         REQUIRE( script.requests.size() == 2 );
         CHECK( body_of(script.requests[1]) == "{\"a\":1}" );
-        CHECK( khct::contains(script.requests[1], "Content-Length: 7\r\n") );
+        CHECK( test_http_script::contains(script.requests[1], "Content-Length: 7\r\n") );
         CHECK( reader.calls == calls );
     }
 
@@ -887,7 +887,7 @@ TEST_CASE( "An API call's body read through a callback" ) {
     // their body.
     SECTION("is the call's alone, though it's cancelled") {
         script.responses = {
-            khct::http_response(200, "{\"id\":\"th.1\",\"access_token\":\"at\"}"),
+            test_http_script::http_response(200, "{\"id\":\"th.1\",\"access_token\":\"at\"}"),
         };
         start();
         REQUIRE( kii_api_call_set_body_reader(&kii, read_body, &reader, KHC_REQ_BODY_LENGTH_UNKNOWN) == KII_ERR_OK );
@@ -895,13 +895,13 @@ TEST_CASE( "An API call's body read through a callback" ) {
         CHECK( kii_auth_thing(&kii, "vid", "pw") == KII_ERR_OK );
         REQUIRE( script.requests.size() == 1 );
         CHECK( reader.calls == 0 );
-        CHECK( khct::contains(body_of(script.requests[0]), "vid") );
-        CHECK_FALSE( khct::contains(script.requests[0], "Transfer-Encoding") );
+        CHECK( test_http_script::contains(body_of(script.requests[0]), "vid") );
+        CHECK_FALSE( test_http_script::contains(script.requests[0], "Transfer-Encoding") );
     }
 
     SECTION("is the call's alone, though a header refused it") {
         script.responses = {
-            khct::http_response(201, "{\"objectID\":\"o1\"}"),
+            test_http_script::http_response(201, "{\"objectID\":\"o1\"}"),
         };
         start();
         REQUIRE( kii_api_call_set_body_reader(&kii, read_body, &reader, KHC_REQ_BODY_LENGTH_UNKNOWN) == KII_ERR_OK );
@@ -932,7 +932,7 @@ TEST_CASE( "An ID that would change a request's path is refused before it is sen
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "tok");
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
 
     kii_bucket_t bucket;
@@ -998,9 +998,9 @@ TEST_CASE( "An ID that would change a request's path is refused before it is sen
 
     SECTION("what Kii's IDs are made of goes, and so does a '$' in an endpoint's name") {
         script.responses = {
-            khct::http_response(200, "{}"),
-            khct::http_response(200, "{}"),
-            khct::http_response(200, "{}"),
+            test_http_script::http_response(200, "{}"),
+            test_http_script::http_response(200, "{}"),
+            test_http_script::http_response(200, "{}"),
         };
         bucket.bucket_name = "my_bucket-2";
         CHECK( kii_get_object(&kii, &bucket, "o.1_a-B") == KII_ERR_OK );
@@ -1009,8 +1009,8 @@ TEST_CASE( "An ID that would change a request's path is refused before it is sen
         bucket.scope_id = "th.1";
         CHECK( kii_get_object(&kii, &bucket, "o") == KII_ERR_OK );
         REQUIRE( script.requests.size() == 3 );
-        CHECK( khct::contains(script.requests[0], "GET /api/apps/dummyAppID/buckets/my_bucket-2/objects/o.1_a-B HTTP/1.1\r\n") );
-        CHECK( khct::contains(script.requests[1], "/server-code/versions/current/my$end_point HTTP/1.1\r\n") );
+        CHECK( test_http_script::contains(script.requests[0], "GET /api/apps/dummyAppID/buckets/my_bucket-2/objects/o.1_a-B HTTP/1.1\r\n") );
+        CHECK( test_http_script::contains(script.requests[1], "/server-code/versions/current/my$end_point HTTP/1.1\r\n") );
         CHECK( script.requests[2].substr(0, script.requests[2].find("\r\n")) ==
                 "GET /api/apps/dummyAppID/things/th.1/buckets/my_bucket-2/objects/o HTTP/1.1" );
     }
@@ -1025,17 +1025,17 @@ TEST_CASE( "A call started and not run leaves its headers to no other request" )
     kii_set_site(&kii, "api.kii.com");
     kii_set_app_id(&kii, "dummyAppID");
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     script.responses = {
-        khct::http_response(200, "{\"id\":\"th.1\",\"access_token\":\"at\"}"),
+        test_http_script::http_response(200, "{\"id\":\"th.1\",\"access_token\":\"at\"}"),
     };
     REQUIRE( kii_api_call_start(&kii, "PUT", "/api/apps/dummyAppID/x", "application/json", false) == KII_ERR_OK );
     REQUIRE( kii_api_call_append_header(&kii, "X-Left", "1") == KII_ERR_OK );
 
     CHECK( kii_auth_thing(&kii, "vid", "pw") == KII_ERR_OK );
     REQUIRE( script.requests.size() == 1 );
-    CHECK_FALSE( khct::contains(script.requests[0], "X-Left: 1\r\n") );
+    CHECK_FALSE( test_http_script::contains(script.requests[0], "X-Left: 1\r\n") );
     CHECK( count(script.requests[0], "X-Kii-Appid: dummyAppID\r\n") == 1 );
     CHECK( count(script.requests[0], "Content-Type: ") == 1 );
 }
@@ -1051,7 +1051,7 @@ TEST_CASE( "A response khc can't read is KII_ERR_INVALID_RESPONSE" ) {
     kii_set_buff(&kii, kii_buff, sizeof(kii_buff));
     strcpy(kii._author.author_id, "th.1");
     strcpy(kii._author.access_token, "tok");
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     script.attach(&kii);
     kii_topic_t topic = { KII_SCOPE_THING, "th.1", "t" };
     const std::string responses[] = {

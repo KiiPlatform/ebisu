@@ -15,7 +15,7 @@ namespace {
 
 struct Exchange {
     khc_t http;
-    khct::HttpScript script;
+    test_http_script::HttpScript script;
     ebisu_http_request_t request;
     ebisu_http_handler_t handler;
     ebisu_http_response_t response;
@@ -108,9 +108,9 @@ TEST_CASE( "khc sends the request an ebisu_http_t is given" ) {
         e.request.body_length = e.body.size();
         CHECK( e.perform() == EBISU_HTTP_OK );
         CHECK( e.sent().find("POST /x?y=1 HTTP/1.1\r\n") == 0 );
-        CHECK( khct::contains(e.sent(), "Accept: text/plain\r\nX-Id: 7\r\n") );
-        CHECK( khct::contains(e.sent(), "Content-Length: 7\r\n") );
-        CHECK( !khct::contains(e.sent(), "Transfer-Encoding") );
+        CHECK( test_http_script::contains(e.sent(), "Accept: text/plain\r\nX-Id: 7\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "Content-Length: 7\r\n") );
+        CHECK( !test_http_script::contains(e.sent(), "Transfer-Encoding") );
         CHECK( e.sent().substr(e.sent().size() - 7) == "{\"k\":1}" );
         CHECK( host == "api.example.com" );
         CHECK( port == 443 );
@@ -119,16 +119,16 @@ TEST_CASE( "khc sends the request an ebisu_http_t is given" ) {
     SECTION("with one of unknown length, chunked") {
         e.body = "abc";
         CHECK( e.perform() == EBISU_HTTP_OK );
-        CHECK( khct::contains(e.sent(), "Transfer-Encoding: chunked\r\n") );
-        CHECK( khct::contains(e.sent(), "\r\n\r\n3\r\nabc\r\n0\r\n\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "Transfer-Encoding: chunked\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "\r\n\r\n3\r\nabc\r\n0\r\n\r\n") );
     }
 
     SECTION("without a body, for a method that may have one") {
         e.handler.read_body = NULL;
         CHECK( e.perform() == EBISU_HTTP_OK );
         CHECK( e.sent().find("POST /x?y=1 HTTP/1.1\r\n") == 0 );
-        CHECK( khct::contains(e.sent(), "Content-Length: 0\r\n") );
-        CHECK( !khct::contains(e.sent(), "Transfer-Encoding") );
+        CHECK( test_http_script::contains(e.sent(), "Content-Length: 0\r\n") );
+        CHECK( !test_http_script::contains(e.sent(), "Transfer-Encoding") );
     }
 
     SECTION("without a body, and in plain HTTP") {
@@ -137,7 +137,7 @@ TEST_CASE( "khc sends the request an ebisu_http_t is given" ) {
         e.request.tls = false;
         CHECK( e.perform() == EBISU_HTTP_OK );
         CHECK( e.sent().find("GET /x?y=1 HTTP/1.1\r\n") == 0 );
-        CHECK( !khct::contains(e.sent(), "Transfer-Encoding") );
+        CHECK( !test_http_script::contains(e.sent(), "Transfer-Encoding") );
         CHECK( port == 80 );
     }
 
@@ -153,8 +153,8 @@ TEST_CASE( "khc sends the request an ebisu_http_t is given" ) {
         e.handler.read_body = NULL;
         REQUIRE( e.perform() == EBISU_HTTP_OK );
         CHECK( e.sent().find("DELETE /z HTTP/1.1\r\n") == 0 );
-        CHECK( !khct::contains(e.sent(), "X-Id") );
-        CHECK( !khct::contains(e.sent(), "Content-Length: 3") );
+        CHECK( !test_http_script::contains(e.sent(), "X-Id") );
+        CHECK( !test_http_script::contains(e.sent(), "Content-Length: 3") );
     }
 }
 
@@ -174,7 +174,7 @@ TEST_CASE( "khc connects to the port an ebisu_http_t's request says" ) {
         e.request.port = 8443;
         CHECK( e.perform() == EBISU_HTTP_OK );
         CHECK( port == 8443 );
-        CHECK( khct::contains(e.sent(), "\r\nHOST: api.example.com:8443\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "\r\nHOST: api.example.com:8443\r\n") );
     }
 
     SECTION("the scheme's own, named or not, left out of Host") {
@@ -190,7 +190,7 @@ TEST_CASE( "khc connects to the port an ebisu_http_t's request says" ) {
         }
         CHECK( e.perform() == EBISU_HTTP_OK );
         CHECK( port == (e.request.tls ? 443 : 80) );
-        CHECK( khct::contains(e.sent(), "\r\nHOST: api.example.com\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "\r\nHOST: api.example.com\r\n") );
     }
 
     SECTION("TLS's own in plain HTTP is another") {
@@ -198,7 +198,7 @@ TEST_CASE( "khc connects to the port an ebisu_http_t's request says" ) {
         e.request.port = 443;
         CHECK( e.perform() == EBISU_HTTP_OK );
         CHECK( port == 443 );
-        CHECK( khct::contains(e.sent(), "\r\nHOST: api.example.com:443\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "\r\nHOST: api.example.com:443\r\n") );
     }
 
     SECTION("and in the URL of an absolute target") {
@@ -213,11 +213,11 @@ TEST_CASE( "khc connects to the port an ebisu_http_t's request says" ) {
         e.script.responses = { OK, OK };
         e.request.port = 65535;
         REQUIRE( e.perform() == EBISU_HTTP_OK );
-        CHECK( khct::contains(e.sent(), "\r\nHOST: api.example.com:65535\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "\r\nHOST: api.example.com:65535\r\n") );
         e.request.port = 0;
         REQUIRE( e.perform() == EBISU_HTTP_OK );
         CHECK( port == 443 );
-        CHECK( khct::contains(e.sent(), "\r\nHOST: api.example.com\r\n") );
+        CHECK( test_http_script::contains(e.sent(), "\r\nHOST: api.example.com\r\n") );
     }
 }
 
@@ -335,7 +335,7 @@ TEST_CASE( "khc says how a request performed through it ended" ) {
     SECTION("too long, as the request's timeout allows") {
         e.script.responses = { OK };
         uint64_t now = 0;
-        khct::cb::SystemCtx sys;
+        test_callbacks::SystemCtx sys;
         sys.on_monotonic_ms = [&now]() { return now; };
         sys.on_delay_ms = [&now](uint32_t ms) { now += ms; };
         khc_set_system(&e.http, sys.system());

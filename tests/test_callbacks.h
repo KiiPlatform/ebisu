@@ -1,5 +1,5 @@
-#ifndef EBISU_TESTS_TEST_CALLBACKS_H
-#define EBISU_TESTS_TEST_CALLBACKS_H
+#ifndef EBISU_TEST_CALLBACKS_H
+#define EBISU_TEST_CALLBACKS_H
 
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
@@ -14,8 +14,7 @@
 // kii.h's, declared here for the khc tests, which don't have kii.h.
 struct kii_mqtt_message_t;
 
-namespace khct {
-namespace cb {
+namespace test_callbacks {
 
 struct SockCtx;
 
@@ -334,7 +333,6 @@ inline void mock_log(ebisu_logger_t* self, ebisu_log_level_t level, const char* 
 inline void cb_push(const kii_mqtt_message_t* message, void *userdata) {
     PushCtx* ctx = (PushCtx*)(userdata);
     ctx->on_push(message);
-}
 }
 }
 

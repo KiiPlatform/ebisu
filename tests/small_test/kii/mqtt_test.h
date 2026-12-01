@@ -58,7 +58,7 @@ inline std::string publish_qos1_packet(const std::string& topic, uint16_t id,
 // Serves data as recv on a stream socket does: whatever is left of it, up to
 // the size asked for. Once all of it has been read, nothing more arrives, so
 // reports what a socket whose receive timeout ran out reports.
-inline void serve_stream(khct::cb::SockCtx& ctx, const std::string& data, size_t& served)
+inline void serve_stream(test_callbacks::SockCtx& ctx, const std::string& data, size_t& served)
 {
     ctx.on_recv = [data, &served](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) {
         if (served == data.length()) {
@@ -93,7 +93,7 @@ struct Read {
 
 // Serves recv as script has it, read after read, and counts in *reads the
 // reads that gave something. A read past the script's end fails the test.
-inline void serve_reads(khct::cb::SockCtx& ctx, std::vector<Read> script, int* reads)
+inline void serve_reads(test_callbacks::SockCtx& ctx, std::vector<Read> script, int* reads)
 {
     *reads = 0;
     ctx.on_recv = [script, reads](void*, char* buffer, size_t length_to_read, size_t* out_actual_length) {
@@ -117,7 +117,7 @@ inline void serve_reads(khct::cb::SockCtx& ctx, std::vector<Read> script, int* r
 // 0 bytes. A reader that does not stop there gets EBISU_SOCK_FAIL from the
 // 100th call on, so that it fails the test's count of calls instead of
 // hanging the test.
-inline void recv_then_end_of_stream(khct::cb::SockCtx& ctx, const std::string& data, int& call_recv)
+inline void recv_then_end_of_stream(test_callbacks::SockCtx& ctx, const std::string& data, int& call_recv)
 {
     size_t served = 0;
     ctx.on_recv = [data, served, &call_recv](void* socket_context, char* buffer, size_t length_to_read, size_t* out_actual_length) mutable {
@@ -148,7 +148,7 @@ inline std::string publish_header(size_t length)
 
 // Serves header as recv on a stream socket does, then hands each receive
 // after it to rest: what reading the rest of the packet gets.
-inline void serve_header_then(khct::cb::SockCtx& ctx, const std::string& header,
+inline void serve_header_then(test_callbacks::SockCtx& ctx, const std::string& header,
         std::function<ebisu_sock_code_t(char* buffer, size_t length_to_read, size_t* out_actual_length)> rest)
 {
     std::shared_ptr<size_t> served = std::make_shared<size_t>(0);
@@ -189,7 +189,7 @@ inline void set_endpoint(mqtt_state_t* state)
 // What a test needs of the MQTT socket and hasn't set: a connect that
 // succeeds, sends that take everything, and a close, which the MQTT client
 // calls itself on a connection it loses or refuses.
-inline void socket_defaults(khct::cb::SockCtx& ctx)
+inline void socket_defaults(test_callbacks::SockCtx& ctx)
 {
     if (!ctx.on_connect) {
         ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
@@ -207,7 +207,7 @@ inline void socket_defaults(khct::cb::SockCtx& ctx)
 
 // Readies the task to connect, as GET_ENDPOINT leaves it: connecting, CONNECT
 // and CONNACK are one step, the MQTT client's connect, in SOCK_CONNECT.
-inline void ready_to_connect(mqtt_state_t* state, khct::cb::SockCtx& ctx)
+inline void ready_to_connect(mqtt_state_t* state, test_callbacks::SockCtx& ctx)
 {
     set_endpoint(state);
     socket_defaults(ctx);
@@ -223,7 +223,7 @@ inline kmqtt_t* kmqtt_of(kii_t* kii)
 // As the MQTT client's connect leaves it once the broker accepted CONNECT,
 // for a test that starts there without the exchange, in task_state:
 // RECV_SUBACK to subscribe, RECV_READY to wait.
-inline void as_connected(mqtt_state_t* state, khct::cb::SockCtx& ctx,
+inline void as_connected(mqtt_state_t* state, test_callbacks::SockCtx& ctx,
         kii_mqtt_task_state_t task_state)
 {
     set_endpoint(state);
@@ -248,7 +248,7 @@ inline void as_connected(mqtt_state_t* state, khct::cb::SockCtx& ctx,
 }
 
 // Serves data as serve_stream() does, keeping count of what it served itself.
-inline void serve_bytes(khct::cb::SockCtx& ctx, const std::string& data)
+inline void serve_bytes(test_callbacks::SockCtx& ctx, const std::string& data)
 {
     std::shared_ptr<size_t> served = std::make_shared<size_t>(0);
     ctx.on_recv = [data, served](void*, char* buffer, size_t length_to_read, size_t* out_actual_length) {
@@ -268,7 +268,7 @@ static const std::string suback_qos0("\x90\x03\x00\x01\x00", 5);
 
 // Connects as the task does, from the socket's connect to CONNACK, which is
 // one step, with the broker accepting CONNECT.
-inline void connect_accepted(mqtt_state_t* state, khct::cb::SockCtx& ctx)
+inline void connect_accepted(mqtt_state_t* state, test_callbacks::SockCtx& ctx)
 {
     ready_to_connect(state, ctx);
     serve_bytes(ctx, connack_accepted);

@@ -74,9 +74,9 @@ TEST_CASE( "tio_handler sets its HTTP client, MQTT client and system on its kii"
     REQUIRE( handler._kii._mqtt == nullptr );
     REQUIRE( handler._kii._system == nullptr );
 
-    khct::cb::HttpCtx http_ctx;
-    khct::cb::MqttCtx mqtt_ctx;
-    khct::cb::SystemCtx sys;
+    test_http_script::HttpCtx http_ctx;
+    test_mqtt_ctx::MqttCtx mqtt_ctx;
+    test_callbacks::SystemCtx sys;
     tio_handler_set_http(&handler, http_ctx.http());
     tio_handler_set_mqtt(&handler, mqtt_ctx.mqtt());
     tio_handler_set_system(&handler, sys.system());
@@ -143,9 +143,9 @@ TEST_CASE( "tio_handler_start keep-alive range" ) {
     char buff[64];
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::set_push_needs(&handler._kii, buff, sizeof(buff));
-    khct::cb::TaskCreations tasks;
-    khct::cb::SystemCtx handler_sys;
+    test_task_needs::set_push_needs(&handler._kii, buff, sizeof(buff));
+    test_callbacks::TaskCreations tasks;
+    test_callbacks::SystemCtx handler_sys;
     handler_sys.on_task_create = tasks.creator();
     tio_handler_set_system(&handler, handler_sys.system());
     tio_author_t author = {};
@@ -177,11 +177,11 @@ TEST_CASE( "tio_handler_start leaves the receive timeout to the MQTT client" ) {
     char buff[64];
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::set_push_needs(&handler._kii, buff, sizeof(buff));
-    khct::cb::MqttCtx mqtt_ctx(300);
+    test_task_needs::set_push_needs(&handler._kii, buff, sizeof(buff));
+    test_mqtt_ctx::MqttCtx mqtt_ctx(300);
     tio_handler_set_mqtt(&handler, mqtt_ctx.mqtt());
-    khct::cb::TaskCreations tasks;
-    khct::cb::SystemCtx handler_sys;
+    test_callbacks::TaskCreations tasks;
+    test_callbacks::SystemCtx handler_sys;
     handler_sys.on_task_create = tasks.creator();
     tio_handler_set_system(&handler, handler_sys.system());
     tio_author_t author = {};
@@ -215,12 +215,12 @@ TEST_CASE( "tio_handler_start reports a task it could not create" ) {
     char buff[64];
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::set_push_needs(&handler._kii, buff, sizeof(buff));
+    test_task_needs::set_push_needs(&handler._kii, buff, sizeof(buff));
     tio_author_t author = {};
 
     SECTION("task created") {
-        khct::cb::TaskCreations tasks;
-        khct::cb::SystemCtx handler_sys;
+        test_callbacks::TaskCreations tasks;
+        test_callbacks::SystemCtx handler_sys;
         handler_sys.on_task_create = tasks.creator();
         tio_handler_set_system(&handler, handler_sys.system());
         CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_OK );
@@ -228,8 +228,8 @@ TEST_CASE( "tio_handler_start reports a task it could not create" ) {
     }
 
     SECTION("task not created") {
-        khct::cb::TaskCreations tasks(EBISU_TASK_FAIL);
-        khct::cb::SystemCtx handler_sys;
+        test_callbacks::TaskCreations tasks(EBISU_TASK_FAIL);
+        test_callbacks::SystemCtx handler_sys;
         handler_sys.on_task_create = tasks.creator();
         tio_handler_set_system(&handler, handler_sys.system());
         CHECK( tio_handler_start(&handler, &author, no_action, NULL) == TIO_ERR_CREATE_TASK );
@@ -287,8 +287,8 @@ TEST_CASE( "tio_handler says why its MQTT connection failed" ) {
 TEST_CASE( "tio_updater_start without an interval" ) {
     tio_updater_t updater;
     tio_updater_init(&updater);
-    khct::cb::TaskCreations tasks;
-    khct::cb::SystemCtx updater_sys;
+    test_callbacks::TaskCreations tasks;
+    test_callbacks::SystemCtx updater_sys;
     updater_sys.on_task_create = tasks.creator();
     tio_updater_set_system(&updater, updater_sys.system());
     tio_author_t author = {};
@@ -372,10 +372,10 @@ TEST_CASE( "tio_handler_start refuses while its task is running" ) {
     char buff[64];
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::set_push_needs(&handler._kii, buff, sizeof(buff));
+    test_task_needs::set_push_needs(&handler._kii, buff, sizeof(buff));
     tio_handler_set_cb_task_continue(&handler, stop_task, NULL);
     HeldTask held = {};
-    khct::cb::SystemCtx handler_sys;
+    test_callbacks::SystemCtx handler_sys;
     handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return hold_task(name, entry, entry_param, &held);
     };
@@ -413,9 +413,9 @@ TEST_CASE( "tio_handler_start needs an action callback" ) {
     char buff[64];
     tio_handler_t handler;
     tio_handler_init(&handler);
-    khct::set_push_needs(&handler._kii, buff, sizeof(buff));
+    test_task_needs::set_push_needs(&handler._kii, buff, sizeof(buff));
     HeldTask held = {};
-    khct::cb::SystemCtx handler_sys;
+    test_callbacks::SystemCtx handler_sys;
     handler_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return hold_task(name, entry, entry_param, &held);
     };
@@ -432,15 +432,15 @@ TEST_CASE( "tio_updater_start needs what the task uses" ) {
     char buff[64];
     tio_updater_t updater;
     tio_updater_init(&updater);
-    khct::set_updater_needs(&updater._kii, buff, sizeof(buff));
+    test_task_needs::set_updater_needs(&updater._kii, buff, sizeof(buff));
     tio_updater_set_interval(&updater, 60);
     HeldTask held = {};
-    khct::cb::SystemCtx updater_sys;
+    test_callbacks::SystemCtx updater_sys;
     updater_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return hold_task(name, entry, entry_param, &held);
     };
     tio_updater_set_system(&updater, updater_sys.system());
-    khct::cb::HttpCtx http_ctx;
+    test_http_script::HttpCtx http_ctx;
     tio_updater_set_http(&updater, http_ctx.http());
     tio_author_t author = {};
     UpdaterTask task = {};
@@ -494,11 +494,11 @@ TEST_CASE( "tio_updater_start refuses while its task is running" ) {
     char buff[64];
     tio_updater_t updater;
     tio_updater_init(&updater);
-    khct::set_updater_needs(&updater._kii, buff, sizeof(buff));
+    test_task_needs::set_updater_needs(&updater._kii, buff, sizeof(buff));
     tio_updater_set_interval(&updater, 60);
     tio_updater_set_cb_task_continue(&updater, stop_task, NULL);
     HeldTask held = {};
-    khct::cb::SystemCtx updater_sys;
+    test_callbacks::SystemCtx updater_sys;
     updater_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
         return hold_task(name, entry, entry_param, &held);
     };
@@ -532,7 +532,7 @@ TEST_CASE( "tio_updater_start refuses while its task is running" ) {
     }
 
     SECTION("but not after a task that could not be created") {
-        khct::cb::SystemCtx updater_sys;
+        test_callbacks::SystemCtx updater_sys;
         updater_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
             return fail_task_create(name, entry, entry_param, NULL);
         };
@@ -554,10 +554,10 @@ TEST_CASE( "The updater asks to continue every second, at any interval" ) {
         char buff[64];
         tio_updater_t updater;
         tio_updater_init(&updater);
-        khct::set_updater_needs(&updater._kii, buff, sizeof(buff));
+        test_task_needs::set_updater_needs(&updater._kii, buff, sizeof(buff));
         UpdaterTask task = {};
         task.continues_left = 6;
-        khct::cb::SystemCtx updater_sys;
+        test_callbacks::SystemCtx updater_sys;
         updater_sys.on_task_create = [&](const char* name, EBISU_TASK_ENTRY entry, void* entry_param) {
             return run_task(name, entry, entry_param, NULL);
         };
@@ -590,7 +590,7 @@ TEST_CASE( "The handler and the updater give a clock the time, through their kii
     CHECK( handler._kii._clock == nullptr );
     CHECK( updater._kii._clock == nullptr );
 
-    khct::cb::SystemCtx sys;
+    test_callbacks::SystemCtx sys;
     ebisu_server_clock_t clock;
     REQUIRE( ebisu_server_clock_init(&clock, sys.system()) );
     CHECK( tio_handler_set_clock(&handler, &clock.base) == TIO_ERR_OK );

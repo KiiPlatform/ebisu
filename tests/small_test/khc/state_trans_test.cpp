@@ -26,13 +26,13 @@ TEST_CASE( "HTTP minimal" ) {
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     // no set cb_read.
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     khc_state_idle(&http);
     REQUIRE( http._state == KHC_STATE_CONNECT );
@@ -165,13 +165,13 @@ TEST_CASE( "HTTP 1.1 chunked minimal" ) {
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_read(&http, khct::cb::cb_read, &io_ctx);
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_read(&http, test_callbacks::cb_read, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     khc_state_idle(&http);
     REQUIRE( http._state == KHC_STATE_CONNECT );
@@ -355,13 +355,13 @@ TEST_CASE( "Socket send partial" ) {
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, req_headers, strlen(req_headers));
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_read(&http, khct::cb::cb_read, &io_ctx);
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_read(&http, test_callbacks::cb_read, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     khc_state_idle(&http);
     REQUIRE( http._state == KHC_STATE_CONNECT );
@@ -524,13 +524,13 @@ TEST_CASE( "state abnormal tests." ) {
     khc_set_stream_buff(&http, stream_buff, buff_size);
     khc_set_resp_header_buff(&http, resp_header_buff, resp_header_buff_size);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     // no set cb_read.
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     khc_state_idle(&http);
     REQUIRE( http._state == KHC_STATE_CONNECT );
@@ -1293,7 +1293,7 @@ TEST_CASE( "Enable insecure" ) {
     khc_enable_insecure(&http, true);
     REQUIRE( http._enable_insecure == true );
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
     khc_state_idle(&http);
@@ -1374,7 +1374,7 @@ static std::string sent_request(const char* method, const char* body) {
 
     std::string sent;
     std::istringstream resp("HTTP/1.1 204 No Content\r\n\r\n");
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     s_ctx.on_connect = [](void* socket_context, const char* host, uint16_t port) {
         return EBISU_SOCK_OK;
     };
@@ -1393,7 +1393,7 @@ static std::string sent_request(const char* method, const char* body) {
     khc_set_socket(&http, s_ctx.socket());
 
     bool body_read = false;
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     io_ctx.on_read = [&body_read, body](char *buffer, size_t size, void *userdata) {
         size_t len = body_read ? 0 : strlen(body);
         memcpy(buffer, body, len);
@@ -1406,9 +1406,9 @@ static std::string sent_request(const char* method, const char* body) {
     io_ctx.on_write = [](char *buffer, size_t size, void *userdata) {
         return size;
     };
-    khc_set_cb_read(&http, khct::cb::cb_read, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
+    khc_set_cb_read(&http, test_callbacks::cb_read, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
 
     REQUIRE( khc_perform(&http) == KHC_ERR_OK );
     REQUIRE( khc_get_status_code(&http) == 204 );

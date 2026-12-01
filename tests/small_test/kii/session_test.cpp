@@ -12,8 +12,8 @@
 #include <vector>
 #include <string.h>
 
-using khct::contains;
-using khct::http_response;
+using test_http_script::contains;
+using test_http_script::http_response;
 
 namespace {
 
@@ -36,8 +36,8 @@ struct Platform {
     int depth;
     int max_depth;
     std::vector<kii_author_t> updates;
-    khct::cb::LockCtx lock;
-    khct::cb::SystemCtx system;
+    test_callbacks::LockCtx lock;
+    test_callbacks::SystemCtx system;
     Platform() : now_ms(0), depth(0), max_depth(0) {
         lock.on_lock = [this] { cb_lock(this); };
         lock.on_unlock = [this] { cb_unlock(this); };
@@ -75,7 +75,7 @@ void init_session(kii_session_t* session, Platform* platform) {
 struct Client {
     char buff[4096];
     kii_t kii;
-    khct::HttpScript http;
+    test_http_script::HttpScript http;
 
     explicit Client(size_t buff_size = 4096) {
         // Defined, as a test may look through all of it.
@@ -84,7 +84,7 @@ struct Client {
         kii_set_site(&kii, "api.kii.com");
         kii_set_app_id(&kii, "app");
         kii_set_buff(&kii, buff, buff_size);
-        kii_set_system(&kii, khct::cb::delay_only_system());
+        kii_set_system(&kii, test_callbacks::delay_only_system());
         http.attach(&kii);
     }
 
@@ -156,7 +156,7 @@ TEST_CASE( "kii_set_session requires the lock and the clock" ) {
     platform.system.ops.monotonic_ms = NULL;
     kii_session_set_system(&session, platform.system.system());
     REQUIRE( kii_set_session(&c.kii, &session) == KII_ERR_FAIL );
-    platform.system.ops.monotonic_ms = khct::cb::mock_monotonic_ms;
+    platform.system.ops.monotonic_ms = test_callbacks::mock_monotonic_ms;
     REQUIRE( kii_set_session(&c.kii, &session) == KII_ERR_OK );
     REQUIRE( c.kii._session == &session );
 
@@ -1326,7 +1326,7 @@ TEST_CASE( "A renewal's headers go after the request's, in the header buffer giv
         // The request's headers, the token's line among them, and a little.
         char headers[200];
         kii_set_req_header_buff(&c.kii, headers, sizeof(headers));
-        khct::cb::LoggerCtx log;
+        test_callbacks::LoggerCtx log;
         kii_set_logger(&c.kii, log.get());
         c.http.responses = { REFUSED };
         REQUIRE( c.start(BODY) == KII_ERR_OK );
@@ -1431,7 +1431,7 @@ TEST_CASE( "A renewal ahead of expiry by onboarding again that fails waits too" 
 // log why, rather than that the response couldn't be parsed.
 TEST_CASE( "A token longer than kii has room for fails the call that got it as too large" ) {
     Client c;
-    khct::cb::LoggerCtx log;
+    test_callbacks::LoggerCtx log;
     kii_set_logger(&c.kii, log.get());
     // Whether a line with the text was logged, as expected: built without
     // logging, nothing is, whatever is expected.
@@ -1868,7 +1868,7 @@ struct Broker {
     std::vector<std::string> served;
     std::vector<std::string> received;
     size_t pos;
-    khct::cb::SockCtx ctx;
+    test_callbacks::SockCtx ctx;
     kmqtt_t mqtt;
 
     Broker() : pos(0) {
@@ -2002,7 +2002,7 @@ struct SharedPlatform {
     std::atomic<int> refreshes;
     std::vector<kii_author_t> updates;
     test_tasks::ebisu_lock lock;
-    khct::cb::SystemCtx system;
+    test_callbacks::SystemCtx system;
     SharedPlatform() : refreshes(0) {}
 };
 

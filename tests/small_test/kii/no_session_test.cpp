@@ -8,8 +8,8 @@
 #include <string>
 #include <string.h>
 
-using khct::contains;
-using khct::http_response;
+using test_http_script::contains;
+using test_http_script::http_response;
 
 #ifndef EBISU_NO_SESSION
 #error "Built for kii without sessions"
@@ -20,7 +20,7 @@ namespace {
 struct Client {
     char buff[4096];
     kii_t kii;
-    khct::HttpScript http;
+    test_http_script::HttpScript http;
 
     Client() {
         memset(buff, 0, sizeof(buff));
@@ -28,7 +28,7 @@ struct Client {
         kii_set_site(&kii, "api.kii.com");
         kii_set_app_id(&kii, "app");
         kii_set_buff(&kii, buff, sizeof(buff));
-        kii_set_system(&kii, khct::cb::delay_only_system());
+        kii_set_system(&kii, test_callbacks::delay_only_system());
         http.attach(&kii);
     }
 };
@@ -37,8 +37,8 @@ struct Client {
 
 TEST_CASE( "Built without sessions, kii_set_session refuses any session" ) {
     // A session kii would otherwise attach: with its lock and its clock.
-    khct::cb::LockCtx lock;
-    khct::cb::SystemCtx system;
+    test_callbacks::LockCtx lock;
+    test_callbacks::SystemCtx system;
     kii_session_t session;
     kii_session_init(&session);
     kii_session_set_lock(&session, lock.get());

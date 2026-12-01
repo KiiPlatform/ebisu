@@ -39,12 +39,12 @@ Result perform(const Peer& peer) {
     khc_set_req_headers(&http, NULL, 0);
     khc_set_stream_buff(&http, stream_buff.data(), stream_buff.size());
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     Result result = {};
 

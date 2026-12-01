@@ -411,8 +411,8 @@ namespace {
 // next of the script's responses.
 struct Http {
     khc_t http;
-    khct::HttpScript script;
-    khct::cb::IOCtx io;
+    test_http_script::HttpScript script;
+    test_callbacks::IOCtx io;
 
     // Most of these responses are dated 1994: unless asked, refuse nothing.
     explicit Http(bool keep_floor = false) {
@@ -424,9 +424,9 @@ struct Http {
         io.on_read = [](char*, size_t, void*) { return (size_t)0; };
         io.on_write = [](char*, size_t size, void*) { return size; };
         io.on_header = [](char*, size_t size, void*) { return size; };
-        khc_set_cb_read(&http, khct::cb::cb_read, &io);
-        khc_set_cb_write(&http, khct::cb::cb_write, &io);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io);
+        khc_set_cb_read(&http, test_callbacks::cb_read, &io);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io);
         khc_set_host(&http, "api.kii.com");
         khc_set_method(&http, "GET");
         khc_set_path(&http, "/x");

@@ -31,13 +31,13 @@ TEST_CASE( "HTTP response test" ) {
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     // no set cb_read.
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     int on_connect_called = 0;
     s_ctx.on_connect = [=, &on_connect_called](void* socket_context, const char* host, uint16_t port) {
@@ -131,13 +131,13 @@ TEST_CASE( "Ignore HTTP status 100" ) {
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     // no set cb_read.
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     int on_connect_called = 0;
     s_ctx.on_connect = [=, &on_connect_called](void* socket_context, const char* host, uint16_t port) {
@@ -229,13 +229,13 @@ TEST_CASE( "Small resp header skip test" ) {
     khc_set_req_headers(&http, NULL, 0);
     khc_set_resp_header_buff(&http, resp_header_buff, resp_header_buff_size);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     // no set cb_read.
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     int on_connect_called = 0;
     s_ctx.on_connect = [=, &on_connect_called](void* socket_context, const char* host, uint16_t port) {
@@ -327,13 +327,13 @@ TEST_CASE( "HTTP response 400 test" ) {
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     // no set cb_read.
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     int on_connect_called = 0;
     s_ctx.on_connect = [=, &on_connect_called](void* socket_context, const char* host, uint16_t port) {
@@ -429,12 +429,12 @@ ContentLengthResult perform_with_header(
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     ContentLengthResult r = {};
 
@@ -551,12 +551,12 @@ khc_code_t perform_with_reads(const std::vector<std::string>& reads, uint16_t* s
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     s_ctx.on_connect = [](void* socket_context, const char* host, uint16_t port) {
         return EBISU_SOCK_OK;
@@ -743,12 +743,12 @@ ClosedResult perform_closing_after(const std::string& response) {
     khc_set_path(&http, "/api/apps");
     khc_set_req_headers(&http, NULL, 0);
 
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     khc_set_socket(&http, s_ctx.socket());
 
-    khct::cb::IOCtx io_ctx;
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    test_callbacks::IOCtx io_ctx;
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     ClosedResult r = {};
 
@@ -841,7 +841,7 @@ HeaderResult perform_with_small_header_buffer(const std::string& resp)
     khc_set_resp_header_buff(&http, resp_header_buff, sizeof(resp_header_buff));
 
     size_t resp_pos = 0;
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     s_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
     s_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
         *out_sent_length = length;
@@ -856,7 +856,7 @@ HeaderResult perform_with_small_header_buffer(const std::string& resp)
     khc_set_socket(&http, s_ctx.socket());
 
     HeaderResult result;
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     io_ctx.on_header = [&result](char* buffer, size_t size, void*) {
         result.headers.push_back(std::string(buffer, size));
         return size;
@@ -865,8 +865,8 @@ HeaderResult perform_with_small_header_buffer(const std::string& resp)
         result.body.append(buffer, size);
         return size;
     };
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     result.res = khc_perform(&http);
     result.skipped = khc_get_resp_header_skipped(&http);
@@ -925,7 +925,7 @@ TEST_CASE( "A header being skipped when the socket has nothing to read yet" ) {
         "body";
     size_t resp_pos = 0;
     int agains = 0;
-    khct::cb::SockCtx s_ctx;
+    test_callbacks::SockCtx s_ctx;
     s_ctx.on_connect = [](void*, const char*, uint16_t) { return EBISU_SOCK_OK; };
     s_ctx.on_send = [](void*, const char*, size_t length, size_t* out_sent_length) {
         *out_sent_length = length;
@@ -945,14 +945,14 @@ TEST_CASE( "A header being skipped when the socket has nothing to read yet" ) {
     khc_set_socket(&http, s_ctx.socket());
 
     std::string body;
-    khct::cb::IOCtx io_ctx;
+    test_callbacks::IOCtx io_ctx;
     io_ctx.on_header = [](char*, size_t size, void*) { return size; };
     io_ctx.on_write = [&body](char* buffer, size_t size, void*) {
         body.append(buffer, size);
         return size;
     };
-    khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-    khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+    khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+    khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
     CHECK( khc_perform(&http) == KHC_ERR_OK );
     CHECK( agains >= 2 );
@@ -1011,15 +1011,15 @@ TEST_CASE( "A framing header too long for the buffer is too large whatever the l
 TEST_CASE( "khc_perform needs its socket and callbacks" ) {
     const struct {
         const char* left_out;
-        std::function<void(khc_t*, khct::cb::SockCtx&)> unset;
+        std::function<void(khc_t*, test_callbacks::SockCtx&)> unset;
     } cases[] = {
-        { "socket", [](khc_t* h, khct::cb::SockCtx&) { khc_set_socket(h, NULL); } },
-        { "connect", [](khc_t*, khct::cb::SockCtx& s) { s.ops.connect = NULL; } },
-        { "send", [](khc_t*, khct::cb::SockCtx& s) { s.ops.send = NULL; } },
-        { "recv", [](khc_t*, khct::cb::SockCtx& s) { s.ops.recv = NULL; } },
-        { "close", [](khc_t*, khct::cb::SockCtx& s) { s.ops.close = NULL; } },
-        { "write", [](khc_t* h, khct::cb::SockCtx&) { khc_set_cb_write(h, NULL, NULL); } },
-        { "header", [](khc_t* h, khct::cb::SockCtx&) { khc_set_cb_header(h, NULL, NULL); } },
+        { "socket", [](khc_t* h, test_callbacks::SockCtx&) { khc_set_socket(h, NULL); } },
+        { "connect", [](khc_t*, test_callbacks::SockCtx& s) { s.ops.connect = NULL; } },
+        { "send", [](khc_t*, test_callbacks::SockCtx& s) { s.ops.send = NULL; } },
+        { "recv", [](khc_t*, test_callbacks::SockCtx& s) { s.ops.recv = NULL; } },
+        { "close", [](khc_t*, test_callbacks::SockCtx& s) { s.ops.close = NULL; } },
+        { "write", [](khc_t* h, test_callbacks::SockCtx&) { khc_set_cb_write(h, NULL, NULL); } },
+        { "header", [](khc_t* h, test_callbacks::SockCtx&) { khc_set_cb_header(h, NULL, NULL); } },
     };
     for (const auto& c : cases) {
         INFO("left out " << c.left_out);
@@ -1031,15 +1031,15 @@ TEST_CASE( "khc_perform needs its socket and callbacks" ) {
         khc_set_req_headers(&http, NULL, 0);
 
         int on_connect_called = 0;
-        khct::cb::SockCtx s_ctx;
+        test_callbacks::SockCtx s_ctx;
         s_ctx.on_connect = [&on_connect_called](void*, const char*, uint16_t) {
             ++on_connect_called;
             return EBISU_SOCK_FAIL;
         };
-        khct::cb::IOCtx io_ctx;
+        test_callbacks::IOCtx io_ctx;
         khc_set_socket(&http, s_ctx.socket());
-        khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
         c.unset(&http, s_ctx);
         CHECK( khc_perform(&http) == KHC_ERR_FAIL );
@@ -1081,15 +1081,15 @@ TEST_CASE( "khc_perform needs room in the buffers it is given" ) {
         khc_set_path(&http, "/api/apps");
 
         int on_connect_called = 0;
-        khct::cb::SockCtx s_ctx;
+        test_callbacks::SockCtx s_ctx;
         s_ctx.on_connect = [&on_connect_called](void*, const char*, uint16_t) {
             ++on_connect_called;
             return EBISU_SOCK_FAIL;
         };
-        khct::cb::IOCtx io_ctx;
+        test_callbacks::IOCtx io_ctx;
         khc_set_socket(&http, s_ctx.socket());
-        khc_set_cb_write(&http, khct::cb::cb_write, &io_ctx);
-        khc_set_cb_header(&http, khct::cb::cb_header, &io_ctx);
+        khc_set_cb_write(&http, test_callbacks::cb_write, &io_ctx);
+        khc_set_cb_header(&http, test_callbacks::cb_header, &io_ctx);
 
         c.set(&http);
         CHECK( khc_perform(&http) == (c.connects ? KHC_ERR_SOCK_CONNECT : KHC_ERR_FAIL) );
