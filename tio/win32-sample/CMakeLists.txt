@@ -1,11 +1,12 @@
 # The linux sample on the Win32 API, with platform's Windows ports: the system
-# and a lock of ebisu_win32, and the sockets of ebisu_schannel, Winsock 2 with
-# Schannel for TLS, so it needs nothing beyond what Windows itself provides.
+# and a lock of ebisu_win32, and the platform's sockets, of the ports the build
+# picks, Winsock 2 with Schannel for TLS on Windows, so it needs nothing beyond
+# what Windows itself provides.
 
 add_executable(win32app example.c)
 
 target_include_directories(win32app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(win32app PRIVATE ebisu_schannel ebisu_win32 ebisu_loggers tio khc kmqtt)
+target_link_libraries(win32app PRIVATE ebisu_platform_socket ebisu_win32 ebisu_loggers tio khc kmqtt)
 # gnu11 without -pedantic, like the linux sample: an application, built against
 # the Windows headers, which use Microsoft extensions such as nameless unions.
 # mingw-w64's headers mark those so that -pedantic lets them pass, and with
