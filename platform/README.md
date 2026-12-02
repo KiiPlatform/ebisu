@@ -270,9 +270,11 @@ of the application's own, as the
   [the platform's socket, picked at build time](#platform_socket)
   shows.
 
-The Linux sample uses the POSIX and OpenSSL ports, the Windows sample the Win32
-and Schannel ones, and the FreeRTOS sample the FreeRTOS, FreeRTOS-Plus-TCP and
-mbedTLS ones. The ESP32 sample has implementations of its own, under `tio`.
+The Linux sample uses the POSIX port and the platform's sockets, of the POSIX
+and OpenSSL ports there, the Windows sample the Win32 port and the same
+sockets, of the Win32 and Schannel ports there, and the FreeRTOS sample the
+FreeRTOS, FreeRTOS-Plus-TCP and mbedTLS ports. The ESP32 sample has
+implementations of its own, under `tio`.
 
 On FreeRTOS, in the application's `CMakeLists.txt`, as the FreeRTOS sample's:
 

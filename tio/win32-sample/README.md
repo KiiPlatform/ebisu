@@ -2,9 +2,10 @@
 
 The [linux sample](../linux-sample/README.md) on the Win32 API, with the same
 tasks, callbacks and command line. As the linux sample uses platform's POSIX
-and OpenSSL ports, it uses its [Win32 and Schannel
-ports](../../platform/README.md#ports), which need nothing beyond what Windows
-provides:
+port, and its sockets of the ports the build picks, OpenSSL's there, it uses
+its [Win32 port](../../platform/README.md#ports), and the same sockets, which
+are Schannel's on Windows, set up the same way: both need nothing beyond what
+Windows provides:
 
 | | linux sample | win32 sample |
 |---|---|---|

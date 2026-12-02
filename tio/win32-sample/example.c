@@ -17,7 +17,7 @@
 #include <string.h>
 
 #include "ebisu_loggers.h"
-#include "ebisu_schannel.h"
+#include "ebisu_platform_socket.h"
 #include "ebisu_win32.h"
 
 static void print_help(void) {
@@ -93,7 +93,7 @@ static void updater_init(
         char* buffer,
         int buffer_size,
         khc_t* http,
-        ebisu_schannel_socket_t* sock_ssl_ctx)
+        ebisu_socket_t* sock)
 {
     tio_updater_init(updater);
 
@@ -106,7 +106,7 @@ static void updater_init(
     /* khc sends the updater's requests on the socket, waiting with the
        system's delay for one that isn't ready. */
     khc_init(http);
-    khc_set_socket(http, &sock_ssl_ctx->base);
+    khc_set_socket(http, sock);
     khc_set_system(http, ebisu_win32_system());
     tio_updater_set_http(updater, &http->base);
 
@@ -183,11 +183,11 @@ static void handler_init(
         char* http_buffer,
         int http_buffer_size,
         khc_t* http,
-        ebisu_schannel_socket_t* http_ssl_ctx,
+        ebisu_socket_t* http_sock,
         char* mqtt_buffer,
         int mqtt_buffer_size,
         kmqtt_t* mqtt,
-        ebisu_schannel_socket_t* mqtt_ssl_ctx)
+        ebisu_socket_t* mqtt_sock)
 {
     tio_handler_init(handler);
 
@@ -198,13 +198,13 @@ static void handler_init(
     tio_handler_set_system(handler, ebisu_win32_system());
 
     khc_init(http);
-    khc_set_socket(http, &http_ssl_ctx->base);
+    khc_set_socket(http, http_sock);
     khc_set_system(http, ebisu_win32_system());
     tio_handler_set_http(handler, &http->base);
     /* kmqtt connects to the broker on its socket, with its receive timeout,
        and reads each message into its buffer. */
     kmqtt_init(mqtt);
-    kmqtt_set_socket(mqtt, &mqtt_ssl_ctx->base, TO_RECV_SEC);
+    kmqtt_set_socket(mqtt, mqtt_sock, TO_RECV_SEC);
     kmqtt_set_buff(mqtt, mqtt_buffer, mqtt_buffer_size);
     kmqtt_set_system(mqtt, ebisu_win32_system());
     tio_handler_set_mqtt(handler, &mqtt->base);
@@ -332,12 +332,39 @@ int main(int argc, char** argv)
     ebisu_stdio_logger_t to_stderr;
     ebisu_stdio_logger_init(&to_stderr, stderr, EBISU_LOG_WARNING);
 
-    tio_updater_t updater;
+    /* The sockets, with TLS, of the ports the build picked, set up from
+       options: the configuration they share checks the server's certificate
+       at the clock's time, against the system's CA certificates. */
+    ebisu_tls_options_t tls_options;
+    ebisu_tls_options_init(&tls_options);
+    tls_options.clock = clock;
+    tls_options.logger = &to_stderr.base;
+    ebisu_platform_tls_t tls;
+    if (!ebisu_platform_tls_init(&tls, &tls_options, NULL)) {
+        printf("failed to set up TLS.\n");
+        exit(1);
+    }
+    ebisu_socket_options_t socket_options;
+    ebisu_socket_options_init(&socket_options);
+    socket_options.to_recv = TO_RECV_SEC;
+    socket_options.to_send = TO_SEND_SEC;
+    socket_options.logger = &to_stderr.base;
+    ebisu_platform_tls_socket_t updater_http_sock;
+    ebisu_platform_tls_socket_t handler_http_sock;
+    ebisu_platform_tls_socket_t handler_mqtt_sock;
+    ebisu_socket_t* updater_http_socket =
+        ebisu_platform_tls_socket_init(&updater_http_sock, &tls, &socket_options);
+    ebisu_socket_t* handler_http_socket =
+        ebisu_platform_tls_socket_init(&handler_http_sock, &tls, &socket_options);
+    ebisu_socket_t* handler_mqtt_socket =
+        ebisu_platform_tls_socket_init(&handler_mqtt_sock, &tls, &socket_options);
+    if (updater_http_socket == NULL || handler_http_socket == NULL ||
+            handler_mqtt_socket == NULL) {
+        printf("failed to set the sockets up.\n");
+        exit(1);
+    }
 
-    ebisu_schannel_socket_t updater_http_ctx;
-    ebisu_schannel_socket_init(&updater_http_ctx, TO_RECV_SEC, TO_SEND_SEC);
-    ebisu_schannel_socket_set_clock(&updater_http_ctx, clock);
-    ebisu_schannel_socket_set_logger(&updater_http_ctx, &to_stderr.base);
+    tio_updater_t updater;
     khc_t updater_http;
 
     updater_file_context_t updater_file_ctx;
@@ -349,20 +376,12 @@ int main(int argc, char** argv)
             updater_buff,
             UPDATER_HTTP_BUFF_SIZE,
             &updater_http,
-            &updater_http_ctx);
+            updater_http_socket);
 
     tio_handler_t handler;
 
-    ebisu_schannel_socket_t handler_http_ctx;
-    ebisu_schannel_socket_init(&handler_http_ctx, TO_RECV_SEC, TO_SEND_SEC);
-    ebisu_schannel_socket_set_clock(&handler_http_ctx, clock);
-    ebisu_schannel_socket_set_logger(&handler_http_ctx, &to_stderr.base);
     khc_t handler_http;
 
-    ebisu_schannel_socket_t handler_mqtt_ctx;
-    ebisu_schannel_socket_init(&handler_mqtt_ctx, TO_RECV_SEC, TO_SEND_SEC);
-    ebisu_schannel_socket_set_clock(&handler_mqtt_ctx, clock);
-    ebisu_schannel_socket_set_logger(&handler_mqtt_ctx, &to_stderr.base);
     kmqtt_t handler_mqtt;
 
     char handler_http_buff[HANDLER_HTTP_BUFF_SIZE];
@@ -376,11 +395,11 @@ int main(int argc, char** argv)
             handler_http_buff,
             HANDLER_HTTP_BUFF_SIZE,
             &handler_http,
-            &handler_http_ctx,
+            handler_http_socket,
             handler_mqtt_buff,
             HANDLER_MQTT_BUFF_SIZE,
             &handler_mqtt,
-            &handler_mqtt_ctx);
+            handler_mqtt_socket);
 
     /* The handler and the updater share their tokens through the session,
        which renews them as they expire. */
