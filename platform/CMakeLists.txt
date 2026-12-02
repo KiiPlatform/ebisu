@@ -369,5 +369,12 @@ if(platform_tcp)
         install(TARGETS ebisu_platform_socket EXPORT ebisu-targets
             ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
             INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+        # And ebisu-platform-socket in pkg-config, which requires its ports':
+        # cmake/EbisuPackage.cmake writes it.
+        set(requires ebisu-core ebisu-${platform_tcp})
+        if(NOT platform_tls STREQUAL "none")
+            list(APPEND requires ebisu-${platform_tls})
+        endif()
+        set_property(GLOBAL PROPERTY ebisu_platform_socket_requires "${requires}")
     endif()
 endif()

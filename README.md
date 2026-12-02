@@ -235,7 +235,8 @@ cmake --install build --prefix /opt/ebisu
 
 A CMake project then finds the package, whose targets are `ebisu::core`,
 `ebisu::khc`, `ebisu::jkii`, `ebisu::kii` and `ebisu::tio`, and, where they were
-built, `ebisu::posix` and `ebisu::openssl`, the ports. Each brings in the
+built, `ebisu::posix` and `ebisu::openssl`, the ports, and
+`ebisu::platform_socket`, the platform's sockets over them. Each brings in the
 libraries it links:
 
 ```cmake
@@ -247,8 +248,8 @@ target_link_libraries(app PRIVATE ebisu::openssl ebisu::posix ebisu::tio ebisu::
 them, so name `ebisu::khc` where it is set up.
 
 Any other build asks pkg-config, for `ebisu-core`, `ebisu-khc`, `ebisu-jkii`,
-`ebisu-kii`, `ebisu-tio`, `ebisu-posix` and `ebisu-openssl`, each of which
-requires what its library links. The ports are static, so they come before the
+`ebisu-kii`, `ebisu-tio`, `ebisu-posix`, `ebisu-openssl` and
+`ebisu-platform-socket`, each of which requires what its library links. The ports are static, so they come before the
 library:
 
 ```
