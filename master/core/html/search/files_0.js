@@ -11,7 +11,8 @@ var searchData=
   ['ebisu_5fretry_2eh_8',['ebisu_retry.h',['../ebisu__retry_8h.html',1,'']]],
   ['ebisu_5fserver_5fclock_2eh_9',['ebisu_server_clock.h',['../ebisu__server__clock_8h.html',1,'']]],
   ['ebisu_5fsocket_2eh_10',['ebisu_socket.h',['../ebisu__socket_8h.html',1,'']]],
-  ['ebisu_5fstr_2eh_11',['ebisu_str.h',['../ebisu__str_8h.html',1,'']]],
-  ['ebisu_5fsystem_2eh_12',['ebisu_system.h',['../ebisu__system_8h.html',1,'']]],
-  ['ebisu_5ftime_2eh_13',['ebisu_time.h',['../ebisu__time_8h.html',1,'']]]
+  ['ebisu_5fsocket_5foptions_2eh_11',['ebisu_socket_options.h',['../ebisu__socket__options_8h.html',1,'']]],
+  ['ebisu_5fstr_2eh_12',['ebisu_str.h',['../ebisu__str_8h.html',1,'']]],
+  ['ebisu_5fsystem_2eh_13',['ebisu_system.h',['../ebisu__system_8h.html',1,'']]],
+  ['ebisu_5ftime_2eh_14',['ebisu_time.h',['../ebisu__time_8h.html',1,'']]]
 ];

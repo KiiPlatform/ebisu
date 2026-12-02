@@ -89,6 +89,7 @@ $(function() {
 <div class="textblock"><code>#include &lt;<a class="elRef" href="../../core/html/ebisu__dns_8h.html">ebisu_dns.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket__options_8h.html">ebisu_socket_options.h</a>&gt;</code><br />
 <code>#include &lt;FreeRTOS.h&gt;</code><br />
 <code>#include &lt;FreeRTOS_IP.h&gt;</code><br />
 <code>#include &lt;FreeRTOS_Sockets.h&gt;</code><br />
@@ -114,6 +115,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a329363d9752af31ddf33ae2b96a4c70b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how long each attempt to connect to one of the host's addresses may take.  <br /></td></tr>
 <tr class="memitem:a48d08f53a9326318cbd859cd2c73bac7" id="r_a48d08f53a9326318cbd859cd2c73bac7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a48d08f53a9326318cbd859cd2c73bac7">ebisu_freertos_tcp_socket_set_logger</a> (<a class="el" href="structebisu__freertos__tcp__socket__t.html">ebisu_freertos_tcp_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__logger__t.html">ebisu_logger_t</a> *logger)</td></tr>
 <tr class="memdesc:a48d08f53a9326318cbd859cd2c73bac7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets where the socket's diagnostics go.  <br /></td></tr>
+<tr class="memitem:aee3e5e1d7b8e2e417c9dc9b46e0bfd80" id="r_aee3e5e1d7b8e2e417c9dc9b46e0bfd80"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aee3e5e1d7b8e2e417c9dc9b46e0bfd80">ebisu_freertos_tcp_socket_set_setup</a> (<a class="el" href="structebisu__freertos__tcp__socket__t.html">ebisu_freertos_tcp_socket_t</a> *sock, <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a> setup, void *userdata)</td></tr>
+<tr class="memdesc:aee3e5e1d7b8e2e417c9dc9b46e0bfd80"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what sets each connection up with what the setters don't have.  <br /></td></tr>
+<tr class="memitem:ac80f51584a79f613a4174a6daed5512d" id="r_ac80f51584a79f613a4174a6daed5512d"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac80f51584a79f613a4174a6daed5512d">ebisu_freertos_tcp_socket_init_options</a> (<a class="el" href="structebisu__freertos__tcp__socket__t.html">ebisu_freertos_tcp_socket_t</a> *sock, const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
+<tr class="memdesc:ac80f51584a79f613a4174a6daed5512d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, sets it up with the options, and makes base a socket of it.  <br /></td></tr>
 <tr class="memitem:ae91093d17312ea40d2d99195fd7ec1ab" id="r_ae91093d17312ea40d2d99195fd7ec1ab"><td class="memItemLeft" align="right" valign="top"><a class="elRef" href="../../core/html/structebisu__dns__t.html">ebisu_dns_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae91093d17312ea40d2d99195fd7ec1ab">ebisu_freertos_tcp_dns</a> (void)</td></tr>
 <tr class="memdesc:ae91093d17312ea40d2d99195fd7ec1ab"><td class="mdescLeft">&#160;</td><td class="mdescRight">The name servers on FreeRTOS-Plus-TCP, for platform's DNS probe.  <br /></td></tr>
 </table>
@@ -202,6 +207,38 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="ac80f51584a79f613a4174a6daed5512d" name="ac80f51584a79f613a4174a6daed5512d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac80f51584a79f613a4174a6daed5512d">&#9670;&#160;</a></span>ebisu_freertos_tcp_socket_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_freertos_tcp_socket_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__freertos__tcp__socket__t.html">ebisu_freertos_tcp_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Clears the socket, sets it up with the options, and makes base a socket of it. </p>
+<p>As <a class="el" href="#a1b74656a70bd4b1cc01b3f576dac6b5d" title="Clears the socket, with its timeouts, and makes base a socket of it.">ebisu_freertos_tcp_socket_init()</a> and each setter with its option. to_connect bounds each attempt to connect, not the lookup, as <a class="el" href="#a329363d9752af31ddf33ae2b96a4c70b" title="Sets how long each attempt to connect to one of the host&#39;s addresses may take.">ebisu_freertos_tcp_socket_set_connect_timeout()</a> has it. nodelay is what FreeRTOS-Plus-TCP does with ipconfigUSE_TCP_WIN, as by default: its sliding windows have no Nagle's algorithm. Refused: keepalive_idle, as keepalive is FreeRTOSIPConfig.h's, ipconfigTCP_KEEP_ALIVE, for every connection; and nodelay without ipconfigUSE_TCP_WIN, which has one segment unacknowledged at a time.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which are copied. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it took them all: if not, the socket isn't to be used, and the logger says which it refused. </dd></dl>
+
+</div>
+</div>
 <a id="a329363d9752af31ddf33ae2b96a4c70b" name="a329363d9752af31ddf33ae2b96a4c70b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a329363d9752af31ddf33ae2b96a4c70b">&#9670;&#160;</a></span>ebisu_freertos_tcp_socket_set_connect_timeout()</h2>
 
@@ -259,6 +296,43 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">logger</td><td>The logger, which has to outlive the socket, or NULL, as the socket starts, for the diagnostics to go nowhere. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="aee3e5e1d7b8e2e417c9dc9b46e0bfd80" name="aee3e5e1d7b8e2e417c9dc9b46e0bfd80"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aee3e5e1d7b8e2e417c9dc9b46e0bfd80">&#9670;&#160;</a></span>ebisu_freertos_tcp_socket_set_setup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ebisu_freertos_tcp_socket_set_setup </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__freertos__tcp__socket__t.html">ebisu_freertos_tcp_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a></td>          <td class="paramname"><span class="paramname"><em>setup</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>userdata</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets what sets each connection up with what the setters don't have. </p>
+<p>It is called at EBISU_SOCKET_STAGE_TCP, with the socket, a Socket_t, for the FreeRTOS_setsockopt() of the application's, such as FREERTOS_SO_WIN_PROPERTIES, for each address connected to. See <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">setup</td><td>The callback, or NULL, as the socket starts, for none. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">userdata</td><td>What setup is given. </td></tr>
   </table>
   </dd>
 </dl>

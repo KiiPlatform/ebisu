@@ -28,9 +28,11 @@ var searchData=
   ['ebisu_5fmqtt_5ft_25',['ebisu_mqtt_t',['../structebisu__mqtt__t.html',1,'']]],
   ['ebisu_5fserver_5fclock_5ft_26',['ebisu_server_clock_t',['../structebisu__server__clock__t.html',1,'']]],
   ['ebisu_5fsocket_5fops_5ft_27',['ebisu_socket_ops_t',['../structebisu__socket__ops__t.html',1,'']]],
-  ['ebisu_5fsocket_5ft_28',['ebisu_socket_t',['../structebisu__socket__t.html',1,'']]],
-  ['ebisu_5fspan_5ft_29',['ebisu_span_t',['../structebisu__span__t.html',1,'']]],
-  ['ebisu_5fstrbuf_5ft_30',['ebisu_strbuf_t',['../structebisu__strbuf__t.html',1,'']]],
-  ['ebisu_5fsystem_5fops_5ft_31',['ebisu_system_ops_t',['../structebisu__system__ops__t.html',1,'']]],
-  ['ebisu_5fsystem_5ft_32',['ebisu_system_t',['../structebisu__system__t.html',1,'']]]
+  ['ebisu_5fsocket_5foptions_5ft_28',['ebisu_socket_options_t',['../structebisu__socket__options__t.html',1,'']]],
+  ['ebisu_5fsocket_5fsetup_5finfo_5ft_29',['ebisu_socket_setup_info_t',['../structebisu__socket__setup__info__t.html',1,'']]],
+  ['ebisu_5fsocket_5ft_30',['ebisu_socket_t',['../structebisu__socket__t.html',1,'']]],
+  ['ebisu_5fspan_5ft_31',['ebisu_span_t',['../structebisu__span__t.html',1,'']]],
+  ['ebisu_5fstrbuf_5ft_32',['ebisu_strbuf_t',['../structebisu__strbuf__t.html',1,'']]],
+  ['ebisu_5fsystem_5fops_5ft_33',['ebisu_system_ops_t',['../structebisu__system__ops__t.html',1,'']]],
+  ['ebisu_5fsystem_5ft_34',['ebisu_system_t',['../structebisu__system__t.html',1,'']]]
 ];

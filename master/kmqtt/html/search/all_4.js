@@ -39,12 +39,15 @@ var searchData=
   ['ebisu_5fserver_5fclock_5ft_36',['ebisu_server_clock_t',['../../../core/html/structebisu__server__clock__t.html',1,'']]],
   ['ebisu_5fsocket_2eh_37',['ebisu_socket.h',['../../../core/html/ebisu__socket_8h.html',1,'']]],
   ['ebisu_5fsocket_5fops_5ft_38',['ebisu_socket_ops_t',['../../../core/html/structebisu__socket__ops__t.html',1,'']]],
-  ['ebisu_5fsocket_5ft_39',['ebisu_socket_t',['../../../core/html/structebisu__socket__t.html',1,'']]],
-  ['ebisu_5fspan_5ft_40',['ebisu_span_t',['../../../core/html/structebisu__span__t.html',1,'']]],
-  ['ebisu_5fstr_2eh_41',['ebisu_str.h',['../../../core/html/ebisu__str_8h.html',1,'']]],
-  ['ebisu_5fstrbuf_5ft_42',['ebisu_strbuf_t',['../../../core/html/structebisu__strbuf__t.html',1,'']]],
-  ['ebisu_5fsystem_2eh_43',['ebisu_system.h',['../../../core/html/ebisu__system_8h.html',1,'']]],
-  ['ebisu_5fsystem_5fops_5ft_44',['ebisu_system_ops_t',['../../../core/html/structebisu__system__ops__t.html',1,'']]],
-  ['ebisu_5fsystem_5ft_45',['ebisu_system_t',['../../../core/html/structebisu__system__t.html',1,'']]],
-  ['ebisu_5ftime_2eh_46',['ebisu_time.h',['../../../core/html/ebisu__time_8h.html',1,'']]]
+  ['ebisu_5fsocket_5foptions_2eh_39',['ebisu_socket_options.h',['../../../core/html/ebisu__socket__options_8h.html',1,'']]],
+  ['ebisu_5fsocket_5foptions_5ft_40',['ebisu_socket_options_t',['../../../core/html/structebisu__socket__options__t.html',1,'']]],
+  ['ebisu_5fsocket_5fsetup_5finfo_5ft_41',['ebisu_socket_setup_info_t',['../../../core/html/structebisu__socket__setup__info__t.html',1,'']]],
+  ['ebisu_5fsocket_5ft_42',['ebisu_socket_t',['../../../core/html/structebisu__socket__t.html',1,'']]],
+  ['ebisu_5fspan_5ft_43',['ebisu_span_t',['../../../core/html/structebisu__span__t.html',1,'']]],
+  ['ebisu_5fstr_2eh_44',['ebisu_str.h',['../../../core/html/ebisu__str_8h.html',1,'']]],
+  ['ebisu_5fstrbuf_5ft_45',['ebisu_strbuf_t',['../../../core/html/structebisu__strbuf__t.html',1,'']]],
+  ['ebisu_5fsystem_2eh_46',['ebisu_system.h',['../../../core/html/ebisu__system_8h.html',1,'']]],
+  ['ebisu_5fsystem_5fops_5ft_47',['ebisu_system_ops_t',['../../../core/html/structebisu__system__ops__t.html',1,'']]],
+  ['ebisu_5fsystem_5ft_48',['ebisu_system_t',['../../../core/html/structebisu__system__t.html',1,'']]],
+  ['ebisu_5ftime_2eh_49',['ebisu_time.h',['../../../core/html/ebisu__time_8h.html',1,'']]]
 ];

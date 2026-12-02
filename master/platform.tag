@@ -226,6 +226,20 @@
       <arglist>(ebisu_freertos_tcp_socket_t *sock, ebisu_logger_t *logger)</arglist>
     </member>
     <member kind="function">
+      <type>void</type>
+      <name>ebisu_freertos_tcp_socket_set_setup</name>
+      <anchorfile>ebisu__freertos__tcp_8h.html</anchorfile>
+      <anchor>aee3e5e1d7b8e2e417c9dc9b46e0bfd80</anchor>
+      <arglist>(ebisu_freertos_tcp_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_freertos_tcp_socket_init_options</name>
+      <anchorfile>ebisu__freertos__tcp_8h.html</anchorfile>
+      <anchor>ac80f51584a79f613a4174a6daed5512d</anchor>
+      <arglist>(ebisu_freertos_tcp_socket_t *sock, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
       <type>ebisu_dns_t *</type>
       <name>ebisu_freertos_tcp_dns</name>
       <anchorfile>ebisu__freertos__tcp_8h.html</anchorfile>
@@ -431,6 +445,20 @@
       <anchorfile>ebisu__lwip_8h.html</anchorfile>
       <anchor>a3b9b93e378f56f8839f48a3564741d2d</anchor>
       <arglist>(ebisu_lwip_tcp_socket_t *sock, bool nodelay)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_lwip_tcp_socket_set_setup</name>
+      <anchorfile>ebisu__lwip_8h.html</anchorfile>
+      <anchor>a689e2d103099b4dbc820c9611787e264</anchor>
+      <arglist>(ebisu_lwip_tcp_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_lwip_tcp_socket_init_options</name>
+      <anchorfile>ebisu__lwip_8h.html</anchorfile>
+      <anchor>ac9604ab53e3132de7be1c1c2b264d76d</anchor>
+      <arglist>(ebisu_lwip_tcp_socket_t *sock, const ebisu_socket_options_t *options)</arglist>
     </member>
     <member kind="function">
       <type>ebisu_dns_t *</type>
@@ -901,6 +929,20 @@
       <arglist>(ebisu_posix_tcp_socket_t *sock, bool nodelay)</arglist>
     </member>
     <member kind="function">
+      <type>void</type>
+      <name>ebisu_posix_tcp_socket_set_setup</name>
+      <anchorfile>ebisu__posix_8h.html</anchorfile>
+      <anchor>a389113cfb88fe76117a192705a6778d9</anchor>
+      <arglist>(ebisu_posix_tcp_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_posix_tcp_socket_init_options</name>
+      <anchorfile>ebisu__posix_8h.html</anchorfile>
+      <anchor>ad62069e7923c7e5e7a2cc5746f538955</anchor>
+      <arglist>(ebisu_posix_tcp_socket_t *sock, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
       <type>ebisu_dns_t *</type>
       <name>ebisu_posix_dns</name>
       <anchorfile>ebisu__posix_8h.html</anchorfile>
@@ -1052,6 +1094,20 @@
       <anchorfile>ebisu__win32_8h.html</anchorfile>
       <anchor>a6fa26c1cc41004598cc3f396efc08674</anchor>
       <arglist>(ebisu_win32_tcp_socket_t *sock, bool nodelay)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_win32_tcp_socket_set_setup</name>
+      <anchorfile>ebisu__win32_8h.html</anchorfile>
+      <anchor>ac5a79d8c419f084ee56efa36403abffb</anchor>
+      <arglist>(ebisu_win32_tcp_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_win32_tcp_socket_init_options</name>
+      <anchorfile>ebisu__win32_8h.html</anchorfile>
+      <anchor>ad1b3cf151d8b683bd769a9ff71f4f0eb</anchor>
+      <arglist>(ebisu_win32_tcp_socket_t *sock, const ebisu_socket_options_t *options)</arglist>
     </member>
     <member kind="function">
       <type>ebisu_dns_t *</type>

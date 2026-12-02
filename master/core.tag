@@ -949,6 +949,12 @@
       <anchor>a19f16391089f04ceb79936a6ecc26963af8d1c506381cd08ed02d703e77ee9cdc</anchor>
       <arglist></arglist>
     </member>
+    <member kind="enumvalue">
+      <name>EBISU_SOCK_ERROR_SETUP</name>
+      <anchorfile>ebisu__socket_8h.html</anchorfile>
+      <anchor>a19f16391089f04ceb79936a6ecc26963a348b95601e9836e6132ef045034c4fba</anchor>
+      <arglist></arglist>
+    </member>
     <member kind="enumeration">
       <type></type>
       <name>ebisu_tls_verify_t</name>
@@ -979,6 +985,63 @@
       <anchorfile>ebisu__socket_8h.html</anchorfile>
       <anchor>a87249a7f26fd09c560c84470dd9cf721af2a23dcd681ed4fe49914eec24a69d59</anchor>
       <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="file">
+    <name>ebisu_socket_options.h</name>
+    <path>include/</path>
+    <filename>ebisu__socket__options_8h.html</filename>
+    <includes id="ebisu__log_8h" name="ebisu_log.h" local="yes" import="no" module="no" objc="no">ebisu_log.h</includes>
+    <includes id="ebisu__socket_8h" name="ebisu_socket.h" local="yes" import="no" module="no" objc="no">ebisu_socket.h</includes>
+    <class kind="struct">ebisu_socket_setup_info_t</class>
+    <class kind="struct">ebisu_socket_options_t</class>
+    <member kind="typedef">
+      <type>enum ebisu_socket_stage_t</type>
+      <name>ebisu_socket_stage_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>ae8f3ad79d0ec9a8cd888f1e65273debd</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_socket_setup_info_t</type>
+      <name>ebisu_socket_setup_info_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a1146cc5e3d5aba6e3a7b6c5deea60a49</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>bool(*</type>
+      <name>ebisu_socket_setup_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>ae35f5af41ab31547486ee341eeb4c0ce</anchor>
+      <arglist>)(const ebisu_socket_setup_info_t *info, void *userdata)</arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_socket_options_t</type>
+      <name>ebisu_socket_options_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>ad8bdd8727149e43b1ba8b398cade7039</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumeration">
+      <type></type>
+      <name>ebisu_socket_stage_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a83f213a9a001b3b32d3879f0e00f6efc</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_SOCKET_STAGE_TCP</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a83f213a9a001b3b32d3879f0e00f6efca12b0f4cc6e8b3475bc40c8749ca47d31</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_socket_options_init</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a47861f738b35305579e9d1f89a42910e</anchor>
+      <arglist>(ebisu_socket_options_t *options)</arglist>
     </member>
   </compound>
   <compound kind="file">
@@ -2143,6 +2206,126 @@
       <anchorfile>structebisu__socket__ops__t.html</anchorfile>
       <anchor>a4b245d596fc7e2c6937a70794b6cd031</anchor>
       <arglist>)(ebisu_socket_t *self, uint32_t timeout_ms)</arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_socket_options_t</name>
+    <filename>structebisu__socket__options__t.html</filename>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>to_recv</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>a187d8f77b5246fb8d5f16630c64345d9</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>to_send</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>af0afd679f949ffee56ea3087b4c2d1ff</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>to_connect</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>adbba72e1239fc3916fb87c92fe903d86</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>keepalive_idle</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>a03e6ee0ac53fe1812d1e8cbd8962e664</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>keepalive_interval</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>aaa5d89b4edd4e170980017af798ef6b5</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>keepalive_count</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>a449769af1e514297b2ec412914a42c41</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>bool</type>
+      <name>nodelay</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>aba6be52cb9ff74ed400df183e30894d7</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_logger_t *</type>
+      <name>logger</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>a224f3cf2c0ae568140ef2cf94215cee5</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_socket_setup_t</type>
+      <name>setup</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>a5ce2e24740f778d4d64e0205bf0b7d4d</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>void *</type>
+      <name>setup_userdata</name>
+      <anchorfile>structebisu__socket__options__t.html</anchorfile>
+      <anchor>a99384ee35e3bb5afcb92493de0be798e</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_socket_setup_info_t</name>
+    <filename>structebisu__socket__setup__info__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_socket_stage_t</type>
+      <name>stage</name>
+      <anchorfile>structebisu__socket__setup__info__t.html</anchorfile>
+      <anchor>a6d5a4ab038781c99f2426d07be293da5</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>host</name>
+      <anchorfile>structebisu__socket__setup__info__t.html</anchorfile>
+      <anchor>a8b8d2da029ba756f3bceff4c33c2d472</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>uint16_t</type>
+      <name>port</name>
+      <anchorfile>structebisu__socket__setup__info__t.html</anchorfile>
+      <anchor>aae4322ae4613f6987897b96b23eda4fa</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>void *</type>
+      <name>native</name>
+      <anchorfile>structebisu__socket__setup__info__t.html</anchorfile>
+      <anchor>a4e9b2f903fc1e28c5a309113fcbee18f</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const void *</type>
+      <name>address</name>
+      <anchorfile>structebisu__socket__setup__info__t.html</anchorfile>
+      <anchor>a4f8e3ade044929964ebb42a12979126f</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>size_t</type>
+      <name>address_size</name>
+      <anchorfile>structebisu__socket__setup__info__t.html</anchorfile>
+      <anchor>a365ca227d66c616c579f6dadab6bdf8d</anchor>
+      <arglist></arglist>
     </member>
   </compound>
   <compound kind="struct">

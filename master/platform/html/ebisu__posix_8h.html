@@ -89,6 +89,7 @@ $(function() {
 <div class="textblock"><code>#include &lt;<a class="elRef" href="../../core/html/ebisu__dns_8h.html">ebisu_dns.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket__options_8h.html">ebisu_socket_options.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__system_8h.html">ebisu_system.h</a>&gt;</code><br />
 <code>#include &lt;pthread.h&gt;</code><br />
 </div>
@@ -127,6 +128,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a85df467645fd56578a01002c2e806316"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets whether TCP checks an idle connection is still there.  <br /></td></tr>
 <tr class="memitem:a410e747506716d681e42d72dac4d38de" id="r_a410e747506716d681e42d72dac4d38de"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a410e747506716d681e42d72dac4d38de">ebisu_posix_tcp_socket_set_nodelay</a> (<a class="el" href="structebisu__posix__tcp__socket__t.html">ebisu_posix_tcp_socket_t</a> *sock, bool nodelay)</td></tr>
 <tr class="memdesc:a410e747506716d681e42d72dac4d38de"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets whether what is sent goes at once, with TCP_NODELAY.  <br /></td></tr>
+<tr class="memitem:a389113cfb88fe76117a192705a6778d9" id="r_a389113cfb88fe76117a192705a6778d9"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a389113cfb88fe76117a192705a6778d9">ebisu_posix_tcp_socket_set_setup</a> (<a class="el" href="structebisu__posix__tcp__socket__t.html">ebisu_posix_tcp_socket_t</a> *sock, <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a> setup, void *userdata)</td></tr>
+<tr class="memdesc:a389113cfb88fe76117a192705a6778d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what sets each connection up with what the setters don't have.  <br /></td></tr>
+<tr class="memitem:ad62069e7923c7e5e7a2cc5746f538955" id="r_ad62069e7923c7e5e7a2cc5746f538955"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad62069e7923c7e5e7a2cc5746f538955">ebisu_posix_tcp_socket_init_options</a> (<a class="el" href="structebisu__posix__tcp__socket__t.html">ebisu_posix_tcp_socket_t</a> *sock, const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
+<tr class="memdesc:ad62069e7923c7e5e7a2cc5746f538955"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, sets it up with the options, and makes base a socket of it.  <br /></td></tr>
 <tr class="memitem:a936dbbfb8728fa54cca04689019fd52e" id="r_a936dbbfb8728fa54cca04689019fd52e"><td class="memItemLeft" align="right" valign="top"><a class="elRef" href="../../core/html/structebisu__dns__t.html">ebisu_dns_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a936dbbfb8728fa54cca04689019fd52e">ebisu_posix_dns</a> (void)</td></tr>
 <tr class="memdesc:a936dbbfb8728fa54cca04689019fd52e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The name servers on POSIX, for platform's DNS probe.  <br /></td></tr>
 </table>
@@ -283,6 +288,38 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="ad62069e7923c7e5e7a2cc5746f538955" name="ad62069e7923c7e5e7a2cc5746f538955"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad62069e7923c7e5e7a2cc5746f538955">&#9670;&#160;</a></span>ebisu_posix_tcp_socket_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_posix_tcp_socket_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__posix__tcp__socket__t.html">ebisu_posix_tcp_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Clears the socket, sets it up with the options, and makes base a socket of it. </p>
+<p>As <a class="el" href="#ada1a619f5d6a52ef81a99146c3e5a744" title="Clears the socket, with its timeouts, and makes base a socket of it.">ebisu_posix_tcp_socket_init()</a> and each setter with its option. Refused where the system has no way to set it, though Linux, macOS and FreeBSD have them all: keepalive_idle without TCP_KEEPIDLE or TCP_KEEPALIVE, and with it, keepalive_interval without TCP_KEEPINTVL and keepalive_count without TCP_KEEPCNT.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which are copied. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it took them all: if not, the socket isn't to be used, and the logger says which it refused. </dd></dl>
+
+</div>
+</div>
 <a id="a74385ad20a29d1423a6dfbb4791721e6" name="a74385ad20a29d1423a6dfbb4791721e6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a74385ad20a29d1423a6dfbb4791721e6">&#9670;&#160;</a></span>ebisu_posix_tcp_socket_set_connect_timeout()</h2>
 
@@ -416,6 +453,43 @@ Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">nodelay</td><td>true to send at once. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a389113cfb88fe76117a192705a6778d9" name="a389113cfb88fe76117a192705a6778d9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a389113cfb88fe76117a192705a6778d9">&#9670;&#160;</a></span>ebisu_posix_tcp_socket_set_setup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ebisu_posix_tcp_socket_set_setup </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__posix__tcp__socket__t.html">ebisu_posix_tcp_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a></td>          <td class="paramname"><span class="paramname"><em>setup</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>userdata</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets what sets each connection up with what the setters don't have. </p>
+<p>It is called at EBISU_SOCKET_STAGE_TCP, with the socket's file descriptor, an int, for each address connected to. See <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">setup</td><td>The callback, or NULL, as the socket starts, for none. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">userdata</td><td>What setup is given. </td></tr>
   </table>
   </dd>
 </dl>
