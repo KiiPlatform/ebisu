@@ -797,6 +797,112 @@
     </member>
   </compound>
   <compound kind="file">
+    <name>ebisu_platform_socket.h</name>
+    <path>platform_socket/include/</path>
+    <filename>ebisu__platform__socket_8h.html</filename>
+    <includes id="ebisu__posix_8h" name="ebisu_posix.h" local="no" import="no" module="no" objc="no">ebisu_posix.h</includes>
+    <includes id="ebisu__openssl_8h" name="ebisu_openssl.h" local="no" import="no" module="no" objc="no">ebisu_openssl.h</includes>
+    <class kind="struct">ebisu_platform_tls_socket_t</class>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_PLATFORM_TCP_KEEPALIVE</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a0646fef498d1e10f3a157ca0975ae8b7</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_PLATFORM_TLS_CA_SYSTEM</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>ad779672c0f377e29bc260bac2edafb88</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_PLATFORM_TLS_CA_MEMORY</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>aeadbd045e1b93f79275394e6022eb7d7</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_PLATFORM_TLS_CA_FILE</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a6f16b0a85f12c33b8b5ef0ed9e043eee</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_PLATFORM_TLS_RESUMPTION</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a0c077b2f77994b173b1467fe3b85f08b</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>ebisu_posix_tcp_socket_t</type>
+      <name>ebisu_platform_tcp_socket_t</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a0cb64f15f32b5877b7af44cefe90f4e9</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>ebisu_openssl_tls_t</type>
+      <name>ebisu_platform_tls_t</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>ae5fbf19ad0407f164b02f25ece33192c</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_platform_tls_socket_t</type>
+      <name>ebisu_platform_tls_socket_t</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a447990eb60bad607a012c2321ec68c0b</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>ebisu_socket_t *</type>
+      <name>ebisu_platform_tcp_socket_init</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a0270a0c8517abadee14afaf53f4dd576</anchor>
+      <arglist>(ebisu_platform_tcp_socket_t *sock, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_platform_tls_init</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>ab9ed53d32ab8fea7bd4ee0cd8441ac82</anchor>
+      <arglist>(ebisu_platform_tls_t *tls, const ebisu_tls_options_t *options, long *out_error)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_platform_tls_free</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a52edbfb68f5c4c09bf2235294726777a</anchor>
+      <arglist>(ebisu_platform_tls_t *tls)</arglist>
+    </member>
+    <member kind="function">
+      <type>ebisu_socket_t *</type>
+      <name>ebisu_platform_tls_socket_init</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a9b5957f60d0006c5ccb6fd6825ac4fe9</anchor>
+      <arglist>(ebisu_platform_tls_socket_t *sock, ebisu_platform_tls_t *tls, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
+      <type>const char *</type>
+      <name>ebisu_platform_tls_socket_get_protocol</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a5ea3a38a95028570c1592396e6b70c70</anchor>
+      <arglist>(const ebisu_platform_tls_socket_t *sock)</arglist>
+    </member>
+    <member kind="function">
+      <type>const char *</type>
+      <name>ebisu_platform_tls_socket_get_cipher</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>aad74655b83efcd071981dafb507c0064</anchor>
+      <arglist>(const ebisu_platform_tls_socket_t *sock)</arglist>
+    </member>
+  </compound>
+  <compound kind="file">
     <name>ebisu_polarssl.h</name>
     <path>polarssl/include/</path>
     <filename>ebisu__polarssl_8h.html</filename>
@@ -1387,6 +1493,17 @@
     <filename>structebisu__openssl__tls__t.html</filename>
   </compound>
   <compound kind="struct">
+    <name>ebisu_platform_tls_socket_t</name>
+    <filename>structebisu__platform__tls__socket__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_openssl_socket_t</type>
+      <name>tls</name>
+      <anchorfile>structebisu__platform__tls__socket__t.html</anchorfile>
+      <anchor>ae5106dea8c1057d60027a216afbdf7ad</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
     <name>ebisu_polarssl_socket_t</name>
     <filename>structebisu__polarssl__socket__t.html</filename>
     <member kind="variable">
@@ -1510,5 +1627,6 @@
     <filename>index.html</filename>
     <docanchor file="index.html" title="platform">platform_readme</docanchor>
     <docanchor file="index.html">socket_on_its_own</docanchor>
+    <docanchor file="index.html">platform_socket</docanchor>
   </compound>
 </tagfile>

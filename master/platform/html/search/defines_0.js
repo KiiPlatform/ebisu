@@ -8,8 +8,13 @@ var searchData=
   ['ebisu_5flogger_5fline_5fmax_5',['EBISU_LOGGER_LINE_MAX',['../ebisu__loggers_8h.html#aaaba6b703a496d36011f3ed67f7a3c16',1,'ebisu_loggers.h']]],
   ['ebisu_5fmbedtls_5fsets_5frng_6',['EBISU_MBEDTLS_SETS_RNG',['../ebisu__mbedtls_8h.html#ab9f3e76d7e9c40331d2c88e9ab8c933e',1,'ebisu_mbedtls.h']]],
   ['ebisu_5fmbedtls_5fsuites_5fmax_7',['EBISU_MBEDTLS_SUITES_MAX',['../ebisu__mbedtls_8h.html#a8273415b3ec768401f03c79f9fe6022e',1,'ebisu_mbedtls.h']]],
-  ['ebisu_5fpolarssl_5fsets_5frng_8',['EBISU_POLARSSL_SETS_RNG',['../ebisu__polarssl_8h.html#a21a3da78345972d22e0aadf2a967558d',1,'ebisu_polarssl.h']]],
-  ['ebisu_5fpolarssl_5fsuites_5fmax_9',['EBISU_POLARSSL_SUITES_MAX',['../ebisu__polarssl_8h.html#a8453a19ec38c5692e59a16ac6d0c5d32',1,'ebisu_polarssl.h']]],
-  ['ebisu_5fsyslog_5fapp_5fname_5fmax_10',['EBISU_SYSLOG_APP_NAME_MAX',['../ebisu__loggers_8h.html#a91c53e44c6758709fe6c764aaed8bdb4',1,'ebisu_loggers.h']]],
-  ['ebisu_5fsyslog_5fhostname_5fmax_11',['EBISU_SYSLOG_HOSTNAME_MAX',['../ebisu__loggers_8h.html#aaf092499f0d496dfd986426cab270645',1,'ebisu_loggers.h']]]
+  ['ebisu_5fplatform_5ftcp_5fkeepalive_8',['EBISU_PLATFORM_TCP_KEEPALIVE',['../ebisu__platform__socket_8h.html#a0646fef498d1e10f3a157ca0975ae8b7',1,'ebisu_platform_socket.h']]],
+  ['ebisu_5fplatform_5ftls_5fca_5ffile_9',['EBISU_PLATFORM_TLS_CA_FILE',['../ebisu__platform__socket_8h.html#a6f16b0a85f12c33b8b5ef0ed9e043eee',1,'ebisu_platform_socket.h']]],
+  ['ebisu_5fplatform_5ftls_5fca_5fmemory_10',['EBISU_PLATFORM_TLS_CA_MEMORY',['../ebisu__platform__socket_8h.html#aeadbd045e1b93f79275394e6022eb7d7',1,'ebisu_platform_socket.h']]],
+  ['ebisu_5fplatform_5ftls_5fca_5fsystem_11',['EBISU_PLATFORM_TLS_CA_SYSTEM',['../ebisu__platform__socket_8h.html#ad779672c0f377e29bc260bac2edafb88',1,'ebisu_platform_socket.h']]],
+  ['ebisu_5fplatform_5ftls_5fresumption_12',['EBISU_PLATFORM_TLS_RESUMPTION',['../ebisu__platform__socket_8h.html#a0c077b2f77994b173b1467fe3b85f08b',1,'ebisu_platform_socket.h']]],
+  ['ebisu_5fpolarssl_5fsets_5frng_13',['EBISU_POLARSSL_SETS_RNG',['../ebisu__polarssl_8h.html#a21a3da78345972d22e0aadf2a967558d',1,'ebisu_polarssl.h']]],
+  ['ebisu_5fpolarssl_5fsuites_5fmax_14',['EBISU_POLARSSL_SUITES_MAX',['../ebisu__polarssl_8h.html#a8453a19ec38c5692e59a16ac6d0c5d32',1,'ebisu_polarssl.h']]],
+  ['ebisu_5fsyslog_5fapp_5fname_5fmax_15',['EBISU_SYSLOG_APP_NAME_MAX',['../ebisu__loggers_8h.html#a91c53e44c6758709fe6c764aaed8bdb4',1,'ebisu_loggers.h']]],
+  ['ebisu_5fsyslog_5fhostname_5fmax_16',['EBISU_SYSLOG_HOSTNAME_MAX',['../ebisu__loggers_8h.html#aaf092499f0d496dfd986426cab270645',1,'ebisu_loggers.h']]]
 ];
