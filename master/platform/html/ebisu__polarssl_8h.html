@@ -90,6 +90,7 @@ $(function() {
 <div class="textblock"><code>#include &lt;<a class="elRef" href="../../core/html/ebisu__clock_8h.html">ebisu_clock.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket__options_8h.html">ebisu_socket_options.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__system_8h.html">ebisu_system.h</a>&gt;</code><br />
 <code>#include &lt;polarssl/ssl.h&gt;</code><br />
 <code>#include &lt;polarssl/x509_crt.h&gt;</code><br />
@@ -127,6 +128,8 @@ Typedefs</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a7bca3df8a1a6e32cb4e97f20a78f986e" id="r_a7bca3df8a1a6e32cb4e97f20a78f986e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7bca3df8a1a6e32cb4e97f20a78f986e">ebisu_polarssl_tls_init</a> (<a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *tls, const unsigned char *ca, size_t ca_size, int *out_error)</td></tr>
 <tr class="memdesc:a7bca3df8a1a6e32cb4e97f20a78f986e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets up a TLS configuration, with the CA certificates the server's has to chain to.  <br /></td></tr>
+<tr class="memitem:ad77e5db199775f602ac6fa92691589de" id="r_ad77e5db199775f602ac6fa92691589de"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad77e5db199775f602ac6fa92691589de">ebisu_polarssl_tls_init_options</a> (<a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *options, int *out_error)</td></tr>
+<tr class="memdesc:ad77e5db199775f602ac6fa92691589de"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets up a TLS configuration from options.  <br /></td></tr>
 <tr class="memitem:a0c8da8ed8e71435451d22193b1067210" id="r_a0c8da8ed8e71435451d22193b1067210"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0c8da8ed8e71435451d22193b1067210">ebisu_polarssl_tls_set_setup</a> (<a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *tls, <a class="el" href="#a8e4860952758bb38add9a8d7d4736f65">EBISU_POLARSSL_SETUP</a> setup, void *userdata)</td></tr>
 <tr class="memdesc:a0c8da8ed8e71435451d22193b1067210"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the application's settings for each connection.  <br /></td></tr>
 <tr class="memitem:a9aeb54f74814f195bcc405c2346054d2" id="r_a9aeb54f74814f195bcc405c2346054d2"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9aeb54f74814f195bcc405c2346054d2">ebisu_polarssl_tls_set_verify</a> (<a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *tls, <a class="elRef" href="../../core/html/ebisu__socket_8h.html#a87249a7f26fd09c560c84470dd9cf721">ebisu_tls_verify_t</a> verify, const unsigned char *pin)</td></tr>
@@ -135,6 +138,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a167fef53860214d88e5fb1c6f38ef8da"><td class="mdescLeft">&#160;</td><td class="mdescRight">Frees a TLS configuration, which no connection may use any more.  <br /></td></tr>
 <tr class="memitem:a13867e35e860bf56706c27594da78317" id="r_a13867e35e860bf56706c27594da78317"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a13867e35e860bf56706c27594da78317">ebisu_polarssl_socket_init</a> (<a class="el" href="structebisu__polarssl__socket__t.html">ebisu_polarssl_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *transport, <a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *tls)</td></tr>
 <tr class="memdesc:a13867e35e860bf56706c27594da78317"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, over the socket under it and with the configuration, and makes base a socket of it.  <br /></td></tr>
+<tr class="memitem:a86d349aa548f2036cb697025d5b492eb" id="r_a86d349aa548f2036cb697025d5b492eb"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a86d349aa548f2036cb697025d5b492eb">ebisu_polarssl_socket_init_options</a> (<a class="el" href="structebisu__polarssl__socket__t.html">ebisu_polarssl_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *transport, <a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
+<tr class="memdesc:a86d349aa548f2036cb697025d5b492eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, sets it up with the options and the configuration, over the socket under it, and makes base a socket of it.  <br /></td></tr>
+<tr class="memitem:a87d943689a5ab2fb3feef49bce229c8e" id="r_a87d943689a5ab2fb3feef49bce229c8e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a87d943689a5ab2fb3feef49bce229c8e">ebisu_polarssl_socket_set_setup</a> (<a class="el" href="structebisu__polarssl__socket__t.html">ebisu_polarssl_socket_t</a> *sock, <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a> setup, void *userdata)</td></tr>
+<tr class="memdesc:a87d943689a5ab2fb3feef49bce229c8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what sets each connection up with what the configuration doesn't have.  <br /></td></tr>
 <tr class="memitem:ad544b7355ba7da1a80c7274154804ba1" id="r_ad544b7355ba7da1a80c7274154804ba1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad544b7355ba7da1a80c7274154804ba1">ebisu_polarssl_socket_set_handshake_timeout</a> (<a class="el" href="structebisu__polarssl__socket__t.html">ebisu_polarssl_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__system__t.html">ebisu_system_t</a> *system, unsigned int seconds)</td></tr>
 <tr class="memdesc:ad544b7355ba7da1a80c7274154804ba1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how long the TLS handshake may take.  <br /></td></tr>
 <tr class="memitem:a963745e6b5b75159dc93e5e12f1f67fe" id="r_a963745e6b5b75159dc93e5e12f1f67fe"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a963745e6b5b75159dc93e5e12f1f67fe">ebisu_polarssl_socket_set_clock</a> (<a class="el" href="structebisu__polarssl__socket__t.html">ebisu_polarssl_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__clock__t.html">ebisu_clock_t</a> *clock)</td></tr>
@@ -307,6 +314,50 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a86d349aa548f2036cb697025d5b492eb" name="a86d349aa548f2036cb697025d5b492eb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a86d349aa548f2036cb697025d5b492eb">&#9670;&#160;</a></span>ebisu_polarssl_socket_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_polarssl_socket_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__polarssl__socket__t.html">ebisu_polarssl_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>transport</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *</td>          <td class="paramname"><span class="paramname"><em>tls</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Clears the socket, sets it up with the options and the configuration, over the socket under it, and makes base a socket of it. </p>
+<p>As <a class="el" href="ebisu__mbedtls_8h.html#add1de28694163b7f5055d81fd74fefd9" title="Clears the socket, sets it up with the options and the configuration, over the socket under it,...">ebisu_mbedtls_socket_init_options()</a> does for the mbedTLS port: the options' logger and setup, and the clock, the handshake's bound and session resumption tls was set up with by <a class="el" href="#ad77e5db199775f602ac6fa92691589de" title="Sets up a TLS configuration from options.">ebisu_polarssl_tls_init_options()</a>. The options' timeouts and TCP options are the socket under it's, set up with the same options, which calls the setup at EBISU_SOCKET_STAGE_TCP, and this one at EBISU_SOCKET_STAGE_TLS.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">transport</td><td>The socket under it, which has to outlive it, and isn't used by anything else meanwhile. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">tls</td><td>The configuration, set up with <a class="el" href="#ad77e5db199775f602ac6fa92691589de" title="Sets up a TLS configuration from options.">ebisu_polarssl_tls_init_options()</a>, which has to outlive the socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which are copied. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>true: it refuses none of them. </dd></dl>
+
+</div>
+</div>
 <a id="a963745e6b5b75159dc93e5e12f1f67fe" name="a963745e6b5b75159dc93e5e12f1f67fe"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a963745e6b5b75159dc93e5e12f1f67fe">&#9670;&#160;</a></span>ebisu_polarssl_socket_set_clock()</h2>
 
@@ -409,6 +460,43 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a87d943689a5ab2fb3feef49bce229c8e" name="a87d943689a5ab2fb3feef49bce229c8e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a87d943689a5ab2fb3feef49bce229c8e">&#9670;&#160;</a></span>ebisu_polarssl_socket_set_setup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ebisu_polarssl_socket_set_setup </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__polarssl__socket__t.html">ebisu_polarssl_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a></td>          <td class="paramname"><span class="paramname"><em>setup</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>userdata</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets what sets each connection up with what the configuration doesn't have. </p>
+<p>It is called at EBISU_SOCKET_STAGE_TLS, with the connection's ssl_context*, set up and before the handshake, once the socket under it has connected, and after the configuration's setup, <a class="el" href="#a8e4860952758bb38add9a8d7d4736f65" title="Settings of the application&#39;s for each connection.">EBISU_POLARSSL_SETUP</a>, if any. See <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">setup</td><td>The callback, or NULL, as the socket starts, for none. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">userdata</td><td>What setup is given. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a167fef53860214d88e5fb1c6f38ef8da" name="a167fef53860214d88e5fb1c6f38ef8da"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a167fef53860214d88e5fb1c6f38ef8da">&#9670;&#160;</a></span>ebisu_polarssl_tls_free()</h2>
 
@@ -475,6 +563,45 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it did. If not, the configuration holds nothing to free. </dd></dl>
+
+</div>
+</div>
+<a id="ad77e5db199775f602ac6fa92691589de" name="ad77e5db199775f602ac6fa92691589de"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad77e5db199775f602ac6fa92691589de">&#9670;&#160;</a></span>ebisu_polarssl_tls_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_polarssl_tls_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__polarssl__tls__t.html">ebisu_polarssl_tls_t</a> *</td>          <td class="paramname"><span class="paramname"><em>tls</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int *</td>          <td class="paramname"><span class="paramname"><em>out_error</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets up a TLS configuration from options. </p>
+<p>As <a class="el" href="#a7bca3df8a1a6e32cb4e97f20a78f986e" title="Sets up a TLS configuration, with the CA certificates the server&#39;s has to chain to.">ebisu_polarssl_tls_init()</a>, with the CA certificates of ca, or of ca_file, read with x509_crt_parse_file(), and then <a class="el" href="#a9aeb54f74814f195bcc405c2346054d2" title="Sets how the configuration&#39;s connections check the server&#39;s certificate.">ebisu_polarssl_tls_set_verify()</a> with verify and pin. It keeps the clock, to_handshake, resumption and session_lifetime, and the system that times them, for the sockets <a class="el" href="#a86d349aa548f2036cb697025d5b492eb" title="Clears the socket, sets it up with the options and the configuration, over the socket under it,...">ebisu_polarssl_socket_init_options()</a> sets up with it.</p>
+<p>Refused: ca with ca_file; ca_file where PolarSSL is built without POLARSSL_FS_IO; neither, with EBISU_TLS_VERIFY_FULL or EBISU_TLS_VERIFY_CHAIN, as PolarSSL has no system's CA certificates; EBISU_TLS_VERIFY_PIN without a pin, and a verify or resumption that isn't one; EBISU_TLS_RESUMPTION_ON without EBISU_TLS_RESUME, or without a system with monotonic_ms, and to_handshake without one either.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">tls</td><td>The configuration. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which aren't kept. </td></tr>
+    <tr><td class="paramdir">[out]</td><td class="paramname">out_error</td><td>PolarSSL's error when it fails for PolarSSL, as for <a class="el" href="#a7bca3df8a1a6e32cb4e97f20a78f986e" title="Sets up a TLS configuration, with the CA certificates the server&#39;s has to chain to.">ebisu_polarssl_tls_init()</a>, and 0 when it doesn't, or refused an option. NULL for none. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it did. If not, the configuration holds nothing to free, and a refused option is said to the options' logger. </dd></dl>
 
 </div>
 </div>

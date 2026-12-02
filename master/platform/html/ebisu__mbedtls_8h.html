@@ -90,6 +90,7 @@ $(function() {
 <div class="textblock"><code>#include &lt;<a class="elRef" href="../../core/html/ebisu__clock_8h.html">ebisu_clock.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket__options_8h.html">ebisu_socket_options.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__system_8h.html">ebisu_system.h</a>&gt;</code><br />
 <code>#include &lt;mbedtls/ssl.h&gt;</code><br />
 <code>#include &lt;mbedtls/x509_crt.h&gt;</code><br />
@@ -128,12 +129,18 @@ Functions</h2></td></tr>
 <tr class="memdesc:a6361669ef5f00bb0a3ca2c243c0e32b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets up a TLS configuration, with the CA certificates the server's has to chain to.  <br /></td></tr>
 <tr class="memitem:a9bc64be69d423f56fc0fef57934cba8e" id="r_a9bc64be69d423f56fc0fef57934cba8e"><td class="memItemLeft" align="right" valign="top">mbedtls_ssl_config *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9bc64be69d423f56fc0fef57934cba8e">ebisu_mbedtls_tls_config</a> (<a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *tls)</td></tr>
 <tr class="memdesc:a9bc64be69d423f56fc0fef57934cba8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">mbedTLS's configuration, for settings of the application's.  <br /></td></tr>
+<tr class="memitem:acfbf2cbd8cf98118eb8257184a039149" id="r_acfbf2cbd8cf98118eb8257184a039149"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acfbf2cbd8cf98118eb8257184a039149">ebisu_mbedtls_tls_init_options</a> (<a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *options, int *out_error)</td></tr>
+<tr class="memdesc:acfbf2cbd8cf98118eb8257184a039149"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets up a TLS configuration from options.  <br /></td></tr>
 <tr class="memitem:a96a7bd80131796ffeca813304b294907" id="r_a96a7bd80131796ffeca813304b294907"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a96a7bd80131796ffeca813304b294907">ebisu_mbedtls_tls_set_verify</a> (<a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *tls, <a class="elRef" href="../../core/html/ebisu__socket_8h.html#a87249a7f26fd09c560c84470dd9cf721">ebisu_tls_verify_t</a> verify, const unsigned char *pin)</td></tr>
 <tr class="memdesc:a96a7bd80131796ffeca813304b294907"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how the configuration's connections check the server's certificate.  <br /></td></tr>
 <tr class="memitem:ab86dbd0f0ac75ceb587fd8b19128aaa0" id="r_ab86dbd0f0ac75ceb587fd8b19128aaa0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab86dbd0f0ac75ceb587fd8b19128aaa0">ebisu_mbedtls_tls_free</a> (<a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *tls)</td></tr>
 <tr class="memdesc:ab86dbd0f0ac75ceb587fd8b19128aaa0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Frees a TLS configuration, which no connection may use any more.  <br /></td></tr>
 <tr class="memitem:a01d7f2e770693bad198923c60da99a51" id="r_a01d7f2e770693bad198923c60da99a51"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a01d7f2e770693bad198923c60da99a51">ebisu_mbedtls_socket_init</a> (<a class="el" href="structebisu__mbedtls__socket__t.html">ebisu_mbedtls_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *transport, <a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *tls)</td></tr>
 <tr class="memdesc:a01d7f2e770693bad198923c60da99a51"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, over the socket under it and with the configuration, and makes base a socket of it.  <br /></td></tr>
+<tr class="memitem:add1de28694163b7f5055d81fd74fefd9" id="r_add1de28694163b7f5055d81fd74fefd9"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#add1de28694163b7f5055d81fd74fefd9">ebisu_mbedtls_socket_init_options</a> (<a class="el" href="structebisu__mbedtls__socket__t.html">ebisu_mbedtls_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *transport, <a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
+<tr class="memdesc:add1de28694163b7f5055d81fd74fefd9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, sets it up with the options and the configuration, over the socket under it, and makes base a socket of it.  <br /></td></tr>
+<tr class="memitem:acdb0f313e409608ff440e66ef814a46d" id="r_acdb0f313e409608ff440e66ef814a46d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acdb0f313e409608ff440e66ef814a46d">ebisu_mbedtls_socket_set_setup</a> (<a class="el" href="structebisu__mbedtls__socket__t.html">ebisu_mbedtls_socket_t</a> *sock, <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a> setup, void *userdata)</td></tr>
+<tr class="memdesc:acdb0f313e409608ff440e66ef814a46d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what sets each connection up with what the configuration doesn't have.  <br /></td></tr>
 <tr class="memitem:a4c7400447203aad107f53996283486dd" id="r_a4c7400447203aad107f53996283486dd"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4c7400447203aad107f53996283486dd">ebisu_mbedtls_socket_set_handshake_timeout</a> (<a class="el" href="structebisu__mbedtls__socket__t.html">ebisu_mbedtls_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__system__t.html">ebisu_system_t</a> *system, unsigned int seconds)</td></tr>
 <tr class="memdesc:a4c7400447203aad107f53996283486dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how long the TLS handshake may take.  <br /></td></tr>
 <tr class="memitem:a5a585d6e421c64c646b6ffb83fa5b2bc" id="r_a5a585d6e421c64c646b6ffb83fa5b2bc"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5a585d6e421c64c646b6ffb83fa5b2bc">ebisu_mbedtls_socket_set_clock</a> (<a class="el" href="structebisu__mbedtls__socket__t.html">ebisu_mbedtls_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__clock__t.html">ebisu_clock_t</a> *clock)</td></tr>
@@ -282,6 +289,50 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="add1de28694163b7f5055d81fd74fefd9" name="add1de28694163b7f5055d81fd74fefd9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#add1de28694163b7f5055d81fd74fefd9">&#9670;&#160;</a></span>ebisu_mbedtls_socket_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_mbedtls_socket_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__mbedtls__socket__t.html">ebisu_mbedtls_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>transport</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *</td>          <td class="paramname"><span class="paramname"><em>tls</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Clears the socket, sets it up with the options and the configuration, over the socket under it, and makes base a socket of it. </p>
+<p>As <a class="el" href="#a01d7f2e770693bad198923c60da99a51" title="Clears the socket, over the socket under it and with the configuration, and makes base a socket of it...">ebisu_mbedtls_socket_init()</a>, with the options' logger and setup, and with the clock, the handshake's bound and session resumption tls was set up with by <a class="el" href="#acfbf2cbd8cf98118eb8257184a039149" title="Sets up a TLS configuration from options.">ebisu_mbedtls_tls_init_options()</a>. The options' timeouts and TCP options are the socket under it's: set it up with the same options, as <a class="el" href="ebisu__posix_8h.html#ad62069e7923c7e5e7a2cc5746f538955" title="Clears the socket, sets it up with the options, and makes base a socket of it.">ebisu_posix_tcp_socket_init_options()</a> does, and the setup is called at EBISU_SOCKET_STAGE_TCP by it, and at EBISU_SOCKET_STAGE_TLS by this one.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">transport</td><td>The socket under it, which has to outlive it, and isn't used by anything else meanwhile. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">tls</td><td>The configuration, set up with <a class="el" href="#acfbf2cbd8cf98118eb8257184a039149" title="Sets up a TLS configuration from options.">ebisu_mbedtls_tls_init_options()</a>, which has to outlive the socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which are copied. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>true: it refuses none of them. </dd></dl>
+
+</div>
+</div>
 <a id="a5a585d6e421c64c646b6ffb83fa5b2bc" name="a5a585d6e421c64c646b6ffb83fa5b2bc"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5a585d6e421c64c646b6ffb83fa5b2bc">&#9670;&#160;</a></span>ebisu_mbedtls_socket_set_clock()</h2>
 
@@ -384,6 +435,43 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="acdb0f313e409608ff440e66ef814a46d" name="acdb0f313e409608ff440e66ef814a46d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acdb0f313e409608ff440e66ef814a46d">&#9670;&#160;</a></span>ebisu_mbedtls_socket_set_setup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ebisu_mbedtls_socket_set_setup </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__mbedtls__socket__t.html">ebisu_mbedtls_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a></td>          <td class="paramname"><span class="paramname"><em>setup</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>userdata</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets what sets each connection up with what the configuration doesn't have. </p>
+<p>It is called at EBISU_SOCKET_STAGE_TLS, with the connection's mbedtls_ssl_context*, set up and before the handshake, once the socket under it has connected. See <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">setup</td><td>The callback, or NULL, as the socket starts, for none. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">userdata</td><td>What setup is given. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="a9bc64be69d423f56fc0fef57934cba8e" name="a9bc64be69d423f56fc0fef57934cba8e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9bc64be69d423f56fc0fef57934cba8e">&#9670;&#160;</a></span>ebisu_mbedtls_tls_config()</h2>
 
@@ -477,6 +565,45 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it did. If not, the configuration holds nothing to free. </dd></dl>
+
+</div>
+</div>
+<a id="acfbf2cbd8cf98118eb8257184a039149" name="acfbf2cbd8cf98118eb8257184a039149"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acfbf2cbd8cf98118eb8257184a039149">&#9670;&#160;</a></span>ebisu_mbedtls_tls_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_mbedtls_tls_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__mbedtls__tls__t.html">ebisu_mbedtls_tls_t</a> *</td>          <td class="paramname"><span class="paramname"><em>tls</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int *</td>          <td class="paramname"><span class="paramname"><em>out_error</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets up a TLS configuration from options. </p>
+<p>As <a class="el" href="#a6361669ef5f00bb0a3ca2c243c0e32b5" title="Sets up a TLS configuration, with the CA certificates the server&#39;s has to chain to.">ebisu_mbedtls_tls_init()</a>, with the CA certificates of ca, or of ca_file, read with mbedtls_x509_crt_parse_file(), and then <a class="el" href="#a96a7bd80131796ffeca813304b294907" title="Sets how the configuration&#39;s connections check the server&#39;s certificate.">ebisu_mbedtls_tls_set_verify()</a> with verify and pin. It keeps the clock, to_handshake, resumption and session_lifetime, and the system that times them, for the sockets <a class="el" href="#add1de28694163b7f5055d81fd74fefd9" title="Clears the socket, sets it up with the options and the configuration, over the socket under it,...">ebisu_mbedtls_socket_init_options()</a> sets up with it.</p>
+<p>Refused: ca with ca_file; ca_file where mbedTLS is built without MBEDTLS_FS_IO; neither, with EBISU_TLS_VERIFY_FULL or EBISU_TLS_VERIFY_CHAIN, as mbedTLS has no system's CA certificates; EBISU_TLS_VERIFY_PIN without a pin, and a verify or resumption that isn't one; EBISU_TLS_RESUMPTION_ON without EBISU_TLS_RESUME, or without a system with monotonic_ms, and to_handshake without one either.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">tls</td><td>The configuration. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which aren't kept. </td></tr>
+    <tr><td class="paramdir">[out]</td><td class="paramname">out_error</td><td>MbedTLS's or PSA's error when it fails for mbedTLS, as for <a class="el" href="#a6361669ef5f00bb0a3ca2c243c0e32b5" title="Sets up a TLS configuration, with the CA certificates the server&#39;s has to chain to.">ebisu_mbedtls_tls_init()</a>, and 0 when it doesn't, or refused an option. NULL for none. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it did. If not, the configuration holds nothing to free, and a refused option is said to the options' logger. </dd></dl>
 
 </div>
 </div>

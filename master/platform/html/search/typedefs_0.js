@@ -22,10 +22,11 @@ var searchData=
   ['ebisu_5fposix_5flock_5ft_19',['ebisu_posix_lock_t',['../ebisu__posix_8h.html#a22d27d681115334fe2e1410cbb2b9226',1,'ebisu_posix.h']]],
   ['ebisu_5fposix_5ftcp_5fsocket_5ft_20',['ebisu_posix_tcp_socket_t',['../ebisu__posix_8h.html#a1941abd23c970fe42f21d3f35f74c27c',1,'ebisu_posix.h']]],
   ['ebisu_5fschannel_5fsocket_5ft_21',['ebisu_schannel_socket_t',['../ebisu__schannel_8h.html#a843245dd145c7210d297a099d38cdb59',1,'ebisu_schannel.h']]],
-  ['ebisu_5fstdio_5flogger_5ft_22',['ebisu_stdio_logger_t',['../ebisu__loggers_8h.html#af950fdb3bc5970c19df9a555b5c4a2d5',1,'ebisu_loggers.h']]],
-  ['ebisu_5fsyslog_5flogger_5ft_23',['ebisu_syslog_logger_t',['../ebisu__loggers_8h.html#a55fde67d4b86a9cff859e46a8efe7ef5',1,'ebisu_loggers.h']]],
-  ['ebisu_5fsyslog_5fudp_5flogger_5ft_24',['ebisu_syslog_udp_logger_t',['../ebisu__loggers_8h.html#a6a4e3d7e2e384662726b1bd3e1ec003a',1,'ebisu_loggers.h']]],
-  ['ebisu_5fwin32_5flock_5ft_25',['ebisu_win32_lock_t',['../ebisu__win32_8h.html#a7c637645697f264f1b8c632579c1267b',1,'ebisu_win32.h']]],
-  ['ebisu_5fwin32_5ftcp_5fsocket_5ft_26',['ebisu_win32_tcp_socket_t',['../ebisu__win32_8h.html#a45476d26cf5d65bd97298f9b64d660c6',1,'ebisu_win32.h']]],
-  ['ebisu_5fwinhttp_5fhttp_5ft_27',['ebisu_winhttp_http_t',['../ebisu__winhttp_8h.html#a9e0a47c638d1fe7d9ca74a0422fa6684',1,'ebisu_winhttp.h']]]
+  ['ebisu_5fschannel_5ftls_5ft_22',['ebisu_schannel_tls_t',['../ebisu__schannel_8h.html#a4b85c5a53d04b052fb907846bca08ae2',1,'ebisu_schannel.h']]],
+  ['ebisu_5fstdio_5flogger_5ft_23',['ebisu_stdio_logger_t',['../ebisu__loggers_8h.html#af950fdb3bc5970c19df9a555b5c4a2d5',1,'ebisu_loggers.h']]],
+  ['ebisu_5fsyslog_5flogger_5ft_24',['ebisu_syslog_logger_t',['../ebisu__loggers_8h.html#a55fde67d4b86a9cff859e46a8efe7ef5',1,'ebisu_loggers.h']]],
+  ['ebisu_5fsyslog_5fudp_5flogger_5ft_25',['ebisu_syslog_udp_logger_t',['../ebisu__loggers_8h.html#a6a4e3d7e2e384662726b1bd3e1ec003a',1,'ebisu_loggers.h']]],
+  ['ebisu_5fwin32_5flock_5ft_26',['ebisu_win32_lock_t',['../ebisu__win32_8h.html#a7c637645697f264f1b8c632579c1267b',1,'ebisu_win32.h']]],
+  ['ebisu_5fwin32_5ftcp_5fsocket_5ft_27',['ebisu_win32_tcp_socket_t',['../ebisu__win32_8h.html#a45476d26cf5d65bd97298f9b64d660c6',1,'ebisu_win32.h']]],
+  ['ebisu_5fwinhttp_5fhttp_5ft_28',['ebisu_winhttp_http_t',['../ebisu__winhttp_8h.html#a9e0a47c638d1fe7d9ca74a0422fa6684',1,'ebisu_winhttp.h']]]
 ];

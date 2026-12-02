@@ -518,6 +518,13 @@
     </member>
     <member kind="function">
       <type>bool</type>
+      <name>ebisu_mbedtls_tls_init_options</name>
+      <anchorfile>ebisu__mbedtls_8h.html</anchorfile>
+      <anchor>acfbf2cbd8cf98118eb8257184a039149</anchor>
+      <arglist>(ebisu_mbedtls_tls_t *tls, const ebisu_tls_options_t *options, int *out_error)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
       <name>ebisu_mbedtls_tls_set_verify</name>
       <anchorfile>ebisu__mbedtls_8h.html</anchorfile>
       <anchor>a96a7bd80131796ffeca813304b294907</anchor>
@@ -536,6 +543,20 @@
       <anchorfile>ebisu__mbedtls_8h.html</anchorfile>
       <anchor>a01d7f2e770693bad198923c60da99a51</anchor>
       <arglist>(ebisu_mbedtls_socket_t *sock, ebisu_socket_t *transport, ebisu_mbedtls_tls_t *tls)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_mbedtls_socket_init_options</name>
+      <anchorfile>ebisu__mbedtls_8h.html</anchorfile>
+      <anchor>add1de28694163b7f5055d81fd74fefd9</anchor>
+      <arglist>(ebisu_mbedtls_socket_t *sock, ebisu_socket_t *transport, ebisu_mbedtls_tls_t *tls, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_mbedtls_socket_set_setup</name>
+      <anchorfile>ebisu__mbedtls_8h.html</anchorfile>
+      <anchor>acdb0f313e409608ff440e66ef814a46d</anchor>
+      <arglist>(ebisu_mbedtls_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
     </member>
     <member kind="function">
       <type>void</type>
@@ -656,6 +677,20 @@
       <arglist>(ebisu_openssl_tls_t *tls, const char *ca_file, const char *ca_path, unsigned long *out_error)</arglist>
     </member>
     <member kind="function">
+      <type>bool</type>
+      <name>ebisu_openssl_tls_init_options</name>
+      <anchorfile>ebisu__openssl_8h.html</anchorfile>
+      <anchor>a8149927ca645bc81ee6995978b2f0079</anchor>
+      <arglist>(ebisu_openssl_tls_t *tls, const ebisu_tls_options_t *options, unsigned long *out_error)</arglist>
+    </member>
+    <member kind="function">
+      <type>SSL_CTX *</type>
+      <name>ebisu_openssl_tls_ssl_ctx</name>
+      <anchorfile>ebisu__openssl_8h.html</anchorfile>
+      <anchor>acfa69f8f2a12dab10beca8b0e12576df</anchor>
+      <arglist>(ebisu_openssl_tls_t *tls)</arglist>
+    </member>
+    <member kind="function">
       <type>void</type>
       <name>ebisu_openssl_tls_free</name>
       <anchorfile>ebisu__openssl_8h.html</anchorfile>
@@ -689,6 +724,27 @@
       <anchorfile>ebisu__openssl_8h.html</anchorfile>
       <anchor>a360ec4c1f29d9ab30a4b41aaeedb560d</anchor>
       <arglist>(ebisu_openssl_socket_t *sock, unsigned int seconds)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_openssl_socket_set_handshake_timeout</name>
+      <anchorfile>ebisu__openssl_8h.html</anchorfile>
+      <anchor>a89e844a1a8d83c60654a351164c0711c</anchor>
+      <arglist>(ebisu_openssl_socket_t *sock, unsigned int seconds)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_openssl_socket_set_setup</name>
+      <anchorfile>ebisu__openssl_8h.html</anchorfile>
+      <anchor>afa70ec6f06ffe838c88d6f59def30ba8</anchor>
+      <arglist>(ebisu_openssl_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_openssl_socket_init_options</name>
+      <anchorfile>ebisu__openssl_8h.html</anchorfile>
+      <anchor>a0c49ecd8787e67e39254265c72b2c89a</anchor>
+      <arglist>(ebisu_openssl_socket_t *sock, ebisu_openssl_tls_t *tls, const ebisu_socket_options_t *options)</arglist>
     </member>
     <member kind="function">
       <type>void</type>
@@ -789,6 +845,13 @@
       <arglist>(ebisu_polarssl_tls_t *tls, const unsigned char *ca, size_t ca_size, int *out_error)</arglist>
     </member>
     <member kind="function">
+      <type>bool</type>
+      <name>ebisu_polarssl_tls_init_options</name>
+      <anchorfile>ebisu__polarssl_8h.html</anchorfile>
+      <anchor>ad77e5db199775f602ac6fa92691589de</anchor>
+      <arglist>(ebisu_polarssl_tls_t *tls, const ebisu_tls_options_t *options, int *out_error)</arglist>
+    </member>
+    <member kind="function">
       <type>void</type>
       <name>ebisu_polarssl_tls_set_setup</name>
       <anchorfile>ebisu__polarssl_8h.html</anchorfile>
@@ -815,6 +878,20 @@
       <anchorfile>ebisu__polarssl_8h.html</anchorfile>
       <anchor>a13867e35e860bf56706c27594da78317</anchor>
       <arglist>(ebisu_polarssl_socket_t *sock, ebisu_socket_t *transport, ebisu_polarssl_tls_t *tls)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_polarssl_socket_init_options</name>
+      <anchorfile>ebisu__polarssl_8h.html</anchorfile>
+      <anchor>a86d349aa548f2036cb697025d5b492eb</anchor>
+      <arglist>(ebisu_polarssl_socket_t *sock, ebisu_socket_t *transport, ebisu_polarssl_tls_t *tls, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_polarssl_socket_set_setup</name>
+      <anchorfile>ebisu__polarssl_8h.html</anchorfile>
+      <anchor>a87d943689a5ab2fb3feef49bce229c8e</anchor>
+      <arglist>(ebisu_polarssl_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
     </member>
     <member kind="function">
       <type>void</type>
@@ -955,12 +1032,27 @@
     <path>schannel/include/</path>
     <filename>ebisu__schannel_8h.html</filename>
     <class kind="struct">ebisu_schannel_socket_t</class>
+    <class kind="struct">ebisu_schannel_tls_t</class>
     <member kind="typedef">
       <type>struct ebisu_schannel_socket_t</type>
       <name>ebisu_schannel_socket_t</name>
       <anchorfile>ebisu__schannel_8h.html</anchorfile>
       <anchor>a843245dd145c7210d297a099d38cdb59</anchor>
       <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_schannel_tls_t</type>
+      <name>ebisu_schannel_tls_t</name>
+      <anchorfile>ebisu__schannel_8h.html</anchorfile>
+      <anchor>a4b85c5a53d04b052fb907846bca08ae2</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_schannel_tls_init_options</name>
+      <anchorfile>ebisu__schannel_8h.html</anchorfile>
+      <anchor>a9f46b25b984bb923bf36372d579fdcc3</anchor>
+      <arglist>(ebisu_schannel_tls_t *tls, const ebisu_tls_options_t *options)</arglist>
     </member>
     <member kind="function">
       <type>void</type>
@@ -975,6 +1067,27 @@
       <anchorfile>ebisu__schannel_8h.html</anchorfile>
       <anchor>a8046578a6e5f4aece44baa818cfa4ba4</anchor>
       <arglist>(ebisu_schannel_socket_t *sock, unsigned int seconds)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_schannel_socket_set_handshake_timeout</name>
+      <anchorfile>ebisu__schannel_8h.html</anchorfile>
+      <anchor>add625b10255e61e4b2fae570a24cb610</anchor>
+      <arglist>(ebisu_schannel_socket_t *sock, unsigned int seconds)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_schannel_socket_set_setup</name>
+      <anchorfile>ebisu__schannel_8h.html</anchorfile>
+      <anchor>a8d505fa782de54343206dfeb675190d8</anchor>
+      <arglist>(ebisu_schannel_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_schannel_socket_init_options</name>
+      <anchorfile>ebisu__schannel_8h.html</anchorfile>
+      <anchor>a324044fb8754b4edb0996254de02af8e</anchor>
+      <arglist>(ebisu_schannel_socket_t *sock, const ebisu_schannel_tls_t *tls, const ebisu_socket_options_t *options)</arglist>
     </member>
     <member kind="function">
       <type>bool</type>
@@ -1320,6 +1433,10 @@
       <anchor>a06ab23d1096e9ab16290eb3c5bafbe9e</anchor>
       <arglist></arglist>
     </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_schannel_tls_t</name>
+    <filename>structebisu__schannel__tls__t.html</filename>
   </compound>
   <compound kind="struct">
     <name>ebisu_stdio_logger_t</name>

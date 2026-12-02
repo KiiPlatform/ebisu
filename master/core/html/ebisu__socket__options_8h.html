@@ -84,8 +84,10 @@ $(function() {
   <div class="headertitle"><div class="title">ebisu_socket_options.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &quot;<a class="el" href="ebisu__log_8h_source.html">ebisu_log.h</a>&quot;</code><br />
+<div class="textblock"><code>#include &quot;<a class="el" href="ebisu__clock_8h_source.html">ebisu_clock.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="ebisu__log_8h_source.html">ebisu_log.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="ebisu__socket_8h_source.html">ebisu_socket.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="ebisu__system_8h_source.html">ebisu_system.h</a>&quot;</code><br />
 <code>#include &lt;stdbool.h&gt;</code><br />
 <code>#include &lt;stddef.h&gt;</code><br />
 <code>#include &lt;stdint.h&gt;</code><br />
@@ -98,6 +100,8 @@ Data Structures</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the setup callback is given. See <a class="el" href="#ae35f5af41ab31547486ee341eeb4c0ce" title="Sets a connection up, at a stage, with what the options don&#39;t have.">ebisu_socket_setup_t</a>.  <a href="structebisu__socket__setup__info__t.html#details">More...</a><br /></td></tr>
 <tr class="memitem:ebisu_5Fsocket_5Foptions_5Ft" id="r_ebisu_5Fsocket_5Foptions_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structebisu__socket__options__t.html">ebisu_socket_options_t</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a socket is set up with: its timeouts, its TCP options, its logger and its setup.  <a href="structebisu__socket__options__t.html#details">More...</a><br /></td></tr>
+<tr class="memitem:ebisu_5Ftls_5Foptions_5Ft" id="r_ebisu_5Ftls_5Foptions_5Ft"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structebisu__tls__options__t.html">ebisu_tls_options_t</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a TLS configuration is set up with, which the sockets made with it share: how the server's certificate is checked, and against what, session resumption, the clock and the handshake's time.  <a href="structebisu__tls__options__t.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -111,21 +115,34 @@ typedef struct ebisu_socket_setup_info_t&#160;</td><td class="memItemRight" vali
 <tr class="memdesc:ae35f5af41ab31547486ee341eeb4c0ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets a connection up, at a stage, with what the options don't have.  <br /></td></tr>
 <tr class="memitem:ad8bdd8727149e43b1ba8b398cade7039" id="r_ad8bdd8727149e43b1ba8b398cade7039"><td class="memItemLeft" align="right" valign="top">typedef struct ebisu_socket_options_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad8bdd8727149e43b1ba8b398cade7039">ebisu_socket_options_t</a></td></tr>
 <tr class="memdesc:ad8bdd8727149e43b1ba8b398cade7039"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a socket is set up with: its timeouts, its TCP options, its logger and its setup.  <br /></td></tr>
+<tr class="memitem:a56437a0d557be096da6ae640426fb1ee" id="r_a56437a0d557be096da6ae640426fb1ee"><td class="memItemLeft" align="right" valign="top"><a id="a56437a0d557be096da6ae640426fb1ee" name="a56437a0d557be096da6ae640426fb1ee"></a>
+typedef enum <a class="el" href="#a69ca9dd2d78b589f2b7e52758e703fff">ebisu_tls_resumption_t</a>&#160;</td><td class="memItemRight" valign="bottom"><b>ebisu_tls_resumption_t</b></td></tr>
+<tr class="memdesc:a56437a0d557be096da6ae640426fb1ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a TLS configuration's connections resume sessions. See <a class="el" href="structebisu__tls__options__t.html#a52e1c5d6afc666869a047aa63efb43d5" title="Whether connections resume sessions.">ebisu_tls_options_t::resumption</a>. <br /></td></tr>
+<tr class="memitem:a37838f486cb6188ba3f700accab98690" id="r_a37838f486cb6188ba3f700accab98690"><td class="memItemLeft" align="right" valign="top">typedef struct ebisu_tls_options_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a37838f486cb6188ba3f700accab98690">ebisu_tls_options_t</a></td></tr>
+<tr class="memdesc:a37838f486cb6188ba3f700accab98690"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a TLS configuration is set up with, which the sockets made with it share: how the server's certificate is checked, and against what, session resumption, the clock and the handshake's time.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
 <tr class="memitem:a83f213a9a001b3b32d3879f0e00f6efc" id="r_a83f213a9a001b3b32d3879f0e00f6efc"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a83f213a9a001b3b32d3879f0e00f6efc">ebisu_socket_stage_t</a> { <a class="el" href="#a83f213a9a001b3b32d3879f0e00f6efca12b0f4cc6e8b3475bc40c8749ca47d31">EBISU_SOCKET_STAGE_TCP</a>
+, <a class="el" href="#a83f213a9a001b3b32d3879f0e00f6efca415fdef7dac51e44ed8fad3098b4bd2e">EBISU_SOCKET_STAGE_TLS</a>
  }</td></tr>
 <tr class="memdesc:a83f213a9a001b3b32d3879f0e00f6efc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a connection is when the setup callback is called. See <a class="el" href="#ae35f5af41ab31547486ee341eeb4c0ce" title="Sets a connection up, at a stage, with what the options don&#39;t have.">ebisu_socket_setup_t</a>.  <a href="#a83f213a9a001b3b32d3879f0e00f6efc">More...</a><br /></td></tr>
+<tr class="memitem:a69ca9dd2d78b589f2b7e52758e703fff" id="r_a69ca9dd2d78b589f2b7e52758e703fff"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a69ca9dd2d78b589f2b7e52758e703fff">ebisu_tls_resumption_t</a> { <a class="el" href="#a69ca9dd2d78b589f2b7e52758e703fffa63f2ddc15f5b00ff44b4bb61cad7975c">EBISU_TLS_RESUMPTION_DEFAULT</a>
+, <a class="el" href="#a69ca9dd2d78b589f2b7e52758e703fffa85732d82b1c69ecdb995d28181a78e20">EBISU_TLS_RESUMPTION_OFF</a>
+, <a class="el" href="#a69ca9dd2d78b589f2b7e52758e703fffa904ecb4abb2b780b39e4ce0cd603fdd8">EBISU_TLS_RESUMPTION_ON</a>
+ }</td></tr>
+<tr class="memdesc:a69ca9dd2d78b589f2b7e52758e703fff"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a TLS configuration's connections resume sessions. See <a class="el" href="structebisu__tls__options__t.html#a52e1c5d6afc666869a047aa63efb43d5" title="Whether connections resume sessions.">ebisu_tls_options_t::resumption</a>.  <a href="#a69ca9dd2d78b589f2b7e52758e703fff">More...</a><br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a47861f738b35305579e9d1f89a42910e" id="r_a47861f738b35305579e9d1f89a42910e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a47861f738b35305579e9d1f89a42910e">ebisu_socket_options_init</a> (<a class="el" href="structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
 <tr class="memdesc:a47861f738b35305579e9d1f89a42910e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears socket options: every field asks for nothing, and the socket has the port's defaults.  <br /></td></tr>
+<tr class="memitem:a636d4f7d61b3e197d706064d99fa5747" id="r_a636d4f7d61b3e197d706064d99fa5747"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a636d4f7d61b3e197d706064d99fa5747">ebisu_tls_options_init</a> (<a class="el" href="structebisu__tls__options__t.html">ebisu_tls_options_t</a> *options)</td></tr>
+<tr class="memdesc:a636d4f7d61b3e197d706064d99fa5747"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears TLS options: every field asks for nothing, and the configuration has the port's defaults.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>What a socket of the platform's ports is set up with, the same for each port's.</p>
-<p>Each port's socket has setters of its own, and an init call that takes these options instead, such as ebisu_posix_tcp_socket_init_options(): code that sets its sockets up from options names no port's setters, only its init call. A field left 0 asks for nothing, and the socket has the port's default for it, as without the setter. A port that can't do what a field asks refuses the options, and names the field at EBISU_LOG_ERROR to the options' logger, rather than connect without it: each port's init call says what it refuses.</p>
+<p>Each port's socket has setters of its own, and an init call that takes these options instead, such as ebisu_posix_tcp_socket_init_options(): code that sets its sockets up from options names no port's setters, only its init call. A TLS port's configuration, which its sockets share, takes TLS options so too, as ebisu_openssl_tls_init_options() does. A field left 0 asks for nothing, and the socket has the port's default for it, as without the setter. A port that can't do what a field asks refuses the options, and names the field at EBISU_LOG_ERROR to the options' logger, rather than connect without it: each port's init call says what it refuses.</p>
 <p>The setup callback is for what the options don't have: it is given the port's own objects, at fixed points of each connection, for the application's code for that port to set. </p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="ad8bdd8727149e43b1ba8b398cade7039" name="ad8bdd8727149e43b1ba8b398cade7039"></a>
@@ -170,6 +187,23 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a37838f486cb6188ba3f700accab98690" name="a37838f486cb6188ba3f700accab98690"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a37838f486cb6188ba3f700accab98690">&#9670;&#160;</a></span>ebisu_tls_options_t</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">typedef struct ebisu_tls_options_t ebisu_tls_options_t</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>What a TLS configuration is set up with, which the sockets made with it share: how the server's certificate is checked, and against what, session resumption, the clock and the handshake's time. </p>
+<p>As ebisu_openssl_tls_init_options() takes them, and its sockets made with ebisu_openssl_socket_init_options(), which takes their own <a class="el" href="structebisu__socket__options__t.html" title="What a socket is set up with: its timeouts, its TCP options, its logger and its setup.">ebisu_socket_options_t</a> too. Clear it with <a class="el" href="#a636d4f7d61b3e197d706064d99fa5747" title="Clears TLS options: every field asks for nothing, and the configuration has the port&#39;s defaults.">ebisu_tls_options_init()</a>, then set what is wanted. </p>
+
+</div>
+</div>
 <a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
 <a id="a83f213a9a001b3b32d3879f0e00f6efc" name="a83f213a9a001b3b32d3879f0e00f6efc"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a83f213a9a001b3b32d3879f0e00f6efc">&#9670;&#160;</a></span>ebisu_socket_stage_t</h2>
@@ -187,6 +221,35 @@ Functions</h2></td></tr>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a83f213a9a001b3b32d3879f0e00f6efca12b0f4cc6e8b3475bc40c8749ca47d31" name="a83f213a9a001b3b32d3879f0e00f6efca12b0f4cc6e8b3475bc40c8749ca47d31"></a>EBISU_SOCKET_STAGE_TCP&#160;</td><td class="fielddoc"><p>The TCP socket is made, and not yet connected: for each of the host's addresses the port tries, before connecting to it. </p>
 <p>native points to the socket, an int on POSIX and lwIP, a SOCKET on Windows, a Socket_t on FreeRTOS-Plus-TCP, for setsockopt() and its like: an interface or a source address to bind to, a mark, a type of service. address is the address it is to connect to, the port's struct sockaddr, a struct freertos_sockaddr on FreeRTOS-Plus-TCP, whose family says which of IPv4's and IPv6's options apply. The port sets its own options once connected: its timeouts, keepalive and TCP_NODELAY, over any of the same the callback set. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a83f213a9a001b3b32d3879f0e00f6efca415fdef7dac51e44ed8fad3098b4bd2e" name="a83f213a9a001b3b32d3879f0e00f6efca415fdef7dac51e44ed8fad3098b4bd2e"></a>EBISU_SOCKET_STAGE_TLS&#160;</td><td class="fielddoc"><p>The TLS connection is set up, over the TCP connection made, and its handshake not yet started: once a connection. </p>
+<p>native is the TLS library's object for the connection, for the cipher suites, the lowest version, ALPN and their like: an SSL* for OpenSSL, an mbedtls_ssl_context* for mbedTLS, an ssl_context* for PolarSSL. The port has set it up already, with what it checks of the server's certificate and the name it sends: those are the port's to keep.</p>
+<p>Schannel has no context before its handshake: native is the CredHandle* the handshake is made with, the credentials every socket of the port's shares. The callback may put credentials of its own there, such as with other protocol versions or cipher suites, which have to outlive the connection, and which the socket doesn't free.</p>
+<p>address is NULL. </p>
+</td></tr>
+</table>
+
+</div>
+</div>
+<a id="a69ca9dd2d78b589f2b7e52758e703fff" name="a69ca9dd2d78b589f2b7e52758e703fff"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a69ca9dd2d78b589f2b7e52758e703fff">&#9670;&#160;</a></span>ebisu_tls_resumption_t</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#a69ca9dd2d78b589f2b7e52758e703fff">ebisu_tls_resumption_t</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether a TLS configuration's connections resume sessions. See <a class="el" href="structebisu__tls__options__t.html#a52e1c5d6afc666869a047aa63efb43d5" title="Whether connections resume sessions.">ebisu_tls_options_t::resumption</a>. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a69ca9dd2d78b589f2b7e52758e703fffa63f2ddc15f5b00ff44b4bb61cad7975c" name="a69ca9dd2d78b589f2b7e52758e703fffa63f2ddc15f5b00ff44b4bb61cad7975c"></a>EBISU_TLS_RESUMPTION_DEFAULT&#160;</td><td class="fielddoc"><p>As the port does without asking: OpenSSL's for an hour, Schannel's as Windows has it, and mbedTLS's and PolarSSL's not at all. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a69ca9dd2d78b589f2b7e52758e703fffa85732d82b1c69ecdb995d28181a78e20" name="a69ca9dd2d78b589f2b7e52758e703fffa85732d82b1c69ecdb995d28181a78e20"></a>EBISU_TLS_RESUMPTION_OFF&#160;</td><td class="fielddoc"><p>None: each connection makes a full handshake, which checks the server's certificate. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a69ca9dd2d78b589f2b7e52758e703fffa904ecb4abb2b780b39e4ce0cd603fdd8" name="a69ca9dd2d78b589f2b7e52758e703fffa904ecb4abb2b780b39e4ce0cd603fdd8"></a>EBISU_TLS_RESUMPTION_ON&#160;</td><td class="fielddoc"><p>A connection offers the server the session of the last one to the same host and port, for session_lifetime after the full handshake that checked the server's certificate. </p>
 </td></tr>
 </table>
 
@@ -209,6 +272,31 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Clears socket options: every field asks for nothing, and the socket has the port's defaults. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">options</td><td>The options. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a636d4f7d61b3e197d706064d99fa5747" name="a636d4f7d61b3e197d706064d99fa5747"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a636d4f7d61b3e197d706064d99fa5747">&#9670;&#160;</a></span>ebisu_tls_options_init()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ebisu_tls_options_init </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__tls__options__t.html">ebisu_tls_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Clears TLS options: every field asks for nothing, and the configuration has the port's defaults. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">options</td><td>The options. </td></tr>

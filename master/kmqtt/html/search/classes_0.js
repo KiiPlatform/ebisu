@@ -34,5 +34,6 @@ var searchData=
   ['ebisu_5fspan_5ft_31',['ebisu_span_t',['../../../core/html/structebisu__span__t.html',1,'']]],
   ['ebisu_5fstrbuf_5ft_32',['ebisu_strbuf_t',['../../../core/html/structebisu__strbuf__t.html',1,'']]],
   ['ebisu_5fsystem_5fops_5ft_33',['ebisu_system_ops_t',['../../../core/html/structebisu__system__ops__t.html',1,'']]],
-  ['ebisu_5fsystem_5ft_34',['ebisu_system_t',['../../../core/html/structebisu__system__t.html',1,'']]]
+  ['ebisu_5fsystem_5ft_34',['ebisu_system_t',['../../../core/html/structebisu__system__t.html',1,'']]],
+  ['ebisu_5ftls_5foptions_5ft_35',['ebisu_tls_options_t',['../../../core/html/structebisu__tls__options__t.html',1,'']]]
 ];

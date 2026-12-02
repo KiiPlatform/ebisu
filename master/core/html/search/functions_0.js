@@ -61,5 +61,6 @@ var searchData=
   ['ebisu_5ftime_5fformat_5fiso8601_58',['ebisu_time_format_iso8601',['../ebisu__time_8h.html#a8d1d9b65692d8ca2d529be2c16f3de7e',1,'ebisu_time.h']]],
   ['ebisu_5ftime_5ffrom_5fcivil_59',['ebisu_time_from_civil',['../ebisu__time_8h.html#a5a0f3e53e949f6cad1134f58d1df632c',1,'ebisu_time.h']]],
   ['ebisu_5ftime_5fis_5fleap_5fyear_60',['ebisu_time_is_leap_year',['../ebisu__time_8h.html#abaf4136e38720ea0c42f823ad8a00dbb',1,'ebisu_time.h']]],
-  ['ebisu_5ftime_5fto_5fcivil_61',['ebisu_time_to_civil',['../ebisu__time_8h.html#ac5e28e8f61669eb81df1ed85703267a6',1,'ebisu_time.h']]]
+  ['ebisu_5ftime_5fto_5fcivil_61',['ebisu_time_to_civil',['../ebisu__time_8h.html#ac5e28e8f61669eb81df1ed85703267a6',1,'ebisu_time.h']]],
+  ['ebisu_5ftls_5foptions_5finit_62',['ebisu_tls_options_init',['../ebisu__socket__options_8h.html#a636d4f7d61b3e197d706064d99fa5747',1,'ebisu_socket_options.h']]]
 ];

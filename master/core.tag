@@ -991,10 +991,13 @@
     <name>ebisu_socket_options.h</name>
     <path>include/</path>
     <filename>ebisu__socket__options_8h.html</filename>
+    <includes id="ebisu__clock_8h" name="ebisu_clock.h" local="yes" import="no" module="no" objc="no">ebisu_clock.h</includes>
     <includes id="ebisu__log_8h" name="ebisu_log.h" local="yes" import="no" module="no" objc="no">ebisu_log.h</includes>
     <includes id="ebisu__socket_8h" name="ebisu_socket.h" local="yes" import="no" module="no" objc="no">ebisu_socket.h</includes>
+    <includes id="ebisu__system_8h" name="ebisu_system.h" local="yes" import="no" module="no" objc="no">ebisu_system.h</includes>
     <class kind="struct">ebisu_socket_setup_info_t</class>
     <class kind="struct">ebisu_socket_options_t</class>
+    <class kind="struct">ebisu_tls_options_t</class>
     <member kind="typedef">
       <type>enum ebisu_socket_stage_t</type>
       <name>ebisu_socket_stage_t</name>
@@ -1023,6 +1026,20 @@
       <anchor>ad8bdd8727149e43b1ba8b398cade7039</anchor>
       <arglist></arglist>
     </member>
+    <member kind="typedef">
+      <type>enum ebisu_tls_resumption_t</type>
+      <name>ebisu_tls_resumption_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a56437a0d557be096da6ae640426fb1ee</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_tls_options_t</type>
+      <name>ebisu_tls_options_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a37838f486cb6188ba3f700accab98690</anchor>
+      <arglist></arglist>
+    </member>
     <member kind="enumeration">
       <type></type>
       <name>ebisu_socket_stage_t</name>
@@ -1036,12 +1053,50 @@
       <anchor>a83f213a9a001b3b32d3879f0e00f6efca12b0f4cc6e8b3475bc40c8749ca47d31</anchor>
       <arglist></arglist>
     </member>
+    <member kind="enumvalue">
+      <name>EBISU_SOCKET_STAGE_TLS</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a83f213a9a001b3b32d3879f0e00f6efca415fdef7dac51e44ed8fad3098b4bd2e</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumeration">
+      <type></type>
+      <name>ebisu_tls_resumption_t</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a69ca9dd2d78b589f2b7e52758e703fff</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_TLS_RESUMPTION_DEFAULT</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a69ca9dd2d78b589f2b7e52758e703fffa63f2ddc15f5b00ff44b4bb61cad7975c</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_TLS_RESUMPTION_OFF</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a69ca9dd2d78b589f2b7e52758e703fffa85732d82b1c69ecdb995d28181a78e20</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="enumvalue">
+      <name>EBISU_TLS_RESUMPTION_ON</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a69ca9dd2d78b589f2b7e52758e703fffa904ecb4abb2b780b39e4ce0cd603fdd8</anchor>
+      <arglist></arglist>
+    </member>
     <member kind="function">
       <type>void</type>
       <name>ebisu_socket_options_init</name>
       <anchorfile>ebisu__socket__options_8h.html</anchorfile>
       <anchor>a47861f738b35305579e9d1f89a42910e</anchor>
       <arglist>(ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_tls_options_init</name>
+      <anchorfile>ebisu__socket__options_8h.html</anchorfile>
+      <anchor>a636d4f7d61b3e197d706064d99fa5747</anchor>
+      <arglist>(ebisu_tls_options_t *options)</arglist>
     </member>
   </compound>
   <compound kind="file">
@@ -2443,6 +2498,87 @@
       <name>ops</name>
       <anchorfile>structebisu__system__t.html</anchorfile>
       <anchor>a9710fe0c41ebd32f126d0d00b73fbb81</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_tls_options_t</name>
+    <filename>structebisu__tls__options__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_tls_verify_t</type>
+      <name>verify</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a74d40de14f6dd038064417fe0fb3efff</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const unsigned char *</type>
+      <name>pin</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>afd1b79a64d31992b8cf3856bfc5430fb</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const unsigned char *</type>
+      <name>ca</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a94ea728afb700764ce07568bb2b08a01</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>size_t</type>
+      <name>ca_size</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a1fa6beca503740c57fd21f5e1fb7ba18</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>const char *</type>
+      <name>ca_file</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>aec89aa0f1c08da21c12dd90dc7949fdc</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_tls_resumption_t</type>
+      <name>resumption</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a52e1c5d6afc666869a047aa63efb43d5</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>session_lifetime</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a95e9cf1616d56e7b3779f28bd097d46a</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_clock_t *</type>
+      <name>clock</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a1933a00b703bc6d9cc1d3167c9e3248f</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>unsigned int</type>
+      <name>to_handshake</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>abe158bda6242eac9d23dab0fc612b647</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_system_t *</type>
+      <name>system</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a10aea4bcfe0facd16cc2ddca3ccf9fe4</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="variable">
+      <type>ebisu_logger_t *</type>
+      <name>logger</name>
+      <anchorfile>structebisu__tls__options__t.html</anchorfile>
+      <anchor>a64041df0cb5493d13dd71a7aee1f3ee7</anchor>
       <arglist></arglist>
     </member>
   </compound>

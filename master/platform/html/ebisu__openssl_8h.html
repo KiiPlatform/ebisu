@@ -89,6 +89,7 @@ $(function() {
 <div class="textblock"><code>#include &lt;<a class="elRef" href="../../core/html/ebisu__clock_8h.html">ebisu_clock.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__log_8h.html">ebisu_log.h</a>&gt;</code><br />
 <code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket_8h.html">ebisu_socket.h</a>&gt;</code><br />
+<code>#include &lt;<a class="elRef" href="../../core/html/ebisu__socket__options_8h.html">ebisu_socket_options.h</a>&gt;</code><br />
 <code>#include &lt;openssl/ssl.h&gt;</code><br />
 <code>#include &lt;stdbool.h&gt;</code><br />
 </div>
@@ -112,6 +113,10 @@ Typedefs</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a84f158d5a9df8cdf84c1da5f627e0ca1" id="r_a84f158d5a9df8cdf84c1da5f627e0ca1"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84f158d5a9df8cdf84c1da5f627e0ca1">ebisu_openssl_tls_init</a> (<a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *tls, const char *ca_file, const char *ca_path, unsigned long *out_error)</td></tr>
 <tr class="memdesc:a84f158d5a9df8cdf84c1da5f627e0ca1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets up a TLS configuration.  <br /></td></tr>
+<tr class="memitem:a8149927ca645bc81ee6995978b2f0079" id="r_a8149927ca645bc81ee6995978b2f0079"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8149927ca645bc81ee6995978b2f0079">ebisu_openssl_tls_init_options</a> (<a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *options, unsigned long *out_error)</td></tr>
+<tr class="memdesc:a8149927ca645bc81ee6995978b2f0079"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets up a TLS configuration from options.  <br /></td></tr>
+<tr class="memitem:acfa69f8f2a12dab10beca8b0e12576df" id="r_acfa69f8f2a12dab10beca8b0e12576df"><td class="memItemLeft" align="right" valign="top">SSL_CTX *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acfa69f8f2a12dab10beca8b0e12576df">ebisu_openssl_tls_ssl_ctx</a> (<a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *tls)</td></tr>
+<tr class="memdesc:acfa69f8f2a12dab10beca8b0e12576df"><td class="mdescLeft">&#160;</td><td class="mdescRight">OpenSSL's configuration, for settings of the application's.  <br /></td></tr>
 <tr class="memitem:af15941ca02f6af688cce18ee10115528" id="r_af15941ca02f6af688cce18ee10115528"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af15941ca02f6af688cce18ee10115528">ebisu_openssl_tls_free</a> (<a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *tls)</td></tr>
 <tr class="memdesc:af15941ca02f6af688cce18ee10115528"><td class="mdescLeft">&#160;</td><td class="mdescRight">Frees a TLS configuration.  <br /></td></tr>
 <tr class="memitem:aba563d2537454c08028164a09a93ddd0" id="r_aba563d2537454c08028164a09a93ddd0"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aba563d2537454c08028164a09a93ddd0">ebisu_openssl_tls_set_verify</a> (<a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *tls, <a class="elRef" href="../../core/html/ebisu__socket_8h.html#a87249a7f26fd09c560c84470dd9cf721">ebisu_tls_verify_t</a> verify, const unsigned char *pin)</td></tr>
@@ -122,6 +127,12 @@ Functions</h2></td></tr>
 <tr class="memdesc:adbc237cc5b52c24a208886300ee0a8a2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, with its timeouts, and makes base a socket of it.  <br /></td></tr>
 <tr class="memitem:a360ec4c1f29d9ab30a4b41aaeedb560d" id="r_a360ec4c1f29d9ab30a4b41aaeedb560d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a360ec4c1f29d9ab30a4b41aaeedb560d">ebisu_openssl_socket_set_connect_timeout</a> (<a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *sock, unsigned int seconds)</td></tr>
 <tr class="memdesc:a360ec4c1f29d9ab30a4b41aaeedb560d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how long connecting may take.  <br /></td></tr>
+<tr class="memitem:a89e844a1a8d83c60654a351164c0711c" id="r_a89e844a1a8d83c60654a351164c0711c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a89e844a1a8d83c60654a351164c0711c">ebisu_openssl_socket_set_handshake_timeout</a> (<a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *sock, unsigned int seconds)</td></tr>
+<tr class="memdesc:a89e844a1a8d83c60654a351164c0711c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets how long the TLS handshake may take, once the TCP connection is made.  <br /></td></tr>
+<tr class="memitem:afa70ec6f06ffe838c88d6f59def30ba8" id="r_afa70ec6f06ffe838c88d6f59def30ba8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afa70ec6f06ffe838c88d6f59def30ba8">ebisu_openssl_socket_set_setup</a> (<a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *sock, <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a> setup, void *userdata)</td></tr>
+<tr class="memdesc:afa70ec6f06ffe838c88d6f59def30ba8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what sets each connection up with what the setters don't have.  <br /></td></tr>
+<tr class="memitem:a0c49ecd8787e67e39254265c72b2c89a" id="r_a0c49ecd8787e67e39254265c72b2c89a"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0c49ecd8787e67e39254265c72b2c89a">ebisu_openssl_socket_init_options</a> (<a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *sock, <a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
+<tr class="memdesc:a0c49ecd8787e67e39254265c72b2c89a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Clears the socket, sets it up with the options and the configuration, and makes base a socket of it.  <br /></td></tr>
 <tr class="memitem:afaa27f5cdf52db44f1a2d3532e901cb1" id="r_afaa27f5cdf52db44f1a2d3532e901cb1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afaa27f5cdf52db44f1a2d3532e901cb1">ebisu_openssl_socket_set_tls</a> (<a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *sock, <a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *tls)</td></tr>
 <tr class="memdesc:afaa27f5cdf52db44f1a2d3532e901cb1"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the TLS configuration the socket connects with.  <br /></td></tr>
 <tr class="memitem:ad504ec9246a218a4cd22974b77da48f7" id="r_ad504ec9246a218a4cd22974b77da48f7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad504ec9246a218a4cd22974b77da48f7">ebisu_openssl_socket_set_clock</a> (<a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *sock, <a class="elRef" href="../../core/html/structebisu__clock__t.html">ebisu_clock_t</a> *clock)</td></tr>
@@ -265,6 +276,44 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a0c49ecd8787e67e39254265c72b2c89a" name="a0c49ecd8787e67e39254265c72b2c89a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0c49ecd8787e67e39254265c72b2c89a">&#9670;&#160;</a></span>ebisu_openssl_socket_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_openssl_socket_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *</td>          <td class="paramname"><span class="paramname"><em>tls</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Clears the socket, sets it up with the options and the configuration, and makes base a socket of it. </p>
+<p>As <a class="el" href="#adbc237cc5b52c24a208886300ee0a8a2" title="Clears the socket, with its timeouts, and makes base a socket of it.">ebisu_openssl_socket_init()</a>, each setter with its option, <a class="el" href="#afaa27f5cdf52db44f1a2d3532e901cb1" title="Sets the TLS configuration the socket connects with.">ebisu_openssl_socket_set_tls()</a> with tls, and the clock and the handshake's bound tls was set up with by <a class="el" href="#a8149927ca645bc81ee6995978b2f0079" title="Sets up a TLS configuration from options.">ebisu_openssl_tls_init_options()</a>. Refused, as by <a class="el" href="ebisu__posix_8h.html#ad62069e7923c7e5e7a2cc5746f538955" title="Clears the socket, sets it up with the options, and makes base a socket of it.">ebisu_posix_tcp_socket_init_options()</a>, where the system has no way to set them: keepalive's times.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">tls</td><td>The configuration, which has to outlive the socket's connections. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which are copied. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it took them all: if not, the socket isn't to be used, and the logger says which it refused. </dd></dl>
+
+</div>
+</div>
 <a id="ad504ec9246a218a4cd22974b77da48f7" name="ad504ec9246a218a4cd22974b77da48f7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad504ec9246a218a4cd22974b77da48f7">&#9670;&#160;</a></span>ebisu_openssl_socket_set_clock()</h2>
 
@@ -316,12 +365,43 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Sets how long connecting may take. </p>
-<p>The host is looked up with getaddrinfo(), and its addresses tried in the order it gives them, IPv6 and IPv4, until one connects. The timeout bounds the lookup, each attempt to connect to an address, and then the TLS handshake, each for as long. The receive and send timeouts bound each wait for the server within the handshake too, and not how many there are: by them alone, a server that says nothing to a socket with no receive timeout, or a little at a time, would keep connect from returning.</p>
+<p>The host is looked up with getaddrinfo(), and its addresses tried in the order it gives them, IPv6 and IPv4, until one connects. The timeout bounds the lookup, each attempt to connect to an address, and then the TLS handshake, each for as long, unless <a class="el" href="#a89e844a1a8d83c60654a351164c0711c" title="Sets how long the TLS handshake may take, once the TCP connection is made.">ebisu_openssl_socket_set_handshake_timeout()</a> sets the handshake's. The receive and send timeouts bound each wait for the server within the handshake too, and not how many there are: by them alone, a server that says nothing to a socket with no receive timeout, or a little at a time, would keep connect from returning.</p>
 <p>getaddrinfo() can't be given a timeout: a lookup the timeout cuts short goes on, on a thread of its own, for as long as the system's resolver takes. A connect to the same host and port meanwhile, of any socket, waits for that lookup, within its own timeout, rather than start another: lookups that don't end leave a thread for each host and port, however often connects time out on them.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">seconds</td><td>0 for no bound: the lookup takes as long as the system's resolver does, an attempt as long as the system's TCP does, and the handshake as long as the server does within the receive and send timeouts. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a89e844a1a8d83c60654a351164c0711c" name="a89e844a1a8d83c60654a351164c0711c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a89e844a1a8d83c60654a351164c0711c">&#9670;&#160;</a></span>ebisu_openssl_socket_set_handshake_timeout()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ebisu_openssl_socket_set_handshake_timeout </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned int</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets how long the TLS handshake may take, once the TCP connection is made. </p>
+<p>In place of the connect timeout, which bounds it unless this is set. The receive and send timeouts bound each wait within it too.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">seconds</td><td>0, as the socket starts, for the connect timeout's. </td></tr>
   </table>
   </dd>
 </dl>
@@ -434,6 +514,43 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="afa70ec6f06ffe838c88d6f59def30ba8" name="afa70ec6f06ffe838c88d6f59def30ba8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afa70ec6f06ffe838c88d6f59def30ba8">&#9670;&#160;</a></span>ebisu_openssl_socket_set_setup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ebisu_openssl_socket_set_setup </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__openssl__socket__t.html">ebisu_openssl_socket_t</a> *</td>          <td class="paramname"><span class="paramname"><em>sock</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a></td>          <td class="paramname"><span class="paramname"><em>setup</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>userdata</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets what sets each connection up with what the setters don't have. </p>
+<p>It is called at EBISU_SOCKET_STAGE_TCP, with the socket's file descriptor, an int, for each address connected to, and at EBISU_SOCKET_STAGE_TLS, with the connection's SSL*, before the handshake. See <a class="elRef" href="../../core/html/ebisu__socket__options_8h.html#ae35f5af41ab31547486ee341eeb4c0ce">ebisu_socket_setup_t</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">sock</td><td>The socket. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">setup</td><td>The callback, or NULL, as the socket starts, for none. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">userdata</td><td>What setup is given. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="afaa27f5cdf52db44f1a2d3532e901cb1" name="afaa27f5cdf52db44f1a2d3532e901cb1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afaa27f5cdf52db44f1a2d3532e901cb1">&#9670;&#160;</a></span>ebisu_openssl_socket_set_tls()</h2>
 
@@ -535,6 +652,44 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a8149927ca645bc81ee6995978b2f0079" name="a8149927ca645bc81ee6995978b2f0079"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8149927ca645bc81ee6995978b2f0079">&#9670;&#160;</a></span>ebisu_openssl_tls_init_options()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ebisu_openssl_tls_init_options </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *</td>          <td class="paramname"><span class="paramname"><em>tls</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *</td>          <td class="paramname"><span class="paramname"><em>options</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned long *</td>          <td class="paramname"><span class="paramname"><em>out_error</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Sets up a TLS configuration from options. </p>
+<p>As <a class="el" href="#a84f158d5a9df8cdf84c1da5f627e0ca1" title="Sets up a TLS configuration.">ebisu_openssl_tls_init()</a>, with the CA certificates of ca, which it reads as OpenSSL 1.0.2 and later read PEM and DER, or of ca_file, or the system's without either; then <a class="el" href="#aba563d2537454c08028164a09a93ddd0" title="Sets how the configuration&#39;s connections check the server&#39;s certificate.">ebisu_openssl_tls_set_verify()</a> with verify and pin, and <a class="el" href="#a1fec6feb9e3a3009306db7aecd02c53b" title="Sets for how long the configuration&#39;s connections resume a session.">ebisu_openssl_tls_set_session_lifetime()</a> with what resumption asks, 0 for EBISU_TLS_RESUMPTION_OFF. It keeps clock and to_handshake for the sockets <a class="el" href="#a0c49ecd8787e67e39254265c72b2c89a" title="Clears the socket, sets it up with the options and the configuration, and makes base a socket of it.">ebisu_openssl_socket_init_options()</a> sets up with it. system isn't needed: OpenSSL times its sessions, and the socket its handshake. Refused: ca with ca_file, EBISU_TLS_VERIFY_PIN without a pin, and a verify or resumption that isn't one.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[out]</td><td class="paramname">tls</td><td>The configuration. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">options</td><td>The options, which aren't kept. </td></tr>
+    <tr><td class="paramdir">[out]</td><td class="paramname">out_error</td><td>OpenSSL's error when it fails for OpenSSL, as for <a class="el" href="#a84f158d5a9df8cdf84c1da5f627e0ca1" title="Sets up a TLS configuration.">ebisu_openssl_tls_init()</a>, and 0 when it doesn't, or refused an option. NULL for none. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it did: if not, the configuration holds nothing to free, and a refused option is said to the options' logger. </dd></dl>
+
+</div>
+</div>
 <a id="a1fec6feb9e3a3009306db7aecd02c53b" name="a1fec6feb9e3a3009306db7aecd02c53b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1fec6feb9e3a3009306db7aecd02c53b">&#9670;&#160;</a></span>ebisu_openssl_tls_set_session_lifetime()</h2>
 
@@ -602,6 +757,33 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>true, or false, leaving the configuration as it was, for EBISU_TLS_VERIFY_PIN without a pin, a mode that isn't one, a configuration that wasn't set up, or memory that ran out. </dd></dl>
+
+</div>
+</div>
+<a id="acfa69f8f2a12dab10beca8b0e12576df" name="acfa69f8f2a12dab10beca8b0e12576df"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acfa69f8f2a12dab10beca8b0e12576df">&#9670;&#160;</a></span>ebisu_openssl_tls_ssl_ctx()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">SSL_CTX * ebisu_openssl_tls_ssl_ctx </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls_t</a> *</td>          <td class="paramname"><span class="paramname"><em>tls</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>OpenSSL's configuration, for settings of the application's. </p>
+<p>Such as the cipher suites, SSL_CTX_set_cipher_list() and SSL_CTX_set_ciphersuites(), or the lowest version, SSL_CTX_set_min_proto_version(), changed after the configuration is set up and before the first connection. Its certificate store, verification, session cache and the callbacks the port set are the port's to keep. A setting for each connection is the socket's setup's, at EBISU_SOCKET_STAGE_TLS: see <a class="el" href="#afa70ec6f06ffe838c88d6f59def30ba8" title="Sets what sets each connection up with what the setters don&#39;t have.">ebisu_openssl_socket_set_setup()</a>.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">tls</td><td>The configuration, set up. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Its SSL_CTX. </dd></dl>
 
 </div>
 </div>

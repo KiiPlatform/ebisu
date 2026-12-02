@@ -6,5 +6,5 @@ var searchData=
   ['lock_5fcreate_3',['lock_create',['../../../core/html/structebisu__system__ops__t.html#a3cf0f64ecc56d7494a3d33aaf8c37e6e',1,'ebisu_system_ops_t']]],
   ['lock_5fdestroy_4',['lock_destroy',['../../../core/html/structebisu__system__ops__t.html#a1e28958beee31fa3491dd625d3a2f3cc',1,'ebisu_system_ops_t']]],
   ['log_5',['log',['../../../core/html/structebisu__logger__ops__t.html#af27fdf43827399fa9407f8cb6000b0e8',1,'ebisu_logger_ops_t']]],
-  ['logger_6',['logger',['../../../core/html/structebisu__socket__options__t.html#a224f3cf2c0ae568140ef2cf94215cee5',1,'ebisu_socket_options_t']]]
+  ['logger_6',['logger',['../../../core/html/structebisu__tls__options__t.html#a64041df0cb5493d13dd71a7aee1f3ee7',1,'ebisu_tls_options_t::logger'],['../../../core/html/structebisu__socket__options__t.html#a224f3cf2c0ae568140ef2cf94215cee5',1,'ebisu_socket_options_t::logger']]]
 ];
