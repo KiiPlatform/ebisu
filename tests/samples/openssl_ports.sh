@@ -50,13 +50,20 @@ fi
 # apt-get update then goes on without the lists it couldn't fetch, and install
 # fails. It has also sent its files at a few kB/s, which apt-get takes for a
 # connection that still works, so that the job ran out of time with nothing
-# in its log. Each attempt is bounded, and tried again, after a while, before
-# giving up.
+# in its log. Each attempt's downloads are bounded, and tried again, after a
+# while, before giving up. Installing what was downloaded isn't: dpkg cut
+# short leaves the packages half configured, and every apt-get after it fails
+# until dpkg --configure -a has finished the job, which each attempt starts
+# with.
+export DEBIAN_FRONTEND=noninteractive
 apt=(apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30)
+packages=(build-essential perl wget ca-certificates)
 for attempt in 1 2 3 4 5; do
-    if timeout 120 "${apt[@]}" update -qq >/dev/null &&
-            timeout 300 "${apt[@]}" install -y -qq --no-install-recommends \
-                build-essential perl wget ca-certificates >/dev/null; then
+    if dpkg --configure -a >/dev/null &&
+            timeout 120 "${apt[@]}" update -qq >/dev/null &&
+            timeout 300 "${apt[@]}" install -y -qq --no-install-recommends --download-only \
+                "${packages[@]}" >/dev/null &&
+            "${apt[@]}" install -y -qq --no-install-recommends "${packages[@]}" >/dev/null; then
         break
     fi
     if [ "$attempt" = 5 ]; then
