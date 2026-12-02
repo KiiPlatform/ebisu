@@ -9,6 +9,7 @@
 #include <ebisu_dns.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 #include <ebisu_system.h>
 
 #include <pthread.h>
@@ -115,6 +116,9 @@ typedef struct ebisu_posix_tcp_socket_t {
      * has it. */
     unsigned char last_address[28];
     unsigned char last_address_size; /**< \private */
+    /** \private What ebisu_posix_tcp_socket_set_setup() sets. */
+    ebisu_socket_setup_t setup;
+    void* setup_userdata; /**< \private */
 } ebisu_posix_tcp_socket_t;
 
 /**
@@ -208,6 +212,37 @@ void ebisu_posix_tcp_socket_set_keepalive(ebisu_posix_tcp_socket_t* sock,
  * \param [in] nodelay true to send at once.
  */
 void ebisu_posix_tcp_socket_set_nodelay(ebisu_posix_tcp_socket_t* sock, bool nodelay);
+
+/**
+ * \brief Sets what sets each connection up with what the setters don't have.
+ *
+ * It is called at EBISU_SOCKET_STAGE_TCP, with the socket's file descriptor,
+ * an int, for each address connected to. See ebisu_socket_setup_t.
+ *
+ * \param [out] sock The socket.
+ * \param [in] setup The callback, or NULL, as the socket starts, for none.
+ * \param [in] userdata What setup is given.
+ */
+void ebisu_posix_tcp_socket_set_setup(ebisu_posix_tcp_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata);
+
+/**
+ * \brief Clears the socket, sets it up with the options, and makes base a
+ * socket of it.
+ *
+ * As ebisu_posix_tcp_socket_init() and each setter with its option. Refused
+ * where the system has no way to set it, though Linux, macOS and FreeBSD have
+ * them all: keepalive_idle without TCP_KEEPIDLE or TCP_KEEPALIVE, and with it,
+ * keepalive_interval without TCP_KEEPINTVL and keepalive_count without
+ * TCP_KEEPCNT.
+ *
+ * \param [out] sock The socket.
+ * \param [in] options The options, which are copied.
+ * \return Whether it took them all: if not, the socket isn't to be used, and
+ * the logger says which it refused.
+ */
+bool ebisu_posix_tcp_socket_init_options(ebisu_posix_tcp_socket_t* sock,
+        const ebisu_socket_options_t* options);
 
 /**
  * \brief The name servers on POSIX, for platform's DNS probe.

@@ -28,6 +28,12 @@ set on.
   a detail, which khc, kii and tio pass on.
   [Writing callbacks](https://github.com/KiiPlatform/ebisu/blob/master/khc/README.md#writing-callbacks)
   says what they have to do.
+- **Socket options** (`ebisu_socket_options.h`): `ebisu_socket_options_t`, a
+  socket's timeouts, keepalive, `TCP_NODELAY`, logger and setup callback, the
+  same for every port's. Each port's socket of plain TCP takes them whole, with
+  `ebisu_posix_tcp_socket_init_options()` and its like, and refuses what it
+  can't do. The setup callback is given the port's own socket before each
+  connection, for what the options don't have.
 - **HTTP clients** (`ebisu_http.h`): `ebisu_http_t` performs a request it is
   given whole, its method, host, port, path, headers and body, and hands its
   response to callbacks: the status as each response starts, interim ones

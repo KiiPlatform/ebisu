@@ -651,6 +651,69 @@ asks for full-size ones with `FREERTOS_SO_SET_FULL_SIZE`, which
 unacknowledged at a time, so a request in two pieces waits for the first's ACK
 all the same.
 
+## Setting sockets up from options
+
+Each socket of plain TCP also takes all of its settings at once, from core's
+`ebisu_socket_options_t`, which is the same for every port's: the receive,
+send and connect timeouts, keepalive, `TCP_NODELAY`, the logger, and a setup
+callback. Code that sets its sockets up so names one call of the port's, and
+none of its setters:
+
+```c
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    options.to_recv = 15;
+    options.to_send = 15;
+    options.keepalive_idle = 60;
+    options.keepalive_interval = 10;
+    options.keepalive_count = 3;
+    options.nodelay = true;
+    options.logger = logger;
+    if (!ebisu_posix_tcp_socket_init_options(&sock, &options)) {
+        /* The logger says which option the port can't set. */
+    }
+```
+
+A field left 0 asks for nothing, and the socket has the port's default for it,
+as without its setter: `to_connect` 0 is `to_send`'s, as it is for the ports'
+init calls. What a port can't do, it refuses, rather than connect without it,
+and its logger names the field:
+
+| Socket | Init call | Refuses |
+|---|---|---|
+| `ebisu_posix_tcp_socket_t` | `ebisu_posix_tcp_socket_init_options()` | keepalive's times, where the system has no way to set them; Linux, macOS and FreeBSD have |
+| `ebisu_win32_tcp_socket_t` | `ebisu_win32_tcp_socket_init_options()` | keepalive's times, where the headers have no way to set them; MinGW-w64's and the Windows SDK's have |
+| `ebisu_lwip_tcp_socket_t` | `ebisu_lwip_tcp_socket_init_options()` | `keepalive_idle`, without `LWIP_TCP_KEEPALIVE` |
+| `ebisu_freertos_tcp_socket_t` | `ebisu_freertos_tcp_socket_init_options()` | `keepalive_idle`, which is `FreeRTOSIPConfig.h`'s; `nodelay` without `ipconfigUSE_TCP_WIN` |
+
+The setup callback is for what the options don't have. It is called with the
+port's own socket, made and not yet connected, for each address the port tries,
+`EBISU_SOCKET_STAGE_TCP`, and with the address, whose family says which of
+IPv4's and IPv6's options apply: for binding to an interface or a source
+address, a mark, a type of service. The application's code for that port casts
+the socket:
+
+| Socket | `native` points to |
+|---|---|
+| `ebisu_posix_tcp_socket_t` | the file descriptor, an `int` |
+| `ebisu_win32_tcp_socket_t` | the `SOCKET` |
+| `ebisu_lwip_tcp_socket_t` | lwIP's socket, an `int` |
+| `ebisu_freertos_tcp_socket_t` | the `Socket_t` |
+
+```c
+static bool bind_to_eth1(const ebisu_socket_setup_info_t* info, void* userdata)
+{
+    const int fd = *(const int*)info->native;
+    return setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, "eth1", 5) == 0;
+}
+```
+
+A callback that returns false fails the connect, with
+`EBISU_SOCK_ERROR_SETUP`, and the host's other addresses aren't tried. The
+ports set their own options once connected, over any of the same the callback
+set. Each socket has a setter for it too, such as
+`ebisu_posix_tcp_socket_set_setup()`.
+
 ## Loggers
 
 `ebisu_loggers.h`, library `ebisu_loggers`, built on POSIX and on Windows, has

@@ -121,14 +121,30 @@ static void set_options(ebisu_lwip_tcp_socket_t* sock, int s)
     }
 }
 
-/* Connects to the address, within the connect timeout. The socket, or -1 with
-   why not the socket's error. */
-static int connect_to(ebisu_lwip_tcp_socket_t* sock, const struct addrinfo* address)
+/* Connects to the address of host's, within the connect timeout. The socket,
+   or -1 with why not the socket's error. */
+static int connect_to(ebisu_lwip_tcp_socket_t* sock, const struct addrinfo* address,
+        const char* host, uint16_t port)
 {
     int s = lwip_socket(address->ai_family, SOCK_STREAM, IPPROTO_TCP);
     if (s < 0) {
         fail_with(sock, EBISU_SOCK_ERROR_OTHER, ebisu_lwip_error(-1));
         return -1;
+    }
+    if (sock->_setup != NULL) {
+        int native = s;
+        ebisu_socket_setup_info_t info;
+        info.stage = EBISU_SOCKET_STAGE_TCP;
+        info.host = host;
+        info.port = port;
+        info.native = &native;
+        info.address = address->ai_addr;
+        info.address_size = address->ai_addrlen;
+        if (!sock->_setup(&info, sock->_setup_userdata)) {
+            fail_with(sock, EBISU_SOCK_ERROR_SETUP, 0);
+            (void)lwip_close(s);
+            return -1;
+        }
     }
     set_non_blocking(s, true);
     int err = 0;
@@ -238,7 +254,12 @@ static ebisu_sock_code_t tcp_connect(ebisu_socket_t* self, const char* host, uin
     address.ai_canonname = NULL;
     address.ai_next = NULL;
     lwip_freeaddrinfo(results);
-    int s = connect_to(sock, &address);
+    int s = connect_to(sock, &address, host, port);
+    if (s < 0 && sock->_error == EBISU_SOCK_ERROR_SETUP) {
+        log_to(sock->_logger, EBISU_LOG_ERROR, "the setup refused the connection to %s.",
+                host);
+        return EBISU_SOCK_FAIL;
+    }
     if (s < 0) {
         log_to(sock->_logger, EBISU_LOG_ERROR, "failed to connect to %s:%u: errno=%ld", host,
                 (unsigned int)port, sock->_error_detail);
@@ -479,6 +500,37 @@ void ebisu_lwip_tcp_socket_set_keepalive(ebisu_lwip_tcp_socket_t* sock,
 void ebisu_lwip_tcp_socket_set_nodelay(ebisu_lwip_tcp_socket_t* sock, bool nodelay)
 {
     sock->_nodelay = nodelay;
+}
+
+void ebisu_lwip_tcp_socket_set_setup(ebisu_lwip_tcp_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata)
+{
+    sock->_setup = setup;
+    sock->_setup_userdata = userdata;
+}
+
+bool ebisu_lwip_tcp_socket_init_options(ebisu_lwip_tcp_socket_t* sock,
+        const ebisu_socket_options_t* options)
+{
+    ebisu_lwip_tcp_socket_init(sock, options->to_recv, options->to_send);
+    if (options->to_connect > 0) {
+        sock->_to_connect = options->to_connect;
+    }
+    sock->_logger = options->logger;
+    sock->_keepalive_idle = options->keepalive_idle;
+    sock->_keepalive_interval = options->keepalive_interval;
+    sock->_keepalive_count = options->keepalive_count;
+    sock->_nodelay = options->nodelay;
+    sock->_setup = options->setup;
+    sock->_setup_userdata = options->setup_userdata;
+#if !LWIP_TCP_KEEPALIVE
+    if (options->keepalive_idle > 0) {
+        log_to(options->logger, EBISU_LOG_ERROR,
+                "the port can't take the option %s.", "keepalive_idle");
+        return false;
+    }
+#endif
+    return true;
 }
 
 /* vim:set ts=4 sts=4 sw=4 et fenc=UTF-8 ff=unix: */

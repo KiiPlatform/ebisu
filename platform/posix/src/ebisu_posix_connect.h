@@ -11,6 +11,7 @@
 
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -330,10 +331,20 @@ static int connect_by(int sock, const struct sockaddr* addr, socklen_t addr_len,
 #define LAST_ADDRESS_MAX 28
 typedef char last_address_fits[sizeof(struct sockaddr_in6) <= LAST_ADDRESS_MAX ? 1 : -1];
 
+/* The application's setup, called for each socket made, before it connects,
+   and the connection it is for. */
+typedef struct connect_setup_t {
+    ebisu_socket_setup_t callback;
+    void* userdata;
+    const char* host;
+    uint16_t port;
+} connect_setup_t;
+
 /* A socket connected to ai, the attempt bounded by timeout_ms, 0 for none, or
-   -1, with why in out_error and out_detail. */
+   -1, with why in out_error and out_detail: EBISU_SOCK_ERROR_SETUP if the
+   setup refused it. */
 static int connect_to_address(const struct addrinfo* ai, int64_t timeout_ms,
-        ebisu_sock_error_t* out_error, long* out_detail)
+        const connect_setup_t* setup, ebisu_sock_error_t* out_error, long* out_detail)
 {
     /* Not inherited by a program another task executes while the connection
        is open, which would hold it open past close(): at once where socket()
@@ -354,6 +365,22 @@ static int connect_to_address(const struct addrinfo* ai, int64_t timeout_ms,
         *out_detail = errno;
         return -1;
     }
+    if (setup->callback != NULL) {
+        int native = sock;
+        ebisu_socket_setup_info_t info;
+        info.stage = EBISU_SOCKET_STAGE_TCP;
+        info.host = setup->host;
+        info.port = setup->port;
+        info.native = &native;
+        info.address = ai->ai_addr;
+        info.address_size = ai->ai_addrlen;
+        if (!setup->callback(&info, setup->userdata)) {
+            close(sock);
+            *out_error = EBISU_SOCK_ERROR_SETUP;
+            *out_detail = 0;
+            return -1;
+        }
+    }
     int64_t deadline_ms = timeout_ms > 0 ? monotonic_ms() + timeout_ms : 0;
     int attempt_errno = 0;
     if (connect_by(sock, ai->ai_addr, ai->ai_addrlen, deadline_ms, out_error,
@@ -370,11 +397,15 @@ static int connect_to_address(const struct addrinfo* ai, int64_t timeout_ms,
    to, last_address of last_address_size bytes, which goes first if the host
    still has it, and becomes the one connected to. A server whose addresses
    don't share their TLS sessions resumes one only on the address that made
-   it, and the resolver's order can change from one lookup to the next. */
+   it, and the resolver's order can change from one lookup to the next. Each
+   socket made goes to setup_callback, unless it is NULL, which can refuse it,
+   and then the rest aren't tried. */
 static int connect_to_host(const char* host, uint16_t port, unsigned int timeout_s,
-        ebisu_logger_t* logger, ebisu_sock_error_t* out_error, long* out_detail,
+        ebisu_logger_t* logger, ebisu_socket_setup_t setup_callback, void* setup_userdata,
+        ebisu_sock_error_t* out_error, long* out_detail,
         unsigned char* last_address, unsigned char* last_address_size)
 {
+    const connect_setup_t setup = { setup_callback, setup_userdata, host, port };
     int64_t timeout_ms = (int64_t)timeout_s * 1000;
     int64_t deadline_ms = timeout_ms > 0 ? monotonic_ms() + timeout_ms : 0;
     lookup_t* lookup = NULL;
@@ -400,12 +431,14 @@ static int connect_to_host(const char* host, uint16_t port, unsigned int timeout
     const struct addrinfo* connected = NULL;
     int sock = -1;
     if (first != NULL) {
-        sock = connect_to_address(first, timeout_ms, out_error, out_detail);
+        sock = connect_to_address(first, timeout_ms, &setup, out_error, out_detail);
         connected = first;
     }
-    for (const struct addrinfo* ai = addrs; sock < 0 && ai != NULL; ai = ai->ai_next) {
+    for (const struct addrinfo* ai = addrs;
+            sock < 0 && ai != NULL && *out_error != EBISU_SOCK_ERROR_SETUP;
+            ai = ai->ai_next) {
         if (ai != first) {
-            sock = connect_to_address(ai, timeout_ms, out_error, out_detail);
+            sock = connect_to_address(ai, timeout_ms, &setup, out_error, out_detail);
             connected = ai;
         }
     }
@@ -415,7 +448,8 @@ static int connect_to_host(const char* host, uint16_t port, unsigned int timeout
     }
     free_addresses(addrs, lookup);
     if (sock < 0) {
-        log_to(logger, EBISU_LOG_ERROR, "failed to connect to %s.", host);
+        log_to(logger, EBISU_LOG_ERROR, *out_error == EBISU_SOCK_ERROR_SETUP ?
+                "the setup refused the connection to %s." : "failed to connect to %s.", host);
     }
     return sock;
 }
@@ -447,6 +481,45 @@ static void set_int_option(int sock, int level, int name, const char* what,
 /* Says an option was asked for that the system has no way to set. */
 #define unsettable(logger, what) \
     log_to((logger), EBISU_LOG_WARNING, "%s can't be set on this system.", (what))
+
+/* Says an option's field was refused, and is false, for an init call to
+   return. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((unused))
+#endif
+static bool refuse(ebisu_logger_t* logger, const char* field)
+{
+    (void)logger;
+    (void)field;
+    log_to(logger, EBISU_LOG_ERROR, "the port can't take the option %s.", field);
+    return false;
+}
+
+/* Whether the system has what keepalive's options ask for, saying what it
+   hasn't, for an init call. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((unused))
+#endif
+static bool takes_keepalive(const ebisu_socket_options_t* options)
+{
+    bool taken = true;
+    if (options->keepalive_idle > 0) {
+#if !defined(TCP_KEEPIDLE) && !defined(TCP_KEEPALIVE)
+        taken = refuse(options->logger, "keepalive_idle");
+#endif
+#ifndef TCP_KEEPINTVL
+        if (options->keepalive_interval > 0) {
+            taken = refuse(options->logger, "keepalive_interval");
+        }
+#endif
+#ifndef TCP_KEEPCNT
+        if (options->keepalive_count > 0) {
+            taken = refuse(options->logger, "keepalive_count");
+        }
+#endif
+    }
+    return taken;
+}
 
 /* Sets options on a socket just connected. */
 static void set_tcp_options(int sock, const tcp_options_t* options, ebisu_logger_t* logger)

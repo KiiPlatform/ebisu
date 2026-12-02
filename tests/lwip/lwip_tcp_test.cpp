@@ -567,3 +567,161 @@ TEST_CASE( "The lwIP socket sets its timeouts as lwIP takes them" ) {
 #endif
     ops->close(&sock.base);
 }
+
+namespace {
+
+// What a setup callback was given, each time, and what it answers.
+struct Setups {
+    struct Call {
+        ebisu_socket_stage_t stage;
+        std::string host;
+        uint16_t port;
+        int native;
+        int family;
+        size_t address_size;
+    };
+    std::vector<Call> calls;
+    bool answer = true;
+
+    // Records the call, and turns SO_KEEPALIVE on, which the socket sets only
+    // when asked to: so it shows on the connection.
+    static bool setup(const ebisu_socket_setup_info_t* info, void* userdata) {
+        Setups* setups = static_cast<Setups*>(userdata);
+        const int native = *static_cast<const int*>(info->native);
+        Call call = {
+            info->stage, info->host, info->port, native,
+            static_cast<const struct sockaddr*>(info->address)->sa_family, info->address_size
+        };
+        setups->calls.push_back(call);
+        int on = 1;
+        lwip_setsockopt(native, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+        return setups->answer;
+    }
+};
+
+bool other_setup(const ebisu_socket_setup_info_t*, void*)
+{
+    return true;
+}
+
+}
+
+// Code that sets its sockets up from options names none of a port's setters:
+// the options make the socket the setters would.
+TEST_CASE( "The lwIP socket takes its options whole" ) {
+    test_callbacks::LoggerCtx logs;
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    int userdata = 0;
+    ebisu_lwip_tcp_socket_t sock;
+    memset(&sock, 0xa5, sizeof(sock));
+    ebisu_lwip_tcp_socket_t set;
+
+    SECTION("none, as the port's init call has them") {
+        REQUIRE( ebisu_lwip_tcp_socket_init_options(&sock, &options) );
+        ebisu_lwip_tcp_socket_init(&set, 0, 0);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+    }
+    SECTION("each, as its setter has it") {
+        options.to_recv = 3;
+        options.to_send = 4;
+        options.to_connect = 7;
+        options.nodelay = true;
+        options.logger = logs.get();
+        options.setup = other_setup;
+        options.setup_userdata = &userdata;
+        ebisu_lwip_tcp_socket_init(&set, 3, 4);
+        ebisu_lwip_tcp_socket_set_connect_timeout(&set, 7);
+        ebisu_lwip_tcp_socket_set_nodelay(&set, true);
+        ebisu_lwip_tcp_socket_set_logger(&set, logs.get());
+        ebisu_lwip_tcp_socket_set_setup(&set, other_setup, &userdata);
+#if LWIP_TCP_KEEPALIVE
+        options.keepalive_idle = 30;
+        options.keepalive_interval = 5;
+        options.keepalive_count = 6;
+        ebisu_lwip_tcp_socket_set_keepalive(&set, 30, 5, 6);
+#endif
+        REQUIRE( ebisu_lwip_tcp_socket_init_options(&sock, &options) );
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+        CHECK( logs.lines.empty() );
+    }
+    SECTION("to_connect 0, as to_send's") {
+        options.to_send = 4;
+        REQUIRE( ebisu_lwip_tcp_socket_init_options(&sock, &options) );
+        ebisu_lwip_tcp_socket_init(&set, 0, 4);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+    }
+#if !LWIP_TCP_KEEPALIVE
+    SECTION("but keepalive's times, which lwIP can't set without LWIP_TCP_KEEPALIVE") {
+        options.logger = logs.get();
+        options.keepalive_idle = 30;
+        CHECK_FALSE( ebisu_lwip_tcp_socket_init_options(&sock, &options) );
+#ifdef EBISU_NO_LOG
+        CHECK( logs.lines.empty() );
+#else
+        REQUIRE( logs.lines.size() == 1 );
+        CHECK( logs.lines[0].first == EBISU_LOG_ERROR );
+        CHECK( logs.mentions("can't take the option keepalive_idle") );
+#endif
+    }
+#endif
+}
+
+// For what the options don't have: the callback sets the socket up before
+// each connection.
+TEST_CASE( "The lwIP socket's setup sets each connection up, or refuses it" ) {
+    test_callbacks::LoggerCtx logs;
+    Setups setups;
+    Server server;
+    ebisu_lwip_tcp_socket_t sock;
+    ebisu_lwip_tcp_socket_init(&sock, 5, 5);
+    ebisu_lwip_tcp_socket_set_logger(&sock, logs.get());
+    ebisu_lwip_tcp_socket_set_setup(&sock, Setups::setup, &setups);
+    const ebisu_socket_ops_t* ops = sock.base.ops;
+
+    SECTION("before connecting, with the socket then connected") {
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_OK );
+        server.accept_one();
+        REQUIRE( setups.calls.size() == 1 );
+        CHECK( setups.calls[0].stage == EBISU_SOCKET_STAGE_TCP );
+        CHECK( setups.calls[0].host == "127.0.0.1" );
+        CHECK( setups.calls[0].port == server.port );
+        CHECK( setups.calls[0].native == sock._socket );
+        CHECK( setups.calls[0].family == AF_INET );
+        // The size lwIP's lookup gives, which with IPv6 is a struct
+        // sockaddr_in6's for an IPv4 address too.
+        CHECK( setups.calls[0].address_size >= sizeof(struct sockaddr_in) );
+        CHECK( option_of(sock._socket, SOL_SOCKET, SO_KEEPALIVE) != 0 );
+        size_t sent = 0;
+        REQUIRE( ops->send(&sock.base, "ping", 4, &sent) == EBISU_SOCK_OK );
+        CHECK( server.receive(4) == "ping" );
+        CHECK( logs.lines.empty() );
+        ops->close(&sock.base);
+    }
+    SECTION("refused, with nothing connected") {
+        setups.answer = false;
+        long detail = -1;
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
+        CHECK( setups.calls.size() == 1 );
+        CHECK( ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_SETUP );
+        CHECK( detail == 0 );
+        CHECK( sock._socket == -1 );
+        CHECK( test_sockets::wait_readable(server.listener, 200) == 0 );
+#ifdef EBISU_NO_LOG
+        CHECK( logs.lines.empty() );
+#else
+        REQUIRE( logs.lines.size() == 1 );
+        CHECK( logs.lines[0].first == EBISU_LOG_ERROR );
+        CHECK( logs.mentions("the setup refused the connection to 127.0.0.1") );
+#endif
+
+        // Closed: the next connection's socket takes its place, lwIP's
+        // lowest free.
+        setups.answer = true;
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_OK );
+        server.accept_one();
+        REQUIRE( setups.calls.size() == 2 );
+        CHECK( setups.calls[1].native == setups.calls[0].native );
+        ops->close(&sock.base);
+    }
+}

@@ -8,6 +8,7 @@
 #include <ebisu_dns.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 
 #include <FreeRTOS.h>
 #include <FreeRTOS_IP.h>
@@ -69,6 +70,9 @@ typedef struct ebisu_freertos_tcp_socket_t {
      * for last_error, and more of it. */
     ebisu_sock_error_t _error;
     long _error_detail; /**< \private */
+    /** \private What ebisu_freertos_tcp_socket_set_setup() sets. */
+    ebisu_socket_setup_t _setup;
+    void* _setup_userdata; /**< \private */
 } ebisu_freertos_tcp_socket_t;
 
 /**
@@ -116,6 +120,42 @@ void ebisu_freertos_tcp_socket_set_connect_timeout(ebisu_freertos_tcp_socket_t* 
  */
 void ebisu_freertos_tcp_socket_set_logger(ebisu_freertos_tcp_socket_t* sock,
         ebisu_logger_t* logger);
+
+/**
+ * \brief Sets what sets each connection up with what the setters don't have.
+ *
+ * It is called at EBISU_SOCKET_STAGE_TCP, with the socket, a Socket_t, for
+ * the FreeRTOS_setsockopt() of the application's, such as
+ * FREERTOS_SO_WIN_PROPERTIES, for each address connected to. See
+ * ebisu_socket_setup_t.
+ *
+ * \param [out] sock The socket.
+ * \param [in] setup The callback, or NULL, as the socket starts, for none.
+ * \param [in] userdata What setup is given.
+ */
+void ebisu_freertos_tcp_socket_set_setup(ebisu_freertos_tcp_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata);
+
+/**
+ * \brief Clears the socket, sets it up with the options, and makes base a
+ * socket of it.
+ *
+ * As ebisu_freertos_tcp_socket_init() and each setter with its option.
+ * to_connect bounds each attempt to connect, not the lookup, as
+ * ebisu_freertos_tcp_socket_set_connect_timeout() has it. nodelay is what
+ * FreeRTOS-Plus-TCP does with ipconfigUSE_TCP_WIN, as by default: its sliding
+ * windows have no Nagle's algorithm. Refused: keepalive_idle, as keepalive is
+ * FreeRTOSIPConfig.h's, ipconfigTCP_KEEP_ALIVE, for every connection; and
+ * nodelay without ipconfigUSE_TCP_WIN, which has one segment unacknowledged at
+ * a time.
+ *
+ * \param [out] sock The socket.
+ * \param [in] options The options, which are copied.
+ * \return Whether it took them all: if not, the socket isn't to be used, and
+ * the logger says which it refused.
+ */
+bool ebisu_freertos_tcp_socket_init_options(ebisu_freertos_tcp_socket_t* sock,
+        const ebisu_socket_options_t* options);
 
 /**
  * \brief The name servers on FreeRTOS-Plus-TCP, for platform's DNS probe.
