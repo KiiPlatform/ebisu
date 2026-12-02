@@ -5,7 +5,8 @@
 # ebisu::khc and ebisu::kmqtt unless EBISU_KHC or EBISU_KMQTT leaves them out,
 # and, where they were built, ebisu::curl, ebisu::mosquitto, ebisu::posix and
 # ebisu::openssl, or ebisu::win32, ebisu::schannel and ebisu::winhttp on
-# Windows, the ports, ebisu::loggers, and ebisu::dns_probe on POSIX.
+# Windows, the ports, ebisu::platform_socket over them, ebisu::loggers, and
+# ebisu::dns_probe on POSIX.
 # Each library holds its own code alone, and its target, like its pkg-config
 # file, brings in the ones it links. Like the libraries, the headers are all
 # installed in one directory, which each target adds to the include path.
@@ -126,6 +127,14 @@ if(TARGET ebisu_loggers)
         _ebisu_pkg_config(loggers ebisu_loggers "${loggers_description}"
             REQUIRES ebisu-core)
     endif()
+endif()
+# The platform's sockets, where they are installed, over the ports they were
+# built with, which platform/CMakeLists.txt says.
+get_property(platform_socket_requires GLOBAL PROPERTY ebisu_platform_socket_requires)
+if(platform_socket_requires)
+    _ebisu_pkg_config(platform-socket ebisu_platform_socket
+        "The platform's sockets of ebisu: plain TCP and TLS of the ports picked at build time, set up from options"
+        REQUIRES ${platform_socket_requires})
 endif()
 if(TARGET ebisu_dns_probe)
     _ebisu_pkg_config(dns-probe ebisu_dns_probe

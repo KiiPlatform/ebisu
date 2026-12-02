@@ -78,11 +78,13 @@ abi_kept() {
 # arguments of types they don't take, is an error, as C99 and C11 have it
 # but GCC 13 doesn't. Ports first: they call into the libraries. The sample
 # sets up khc and kmqtt, which tio doesn't link, for tio's requests and its
-# MQTT connection.
+# MQTT connection, and the platform's sockets, which a sample may set its
+# connections up with: asked for always, so that their pkg-config file is
+# checked for.
 api_kept() {
     local pc flags
     pc=$(dirname "$(find "$2" -name 'ebisu-tio.pc')")
-    flags=$(PKG_CONFIG_PATH=$pc pkg-config --cflags --libs \
+    flags=$(PKG_CONFIG_PATH=$pc pkg-config --cflags --libs ebisu-platform-socket \
         ebisu-openssl ebisu-posix ebisu-loggers ebisu-tio ebisu-khc ebisu-kmqtt) || return 1
     # shellcheck disable=SC2086 # the flags are words
     if ! cc -std=gnu11 -Werror=implicit-function-declaration \
