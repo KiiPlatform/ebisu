@@ -28,6 +28,17 @@
  *                        now (exact) or that for its floor (floor), or the
  *                        system's clock (system)
  *       clockstate       whether the clock has the time, or a lower bound
+ *       fromoptions:<v>  init the socket again from options, with
+ *                        ebisu_schannel_tls_init_options() of verify v (full,
+ *                        chain or none) and ebisu_schannel_socket_init_options()
+ *                        of the receive timeout, a send timeout of 10,
+ *                        keepalive 30,5,4, TCP_NODELAY and the logger
+ *       setup:<t>,<l>    set a setup callback, which prints a line starting
+ *                        with "SETUP" at each stage, and answers t at the TCP
+ *                        stage and l at the TLS stage, 1 or 0
+ *       handshake:<s>    set the handshake timeout
+ *       refuse:<what>    TLS options that ask for what Schannel can't do:
+ *                        ca, ca_file, resumption or pin; OK if refused
  *
  *       After a connect, send or recv that fails, last_error is printed too,
  *       as error=<name> detail=<hex>.
@@ -50,6 +61,12 @@
 /* The clock of the clock: steps. */
 static ebisu_server_clock_t server_clock;
 static ebisu_clock_t* clock_set = NULL;
+
+/* The setup: step's answers, and the socket, whose credentials the TLS
+   stage is given. */
+static bool setup_tcp_answer = true;
+static bool setup_tls_answer = true;
+static ebisu_schannel_socket_t* setup_socket = NULL;
 
 static const char* code_name(ebisu_sock_code_t code)
 {
@@ -191,6 +208,24 @@ static long option_of(SOCKET sock, int level, int name)
         return -1;
     }
     return (long)value;
+}
+
+/* Prints what the setup callback is given, and answers as setup: says. */
+static bool print_setup(const ebisu_socket_setup_info_t* info, void* userdata)
+{
+    (void)userdata;
+    if (info->stage == EBISU_SOCKET_STAGE_TCP) {
+        printf("SETUP tcp host=%s port=%u native=%d address=%d\n", info->host,
+                (unsigned int)info->port,
+                *(const SOCKET*)info->native != INVALID_SOCKET ? 1 : 0,
+                info->address != NULL && info->address_size > 0 ? 1 : 0);
+        return setup_tcp_answer;
+    }
+    printf("SETUP tls host=%s port=%u native=%d address=%d\n", info->host,
+            (unsigned int)info->port,
+            setup_socket != NULL && info->native == &setup_socket->cred ? 1 : 0,
+            info->address != NULL ? 1 : 0);
+    return setup_tls_answer;
 }
 
 static int run_step(ebisu_schannel_socket_t* ctx, const char** host, uint16_t port,
@@ -368,6 +403,54 @@ static int run_step(ebisu_schannel_socket_t* ctx, const char** host, uint16_t po
         int64_t seconds = 0;
         printf("STEP clockstate %s\n", clock_set == NULL ? "none" :
                 ebisu_clock_get_time(clock_set, &seconds) ? "exact" : "bound");
+    } else if (strncmp(step, "fromoptions:", 12) == 0) {
+        ebisu_tls_options_t tls_options;
+        ebisu_tls_options_init(&tls_options);
+        tls_options.verify = strcmp(step + 12, "chain") == 0 ? EBISU_TLS_VERIFY_CHAIN :
+            strcmp(step + 12, "none") == 0 ? EBISU_TLS_VERIFY_NONE : EBISU_TLS_VERIFY_FULL;
+        tls_options.clock = clock_set;
+        tls_options.logger = &stdout_logger;
+        ebisu_schannel_tls_t tls;
+        bool ok = ebisu_schannel_tls_init_options(&tls, &tls_options);
+        ebisu_socket_options_t options;
+        ebisu_socket_options_init(&options);
+        options.to_recv = to_recv;
+        options.to_send = 10;
+        options.keepalive_idle = 30;
+        options.keepalive_interval = 5;
+        options.keepalive_count = 4;
+        options.nodelay = true;
+        options.logger = &stdout_logger;
+        ok = ok && ebisu_schannel_socket_init_options(ctx, &tls, &options);
+        printf("STEP fromoptions %s\n", ok ? "OK" : "FAIL");
+    } else if (strncmp(step, "setup:", 6) == 0) {
+        setup_tcp_answer = step[6] == '1';
+        setup_tls_answer = step[6] != '\0' && step[7] == ',' && step[8] == '1';
+        setup_socket = ctx;
+        ebisu_schannel_socket_set_setup(ctx, print_setup, NULL);
+        printf("STEP setup OK\n");
+    } else if (strncmp(step, "handshake:", 10) == 0) {
+        ebisu_schannel_socket_set_handshake_timeout(ctx,
+                (unsigned int)strtoul(step + 10, NULL, 10));
+        printf("STEP handshake OK\n");
+    } else if (strncmp(step, "refuse:", 7) == 0) {
+        ebisu_tls_options_t tls_options;
+        ebisu_tls_options_init(&tls_options);
+        tls_options.logger = &stdout_logger;
+        static const unsigned char ca[] = "-----BEGIN CERTIFICATE-----";
+        if (strcmp(step + 7, "ca") == 0) {
+            tls_options.ca = ca;
+            tls_options.ca_size = sizeof(ca);
+        } else if (strcmp(step + 7, "ca_file") == 0) {
+            tls_options.ca_file = "ca.pem";
+        } else if (strcmp(step + 7, "resumption") == 0) {
+            tls_options.resumption = EBISU_TLS_RESUMPTION_OFF;
+        } else if (strcmp(step + 7, "pin") == 0) {
+            tls_options.verify = EBISU_TLS_VERIFY_PIN;
+        }
+        ebisu_schannel_tls_t tls;
+        printf("STEP refuse %s\n",
+                ebisu_schannel_tls_init_options(&tls, &tls_options) ? "FAIL" : "OK");
     } else if (strncmp(step, "pause:", 6) == 0) {
         Sleep((DWORD)strtoul(step + 6, NULL, 10));
         printf("STEP pause OK\n");

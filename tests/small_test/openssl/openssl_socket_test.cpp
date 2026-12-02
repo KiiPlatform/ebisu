@@ -4,6 +4,7 @@
 #include "ebisu_server_clock.h"
 #include "test_callbacks.h"
 #include "test_sockets.h"
+#include "test_x509.h"
 
 #include <openssl/err.h>
 #include <openssl/pem.h>
@@ -37,6 +38,11 @@
 #include <atomic>
 
 namespace {
+
+using test_x509::certificate_pin;
+using test_x509::der_of;
+using test_x509::pem_of;
+using test_x509::public_key_pin;
 
 EVP_PKEY* generate_key()
 {
@@ -784,21 +790,8 @@ struct PlainServer {
 
 
 // A file of CA certificates with the server's, removed at the end.
-struct CaFile {
-    char path[64];
-
-    explicit CaFile(X509* cert = server_certificate()) {
-        strcpy(path, "/tmp/ebisu_ca_XXXXXX");
-        int fd = mkstemp(path);
-        REQUIRE( fd >= 0 );
-        FILE* f = fdopen(fd, "w");
-        REQUIRE( PEM_write_X509(f, cert) == 1 );
-        fclose(f);
-    }
-
-    ~CaFile() {
-        unlink(path);
-    }
+struct CaFile : test_x509::PemFile {
+    explicit CaFile(X509* cert = server_certificate()) : PemFile(test_x509::pem_of(cert)) {}
 };
 
 // A directory of CA certificates named by hash, with the server's.
@@ -1747,30 +1740,6 @@ TEST_CASE( "OpenSSL sockets waiting on a running lookup take its addresses when 
 
 namespace {
 
-// The SHA-256 of cert in DER, or of its public key's SubjectPublicKeyInfo.
-std::vector<unsigned char> certificate_pin(X509* cert)
-{
-    std::vector<unsigned char> pin(EBISU_TLS_PIN_SIZE);
-    unsigned int len = 0;
-    REQUIRE( X509_digest(cert, EVP_sha256(), pin.data(), &len) == 1 );
-    REQUIRE( len == EBISU_TLS_PIN_SIZE );
-    return pin;
-}
-
-std::vector<unsigned char> public_key_pin(X509* cert)
-{
-    EVP_PKEY* key = X509_get_pubkey(cert);
-    unsigned char* der = nullptr;
-    int der_len = i2d_PUBKEY(key, &der);
-    REQUIRE( der_len > 0 );
-    std::vector<unsigned char> pin(EBISU_TLS_PIN_SIZE);
-    unsigned int len = 0;
-    REQUIRE( EVP_Digest(der, (size_t)der_len, pin.data(), &len, EVP_sha256(), nullptr) == 1 );
-    OPENSSL_free(der);
-    EVP_PKEY_free(key);
-    return pin;
-}
-
 ebisu_sock_code_t connect_by_address(ebisu_openssl_socket_t* sock, const LocalServer& server)
 {
     return sock->base.ops->connect(&sock->base, "127.0.0.1", server.port);
@@ -2438,4 +2407,468 @@ TEST_CASE( "The OpenSSL socket gives the TLS version and cipher suite its connec
     CHECK( ebisu_openssl_socket_get_protocol(&sock) == nullptr );
     CHECK( ebisu_openssl_socket_get_cipher(&sock) == nullptr );
     ebisu_openssl_tls_free(&tls);
+}
+
+namespace {
+
+// A CA of a name of its own, which issued no certificate of the server's. Of
+// the server's key, as making one is slow, under valgrind above all: the
+// local server, started before, would stop waiting for the connection.
+X509* other_ca()
+{
+    EVP_PKEY* key = server_key();
+    X509* cert = issue_certificate(key);
+    X509_NAME* name = X509_NAME_new();
+    REQUIRE( X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
+            (const unsigned char*)"ebisu other CA", -1, -1, 0) == 1 );
+    REQUIRE( X509_set_subject_name(cert, name) == 1 );
+    REQUIRE( X509_set_issuer_name(cert, name) == 1 );
+    X509_NAME_free(name);
+    REQUIRE( X509_sign(cert, key, EVP_sha256()) > 0 );
+    return cert;
+}
+
+// Sets up a configuration and a socket from options, connects to server by
+// host, and closes, saying why it failed, if it did, and whether it resumed a
+// session, with the configuration, if given, rather than one of its own.
+ebisu_sock_error_t connect_with(const ebisu_tls_options_t& tls_options, const LocalServer& server,
+        const char* host = "localhost", bool* out_resumed = nullptr,
+        ebisu_openssl_tls_t* shared = nullptr)
+{
+    ebisu_openssl_tls_t own;
+    ebisu_openssl_tls_t* tls = shared;
+    if (tls == nullptr) {
+        tls = &own;
+        REQUIRE( ebisu_openssl_tls_init_options(tls, &tls_options, nullptr) );
+        // Nothing left in OpenSSL's queue, of reading PEM to its end, for the
+        // application to take for an error of its own.
+        CHECK( ERR_peek_error() == 0 );
+    }
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    options.to_recv = 5;
+    options.to_send = 5;
+    ebisu_openssl_socket_t sock;
+    REQUIRE( ebisu_openssl_socket_init_options(&sock, tls, &options) );
+    long detail = 0;
+    ebisu_sock_error_t error = EBISU_SOCK_ERROR_NONE;
+    if (sock.base.ops->connect(&sock.base, host, server.port) == EBISU_SOCK_OK) {
+        if (out_resumed != nullptr) {
+            *out_resumed = SSL_session_reused(sock.ssl) == 1;
+            char c = 0;
+            size_t received = 0;
+            CHECK( sock.base.ops->recv(&sock.base, &c, 1, &received) == EBISU_SOCK_OK );
+        }
+        sock.base.ops->close(&sock.base);
+    } else {
+        error = sock.base.ops->last_error(&sock.base, &detail);
+        CHECK( error != EBISU_SOCK_ERROR_NONE );
+    }
+    if (tls == &own) {
+        ebisu_openssl_tls_free(tls);
+    }
+    return error;
+}
+
+}
+
+// Code that sets its configuration up from options names none of the port's
+// calls: the CA certificates may be in memory, as for the mbedTLS and
+// PolarSSL ports, in a file, or the system's.
+TEST_CASE( "A TLS configuration takes its CA certificates from options" ) {
+    static X509* other = other_ca();
+    LocalServer server;
+    REQUIRE( server.listening );
+    ebisu_tls_options_t options;
+    memset(&options, 0xa5, sizeof(options));
+    ebisu_tls_options_init(&options);
+    std::string ca;
+
+    SECTION("in PEM, with its NUL") {
+        ca = pem_of(server_certificate());
+        options.ca = (const unsigned char*)ca.c_str();
+        options.ca_size = ca.size() + 1;
+        CHECK( connect_with(options, server) == EBISU_SOCK_ERROR_NONE );
+    }
+    SECTION("in PEM, without it") {
+        ca = pem_of(server_certificate());
+        options.ca = (const unsigned char*)ca.data();
+        options.ca_size = ca.size();
+        CHECK( connect_with(options, server) == EBISU_SOCK_ERROR_NONE );
+    }
+    SECTION("in PEM, among others, and the same twice") {
+        ca = pem_of(other) + pem_of(server_certificate()) + pem_of(server_certificate());
+        options.ca = (const unsigned char*)ca.c_str();
+        options.ca_size = ca.size() + 1;
+        CHECK( connect_with(options, server) == EBISU_SOCK_ERROR_NONE );
+    }
+    SECTION("in DER") {
+        ca = der_of(server_certificate());
+        options.ca = (const unsigned char*)ca.data();
+        options.ca_size = ca.size();
+        CHECK( connect_with(options, server) == EBISU_SOCK_ERROR_NONE );
+    }
+    SECTION("those alone, and not the system's") {
+        ca = pem_of(other);
+        options.ca = (const unsigned char*)ca.c_str();
+        options.ca_size = ca.size() + 1;
+        CHECK( connect_with(options, server) == EBISU_SOCK_ERROR_VERIFY );
+        ERR_clear_error();
+    }
+    SECTION("from a file") {
+        CaFile file;
+        options.ca_file = file.path;
+        CHECK( connect_with(options, server) == EBISU_SOCK_ERROR_NONE );
+    }
+    SECTION("the system's without either, which don't know the server") {
+        CHECK( connect_with(options, server) == EBISU_SOCK_ERROR_VERIFY );
+        ERR_clear_error();
+    }
+    // Nothing left of reading the PEM to its end, where it connected.
+    CHECK( ERR_peek_error() == 0 );
+}
+
+TEST_CASE( "A TLS configuration refuses options it can't take" ) {
+    test_callbacks::LoggerCtx logs;
+    ebisu_tls_options_t options;
+    ebisu_tls_options_init(&options);
+    options.logger = logs.get();
+    ebisu_openssl_tls_t tls;
+    unsigned long error = 1;
+    std::string ca = pem_of(server_certificate());
+    CaFile file;
+    std::string refused;
+
+    SECTION("ca with ca_file") {
+        options.ca = (const unsigned char*)ca.c_str();
+        options.ca_size = ca.size() + 1;
+        options.ca_file = file.path;
+        refused = "ca_file";
+    }
+    SECTION("a pin without one") {
+        options.verify = EBISU_TLS_VERIFY_PIN;
+        refused = "pin";
+    }
+    SECTION("a mode that isn't one") {
+        options.verify = (ebisu_tls_verify_t)42;
+        refused = "verify";
+    }
+    SECTION("a resumption that isn't one") {
+        options.resumption = (ebisu_tls_resumption_t)42;
+        refused = "resumption";
+    }
+    CHECK_FALSE( ebisu_openssl_tls_init_options(&tls, &options, &error) );
+    CHECK( error == 0 );
+    CHECK( tls.ssl_ctx == nullptr );
+#ifdef EBISU_NO_LOG
+    CHECK( logs.lines.empty() );
+#else
+    REQUIRE( logs.lines.size() == 1 );
+    CHECK( logs.lines[0].first == EBISU_LOG_ERROR );
+    CHECK( logs.mentions("can't take the option " + refused + ".") );
+#endif
+}
+
+TEST_CASE( "A TLS configuration fails on CA certificates it can't read" ) {
+    test_callbacks::LoggerCtx logs;
+    ebisu_tls_options_t options;
+    ebisu_tls_options_init(&options);
+    options.logger = logs.get();
+    ebisu_openssl_tls_t tls;
+    unsigned long error = 0;
+    std::string ca = pem_of(server_certificate());
+
+    SECTION("PEM it can't read, after PEM it can") {
+        ca += "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+    }
+    SECTION("bytes that are neither PEM nor DER") {
+        ca = "not a certificate";
+    }
+    SECTION("a file that isn't there") {
+        options.ca_file = "/nonexistent/ebisu_ca.pem";
+        ca.clear();
+    }
+    if (!ca.empty()) {
+        options.ca = (const unsigned char*)ca.c_str();
+        options.ca_size = ca.size() + 1;
+    }
+    CHECK_FALSE( ebisu_openssl_tls_init_options(&tls, &options, &error) );
+    CHECK( error != 0 );
+    CHECK( tls.ssl_ctx == nullptr );
+    CHECK( logs.lines.empty() );
+    ERR_clear_error();
+}
+
+// The server's certificate is for localhost, and the server is reached at
+// 127.0.0.1 too, a name it isn't issued for.
+TEST_CASE( "A TLS configuration from options checks certificates and resumes sessions as asked" ) {
+    LocalServer server(AF_INET, true);
+    REQUIRE( server.listening );
+    CaFile file;
+    ebisu_tls_options_t options;
+    ebisu_tls_options_init(&options);
+    options.ca_file = file.path;
+    bool resumed = true;
+
+    SECTION("in full, by default") {
+        CHECK( connect_with(options, server, "localhost", &resumed) == EBISU_SOCK_ERROR_NONE );
+        CHECK( connect_with(options, server, "127.0.0.1") == EBISU_SOCK_ERROR_VERIFY );
+    }
+    SECTION("the chain alone") {
+        options.verify = EBISU_TLS_VERIFY_CHAIN;
+        CHECK( connect_with(options, server, "127.0.0.1", &resumed) == EBISU_SOCK_ERROR_NONE );
+    }
+    SECTION("a pin") {
+        std::vector<unsigned char> pin = certificate_pin(server_certificate());
+        options.ca_file = nullptr;
+        options.verify = EBISU_TLS_VERIFY_PIN;
+        options.pin = pin.data();
+        CHECK( connect_with(options, server, "127.0.0.1", &resumed) == EBISU_SOCK_ERROR_NONE );
+        pin[0] ^= 1;
+        CHECK( connect_with(options, server, "127.0.0.1") == EBISU_SOCK_ERROR_VERIFY );
+    }
+    SECTION("none") {
+        options.ca_file = nullptr;
+        options.verify = EBISU_TLS_VERIFY_NONE;
+        CHECK( connect_with(options, server, "127.0.0.1", &resumed) == EBISU_SOCK_ERROR_NONE );
+    }
+
+    SECTION("resuming sessions") {
+        ebisu_openssl_tls_t tls;
+        SECTION("for an hour by default") {
+            REQUIRE( ebisu_openssl_tls_init_options(&tls, &options, nullptr) );
+            CHECK( connect_with(options, server, "localhost", &resumed, &tls) ==
+                    EBISU_SOCK_ERROR_NONE );
+            CHECK_FALSE( resumed );
+            CHECK( connect_with(options, server, "localhost", &resumed, &tls) ==
+                    EBISU_SOCK_ERROR_NONE );
+            CHECK( resumed );
+        }
+        SECTION("for an hour, on with 0") {
+            options.resumption = EBISU_TLS_RESUMPTION_ON;
+            REQUIRE( ebisu_openssl_tls_init_options(&tls, &options, nullptr) );
+            connect_with(options, server, "localhost", &resumed, &tls);
+            connect_with(options, server, "localhost", &resumed, &tls);
+            CHECK( resumed );
+        }
+        SECTION("for the lifetime given") {
+            options.resumption = EBISU_TLS_RESUMPTION_ON;
+            options.session_lifetime = 1;
+            REQUIRE( ebisu_openssl_tls_init_options(&tls, &options, nullptr) );
+            connect_with(options, server, "localhost", &resumed, &tls);
+            connect_with(options, server, "localhost", &resumed, &tls);
+            CHECK( resumed );
+            std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+            connect_with(options, server, "localhost", &resumed, &tls);
+            CHECK_FALSE( resumed );
+        }
+        SECTION("not at all, off") {
+            options.resumption = EBISU_TLS_RESUMPTION_OFF;
+            options.session_lifetime = 3600;
+            REQUIRE( ebisu_openssl_tls_init_options(&tls, &options, nullptr) );
+            connect_with(options, server, "localhost", &resumed, &tls);
+            connect_with(options, server, "localhost", &resumed, &tls);
+            CHECK_FALSE( resumed );
+        }
+        ebisu_openssl_tls_free(&tls);
+    }
+}
+
+namespace {
+
+// What a setup callback was given, each time, and what it answers at each
+// stage.
+struct Setups {
+    struct Call {
+        ebisu_socket_stage_t stage;
+        std::string host;
+        uint16_t port;
+        int fd;
+        SSL* ssl;
+        bool has_address;
+    };
+    std::vector<Call> calls;
+    bool tcp_answer = true;
+    bool tls_answer = true;
+
+    // Records the call; at the TLS stage, has the connection take TLS 1.2
+    // at the most, where OpenSSL can say so, which the connection shows.
+    static bool setup(const ebisu_socket_setup_info_t* info, void* userdata) {
+        Setups* setups = static_cast<Setups*>(userdata);
+        Call call = { info->stage, info->host, info->port, -1, nullptr, info->address != nullptr };
+        if (info->stage == EBISU_SOCKET_STAGE_TCP) {
+            call.fd = *static_cast<const int*>(info->native);
+        } else {
+            call.ssl = static_cast<SSL*>(info->native);
+#if (OPENSSL_VERSION_NUMBER >= 0x10100000L)
+            SSL_set_max_proto_version(call.ssl, TLS1_2_VERSION);
+#endif
+        }
+        setups->calls.push_back(call);
+        return info->stage == EBISU_SOCKET_STAGE_TCP ? setups->tcp_answer : setups->tls_answer;
+    }
+};
+
+bool other_setup(const ebisu_socket_setup_info_t*, void*)
+{
+    return true;
+}
+
+}
+
+// Code that sets its sockets up from options names none of the port's
+// setters: the options and the configuration make the socket the setters
+// would.
+TEST_CASE( "The OpenSSL socket takes its options whole" ) {
+    test_callbacks::LoggerCtx logs;
+    ebisu_tls_options_t tls_options;
+    ebisu_tls_options_init(&tls_options);
+    ebisu_server_clock_t server_clock;
+    REQUIRE( ebisu_server_clock_init(&server_clock, ebisu_posix_system()) );
+    ebisu_clock_t* clock = &server_clock.base;
+    ebisu_openssl_tls_t tls;
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    int userdata = 0;
+    ebisu_openssl_socket_t sock;
+    memset(&sock, 0xa5, sizeof(sock));
+    ebisu_openssl_socket_t set;
+
+    SECTION("none, as the port's init call and the configuration have them") {
+        REQUIRE( ebisu_openssl_tls_init_options(&tls, &tls_options, nullptr) );
+        REQUIRE( ebisu_openssl_socket_init_options(&sock, &tls, &options) );
+        ebisu_openssl_socket_init(&set, 0, 0);
+        ebisu_openssl_socket_set_tls(&set, &tls);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+    }
+    SECTION("each, as its setter has it") {
+        tls_options.clock = clock;
+        tls_options.to_handshake = 9;
+        REQUIRE( ebisu_openssl_tls_init_options(&tls, &tls_options, nullptr) );
+        options.to_recv = 3;
+        options.to_send = 4;
+        options.to_connect = 7;
+        options.keepalive_idle = 30;
+        options.keepalive_interval = 5;
+        options.keepalive_count = 6;
+        options.nodelay = true;
+        options.logger = logs.get();
+        options.setup = other_setup;
+        options.setup_userdata = &userdata;
+        REQUIRE( ebisu_openssl_socket_init_options(&sock, &tls, &options) );
+        ebisu_openssl_socket_init(&set, 3, 4);
+        ebisu_openssl_socket_set_connect_timeout(&set, 7);
+        ebisu_openssl_socket_set_keepalive(&set, 30, 5, 6);
+        ebisu_openssl_socket_set_nodelay(&set, true);
+        ebisu_openssl_socket_set_logger(&set, logs.get());
+        ebisu_openssl_socket_set_setup(&set, other_setup, &userdata);
+        ebisu_openssl_socket_set_tls(&set, &tls);
+        ebisu_openssl_socket_set_clock(&set, clock);
+        ebisu_openssl_socket_set_handshake_timeout(&set, 9);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+        CHECK( logs.lines.empty() );
+    }
+    SECTION("to_connect 0, as to_send's") {
+        REQUIRE( ebisu_openssl_tls_init_options(&tls, &tls_options, nullptr) );
+        options.to_send = 4;
+        REQUIRE( ebisu_openssl_socket_init_options(&sock, &tls, &options) );
+        ebisu_openssl_socket_init(&set, 0, 4);
+        ebisu_openssl_socket_set_tls(&set, &tls);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+    }
+    CHECK( ebisu_openssl_tls_ssl_ctx(&tls) == tls.ssl_ctx );
+    ebisu_openssl_tls_free(&tls);
+}
+
+// For what the options don't have: the callback sets the TCP connection up
+// before it connects, and the TLS connection before its handshake.
+TEST_CASE( "The OpenSSL socket's setup sets each connection up, or refuses it" ) {
+    LocalServer server;
+    REQUIRE( server.listening );
+    CaFile file;
+    ebisu_openssl_tls_t tls;
+    REQUIRE( ebisu_openssl_tls_init(&tls, file.path, nullptr, nullptr) );
+    test_callbacks::LoggerCtx logs;
+    Setups setups;
+    ebisu_openssl_socket_t sock;
+    ebisu_openssl_socket_init(&sock, 5, 5);
+    ebisu_openssl_socket_set_tls(&sock, &tls);
+    ebisu_openssl_socket_set_logger(&sock, logs.get());
+    ebisu_openssl_socket_set_setup(&sock, Setups::setup, &setups);
+    long detail = -1;
+
+    SECTION("at each stage, with the socket and then the connection's SSL") {
+        REQUIRE( connect_to(&sock, server) == EBISU_SOCK_OK );
+        REQUIRE( setups.calls.size() >= 2 );
+        const Setups::Call& tcp = setups.calls[setups.calls.size() - 2];
+        const Setups::Call& tls_call = setups.calls.back();
+        CHECK( tcp.stage == EBISU_SOCKET_STAGE_TCP );
+        CHECK( tcp.host == "localhost" );
+        CHECK( tcp.port == server.port );
+        CHECK( tcp.fd == sock.socket );
+        CHECK( tcp.has_address );
+        CHECK( tls_call.stage == EBISU_SOCKET_STAGE_TLS );
+        CHECK( tls_call.host == "localhost" );
+        CHECK( tls_call.port == server.port );
+        CHECK( tls_call.ssl == sock.ssl );
+        CHECK_FALSE( tls_call.has_address );
+#if (OPENSSL_VERSION_NUMBER >= 0x10100000L)
+        // The server takes TLS 1.3, which the setup took away.
+        CHECK( std::string(ebisu_openssl_socket_get_protocol(&sock)) == "TLSv1.2" );
+#endif
+        CHECK( logs.lines.empty() );
+        CHECK( sock.base.ops->close(&sock.base) == EBISU_SOCK_OK );
+    }
+    SECTION("refused before connecting") {
+        setups.tcp_answer = false;
+        CHECK( connect_to(&sock, server) == EBISU_SOCK_FAIL );
+        CHECK( setups.calls.size() == 1 );
+        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_SETUP );
+        CHECK( detail == 0 );
+#ifdef EBISU_NO_LOG
+        CHECK( logs.lines.empty() );
+#else
+        CHECK( logged(logs, EBISU_LOG_ERROR, "the setup refused the connection to localhost") );
+#endif
+    }
+    SECTION("refused before the handshake") {
+        setups.tls_answer = false;
+        CHECK( connect_to(&sock, server) == EBISU_SOCK_FAIL );
+        REQUIRE( setups.calls.size() >= 2 );
+        CHECK( setups.calls.back().stage == EBISU_SOCKET_STAGE_TLS );
+        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_SETUP );
+        CHECK( detail == 0 );
+        CHECK( sock.ssl == nullptr );
+#ifdef EBISU_NO_LOG
+        CHECK( logs.lines.empty() );
+#else
+        CHECK( logged(logs, EBISU_LOG_ERROR, "the setup refused the connection to localhost") );
+#endif
+        // And connects once it no longer refuses.
+        setups.tls_answer = true;
+        CHECK( connect_to(&sock, server) == EBISU_SOCK_OK );
+        CHECK( sock.base.ops->close(&sock.base) == EBISU_SOCK_OK );
+    }
+    ebisu_openssl_tls_free(&tls);
+}
+
+TEST_CASE( "The OpenSSL socket gives up a handshake at its handshake timeout" ) {
+    ebisu_openssl_socket_t sock;
+    long detail = -1;
+    RawServer server(say_nothing);
+    ebisu_openssl_socket_init(&sock, 0, 0);
+
+    SECTION("in place of the connect timeout") {
+        ebisu_openssl_socket_set_connect_timeout(&sock, 30);
+        ebisu_openssl_socket_set_handshake_timeout(&sock, 1);
+    }
+    SECTION("without a connect timeout") {
+        ebisu_openssl_socket_set_connect_timeout(&sock, 0);
+        ebisu_openssl_socket_set_handshake_timeout(&sock, 1);
+    }
+    auto start = std::chrono::steady_clock::now();
+    CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
+    CHECK( seconds_since(start) >= 0.9 );
+    CHECK( seconds_since(start) < 4 );
+    CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
 }

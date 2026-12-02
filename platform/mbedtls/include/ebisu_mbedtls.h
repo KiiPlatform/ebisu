@@ -8,6 +8,7 @@
 #include <ebisu_clock.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 #include <ebisu_system.h>
 
 #include <mbedtls/ssl.h>
@@ -106,6 +107,13 @@ typedef struct ebisu_mbedtls_tls_t {
     mbedtls_entropy_context _entropy; /**< \private */
     mbedtls_ctr_drbg_context _drbg; /**< \private */
 #endif
+    /** \private What ebisu_mbedtls_tls_init_options() was given for its
+     * sockets, for ebisu_mbedtls_socket_init_options() to set them up with. */
+    ebisu_clock_t* _clock;
+    ebisu_system_t* _system; /**< \private */
+    unsigned int _to_handshake; /**< \private */
+    unsigned int _session_lifetime; /**< \private */
+    bool _resume; /**< \private */
 } ebisu_mbedtls_tls_t;
 
 /**
@@ -154,6 +162,33 @@ bool ebisu_mbedtls_tls_init(ebisu_mbedtls_tls_t* tls, const unsigned char* ca, s
  * \return mbedTLS's configuration.
  */
 mbedtls_ssl_config* ebisu_mbedtls_tls_config(ebisu_mbedtls_tls_t* tls);
+
+/**
+ * \brief Sets up a TLS configuration from options.
+ *
+ * As ebisu_mbedtls_tls_init(), with the CA certificates of ca, or of ca_file,
+ * read with mbedtls_x509_crt_parse_file(), and then
+ * ebisu_mbedtls_tls_set_verify() with verify and pin. It keeps the clock,
+ * to_handshake, resumption and session_lifetime, and the system that times
+ * them, for the sockets ebisu_mbedtls_socket_init_options() sets up with it.
+ *
+ * Refused: ca with ca_file; ca_file where mbedTLS is built without
+ * MBEDTLS_FS_IO; neither, with EBISU_TLS_VERIFY_FULL or
+ * EBISU_TLS_VERIFY_CHAIN, as mbedTLS has no system's CA certificates;
+ * EBISU_TLS_VERIFY_PIN without a pin, and a verify or resumption that isn't
+ * one; EBISU_TLS_RESUMPTION_ON without EBISU_TLS_RESUME, or without a system
+ * with monotonic_ms, and to_handshake without one either.
+ *
+ * \param [out] tls The configuration.
+ * \param [in] options The options, which aren't kept.
+ * \param [out] out_error MbedTLS's or PSA's error when it fails for mbedTLS,
+ * as for ebisu_mbedtls_tls_init(), and 0 when it doesn't, or refused an
+ * option. NULL for none.
+ * \return Whether it did. If not, the configuration holds nothing to free,
+ * and a refused option is said to the options' logger.
+ */
+bool ebisu_mbedtls_tls_init_options(ebisu_mbedtls_tls_t* tls, const ebisu_tls_options_t* options,
+        int* out_error);
 
 /**
  * \brief Sets how the configuration's connections check the server's
@@ -287,10 +322,16 @@ typedef struct ebisu_mbedtls_socket_t {
      * for last_error, and more of it. */
     ebisu_sock_error_t _error;
     long _error_detail; /**< \private */
+    /** \private What ebisu_mbedtls_socket_set_setup() sets. */
+    ebisu_socket_setup_t _setup;
+    void* _setup_userdata; /**< \private */
 #if defined(EBISU_TLS_RESUME)
     /** \private The system whose monotonic_ms times the sessions kept, set
      * by ebisu_mbedtls_socket_set_session_resume(), or NULL to keep none. */
     ebisu_system_t* _resume_system;
+    /** \private How long a session is offered after the full handshake that
+     * checked the server's certificate, in milliseconds. */
+    uint64_t _session_lifetime_ms;
     /** \private The session of the last connection, offered to the next to
      * the same host and port, and whether there is one. */
     mbedtls_ssl_session _session;
@@ -334,6 +375,43 @@ void ebisu_mbedtls_socket_init(
         ebisu_mbedtls_socket_t* sock,
         ebisu_socket_t* transport,
         ebisu_mbedtls_tls_t* tls);
+
+/**
+ * \brief Clears the socket, sets it up with the options and the configuration,
+ * over the socket under it, and makes base a socket of it.
+ *
+ * As ebisu_mbedtls_socket_init(), with the options' logger and setup, and with
+ * the clock, the handshake's bound and session resumption tls was set up with by
+ * ebisu_mbedtls_tls_init_options(). The options' timeouts and TCP options are
+ * the socket under it's: set it up with the same options, as
+ * ebisu_posix_tcp_socket_init_options() does, and the setup is called at
+ * EBISU_SOCKET_STAGE_TCP by it, and at EBISU_SOCKET_STAGE_TLS by this one.
+ *
+ * \param [out] sock The socket.
+ * \param [in] transport The socket under it, which has to outlive it, and
+ * isn't used by anything else meanwhile.
+ * \param [in] tls The configuration, set up with
+ * ebisu_mbedtls_tls_init_options(), which has to outlive the socket.
+ * \param [in] options The options, which are copied.
+ * \return true: it refuses none of them.
+ */
+bool ebisu_mbedtls_socket_init_options(ebisu_mbedtls_socket_t* sock, ebisu_socket_t* transport,
+        ebisu_mbedtls_tls_t* tls, const ebisu_socket_options_t* options);
+
+/**
+ * \brief Sets what sets each connection up with what the configuration
+ * doesn't have.
+ *
+ * It is called at EBISU_SOCKET_STAGE_TLS, with the connection's
+ * mbedtls_ssl_context*, set up and before the handshake, once the socket under
+ * it has connected. See ebisu_socket_setup_t.
+ *
+ * \param [out] sock The socket.
+ * \param [in] setup The callback, or NULL, as the socket starts, for none.
+ * \param [in] userdata What setup is given.
+ */
+void ebisu_mbedtls_socket_set_setup(ebisu_mbedtls_socket_t* sock, ebisu_socket_setup_t setup,
+        void* userdata);
 
 /**
  * \brief Sets how long the TLS handshake may take.
@@ -413,9 +491,10 @@ void ebisu_mbedtls_socket_set_logger(ebisu_mbedtls_socket_t* sock, ebisu_logger_
  * same host and port. A server that takes it resumes the session, sending
  * neither its certificate nor a key exchange, which on a small device costs
  * more than many a request. A connection that resumes checks no certificate,
- * so a session is offered for an hour after the full handshake that checked
- * the server's, however often it is resumed meanwhile, by system's
- * monotonic_ms, and while the configuration checks certificates as it did
+ * so a session is offered for an hour, or as long as
+ * ebisu_mbedtls_socket_set_session_lifetime() sets, after the full handshake
+ * that checked the server's, however often it is resumed meanwhile, by
+ * system's monotonic_ms, and while the configuration checks certificates as it did
  * then, by ebisu_mbedtls_tls_set_verify()'s mode and pin. A handshake that
  * fails drops it.
  *
@@ -433,6 +512,18 @@ void ebisu_mbedtls_socket_set_logger(ebisu_mbedtls_socket_t* sock, ebisu_logger_
  */
 void ebisu_mbedtls_socket_set_session_resume(ebisu_mbedtls_socket_t* sock,
         ebisu_system_t* system);
+
+/**
+ * \brief Sets how long a session is offered, in a build with EBISU_TLS_RESUME.
+ *
+ * In place of an hour: how long after the full handshake that checked the
+ * server's certificate, however often it is resumed meanwhile.
+ *
+ * \param [in,out] sock The socket.
+ * \param [in] seconds How long, or 0, as the socket starts, for an hour.
+ */
+void ebisu_mbedtls_socket_set_session_lifetime(ebisu_mbedtls_socket_t* sock,
+        unsigned int seconds);
 #endif
 
 /**

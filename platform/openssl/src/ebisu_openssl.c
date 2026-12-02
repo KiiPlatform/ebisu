@@ -16,6 +16,7 @@
 
 #include <openssl/crypto.h>
 #include <openssl/err.h>
+#include <openssl/pem.h>
 #include <openssl/x509v3.h>
 #include <errno.h>
 
@@ -304,8 +305,59 @@ static void add_session_cache(SSL_CTX* ssl_ctx)
     SSL_CTX_sess_set_new_cb(ssl_ctx, on_new_session);
 }
 
-/* An SSL_CTX trusting the CA certificates given, or the system's without any. */
-static SSL_CTX* new_ssl_ctx(const char* ca_file, const char* ca_path)
+/* Adds the CA certificates of ca, ca_size bytes, to ssl_ctx's store: PEM,
+   one or more, or else one in DER. Whether it added them all, and at least
+   one. OpenSSL's error is left in its queue if not, and taken out if so. */
+static bool add_ca_certificates(SSL_CTX* ssl_ctx, const unsigned char* ca, size_t ca_size)
+{
+    X509_STORE* store = SSL_CTX_get_cert_store(ssl_ctx);
+    if (ca_size > INT_MAX) {
+        return false;
+    }
+    /* BIO_new_mem_buf() takes a void* before OpenSSL 1.1.0, and a const one
+       since: it writes to neither. */
+    BIO* bio = BIO_new_mem_buf((void*)ca, (int)ca_size);
+    if (bio == NULL) {
+        return false;
+    }
+    int added = 0;
+    X509* cert;
+    while ((cert = PEM_read_bio_X509(bio, NULL, NULL, NULL)) != NULL) {
+        int ok = X509_STORE_add_cert(store, cert);
+        X509_free(cert);
+        /* OpenSSL before 1.1.1 refuses a certificate the store has already. */
+        if (ok != 1 && ERR_GET_REASON(ERR_peek_last_error()) !=
+                X509_R_CERT_ALREADY_IN_HASH_TABLE) {
+            BIO_free(bio);
+            return false;
+        }
+        ERR_clear_error();
+        ++added;
+    }
+    BIO_free(bio);
+    /* What ended them: the end of the PEM, or something that isn't. */
+    unsigned long ended = ERR_peek_last_error();
+    if (ERR_GET_LIB(ended) != ERR_LIB_PEM || ERR_GET_REASON(ended) != PEM_R_NO_START_LINE) {
+        return false;
+    }
+    ERR_clear_error();
+    if (added > 0) {
+        return true;
+    }
+    const unsigned char* der = ca;
+    cert = d2i_X509(NULL, &der, (long)ca_size);
+    if (cert == NULL) {
+        return false;
+    }
+    int ok = X509_STORE_add_cert(store, cert);
+    X509_free(cert);
+    return ok == 1;
+}
+
+/* An SSL_CTX trusting the CA certificates given, in ca or else in ca_file or
+   ca_path, or the system's without any. */
+static SSL_CTX* new_ssl_ctx(const char* ca_file, const char* ca_path,
+        const unsigned char* ca, size_t ca_size)
 {
     ensure_openssl();
     const SSL_METHOD *method =
@@ -346,7 +398,8 @@ static SSL_CTX* new_ssl_ctx(const char* ca_file, const char* ca_path)
     }
 
     /* The server's certificate has to chain to one of these. */
-    int loaded = (ca_file != NULL || ca_path != NULL) ?
+    int loaded = ca != NULL ? add_ca_certificates(ssl_ctx, ca, ca_size) :
+        (ca_file != NULL || ca_path != NULL) ?
         SSL_CTX_load_verify_locations(ssl_ctx, ca_file, ca_path) :
         SSL_CTX_set_default_verify_paths(ssl_ctx);
     if (loaded != 1) {
@@ -364,7 +417,7 @@ static SSL_CTX* default_ssl_ctx = NULL;
 
 static void init_default_ssl_ctx(void)
 {
-    default_ssl_ctx = new_ssl_ctx(NULL, NULL);
+    default_ssl_ctx = new_ssl_ctx(NULL, NULL, NULL, 0);
 }
 
 static SSL_CTX* shared_ssl_ctx(ebisu_openssl_socket_t* sock)
@@ -382,11 +435,18 @@ bool ebisu_openssl_tls_init(ebisu_openssl_tls_t* tls, const char* ca_file, const
 {
     /* For the first error left to be this call's. */
     ERR_clear_error();
-    tls->ssl_ctx = new_ssl_ctx(ca_file, ca_path);
+    tls->ssl_ctx = new_ssl_ctx(ca_file, ca_path, NULL, 0);
+    tls->clock = NULL;
+    tls->to_handshake = 0;
     if (out_error != NULL) {
         *out_error = tls->ssl_ctx != NULL ? 0 : ERR_peek_error();
     }
     return tls->ssl_ctx != NULL;
+}
+
+SSL_CTX* ebisu_openssl_tls_ssl_ctx(ebisu_openssl_tls_t* tls)
+{
+    return tls->ssl_ctx;
 }
 
 void ebisu_openssl_tls_free(ebisu_openssl_tls_t* tls)
@@ -557,6 +617,49 @@ bool ebisu_openssl_tls_set_verify(ebisu_openssl_tls_t* tls, ebisu_tls_verify_t v
     return true;
 }
 
+bool ebisu_openssl_tls_init_options(ebisu_openssl_tls_t* tls, const ebisu_tls_options_t* options,
+        unsigned long* out_error)
+{
+    const char* refused = NULL;
+    tls->ssl_ctx = NULL;
+    tls->clock = options->clock;
+    tls->to_handshake = options->to_handshake;
+    if (out_error != NULL) {
+        *out_error = 0;
+    }
+    if (options->ca != NULL && options->ca_file != NULL) {
+        refused = "ca_file";
+    } else if (options->verify == EBISU_TLS_VERIFY_PIN && options->pin == NULL) {
+        refused = "pin";
+    } else if ((unsigned int)options->resumption > EBISU_TLS_RESUMPTION_ON) {
+        refused = "resumption";
+    }
+    if (refused == NULL) {
+        ERR_clear_error();
+        tls->ssl_ctx = new_ssl_ctx(options->ca_file, NULL, options->ca, options->ca_size);
+        if (tls->ssl_ctx == NULL) {
+            if (out_error != NULL) {
+                *out_error = ERR_peek_error();
+            }
+            return false;
+        }
+        const unsigned int lifetime = options->resumption == EBISU_TLS_RESUMPTION_OFF ? 0 :
+            options->session_lifetime > 0 ? options->session_lifetime : SESSION_LIFETIME_S;
+        if (!ebisu_openssl_tls_set_verify(tls, options->verify, options->pin)) {
+            refused = "verify";
+        } else if (options->resumption != EBISU_TLS_RESUMPTION_DEFAULT &&
+                !ebisu_openssl_tls_set_session_lifetime(tls, lifetime)) {
+            refused = "resumption";
+        }
+    }
+    if (refused != NULL) {
+        refuse(options->logger, refused);
+        ebisu_openssl_tls_free(tls);
+        return false;
+    }
+    return true;
+}
+
 bool ebisu_openssl_tls_set_session_lifetime(ebisu_openssl_tls_t* tls, unsigned int seconds)
 {
     if (tls->ssl_ctx == NULL) {
@@ -720,26 +823,26 @@ static void sigpipe_restore(sigpipe_guard_t* guard)
 #endif
 }
 
-/* The handshake, by a deadline: to_connect seconds from now, where the
+/* The handshake, by a deadline: to_handshake seconds from now, where the
    receive and send timeouts alone bound each wait for the server, and not how
    many there are, so that a server that says nothing with no receive timeout,
    or a little at a time, would keep connect from returning. The socket
    doesn't block meanwhile, and blocks again after. What SSL_connect()
    returned, last: on a wait that ran out, less than 1, with
    SSL_ERROR_WANT_READ or SSL_ERROR_WANT_WRITE for SSL_get_error(), as a
-   blocking socket's timeout leaves it. With to_connect of 0, as it was: one
+   blocking socket's timeout leaves it. With to_handshake of 0, as it was: one
    call, on the blocking socket. */
 static int handshake(SSL* ssl, int sock, unsigned int to_recv, unsigned int to_send,
-        unsigned int to_connect)
+        unsigned int to_handshake)
 {
-    if (to_connect == 0) {
+    if (to_handshake == 0) {
         return SSL_connect(ssl);
     }
     int flags = fcntl(sock, F_GETFL, 0);
     if (flags < 0 || fcntl(sock, F_SETFL, flags | O_NONBLOCK) != 0) {
         return SSL_connect(ssl);
     }
-    const int64_t deadline_ms = monotonic_ms() + (int64_t)to_connect * 1000;
+    const int64_t deadline_ms = monotonic_ms() + (int64_t)to_handshake * 1000;
     int ret;
     for (;;) {
         ret = SSL_connect(ssl);
@@ -809,6 +912,39 @@ void ebisu_openssl_socket_init(
     ctx->to_recv = to_recv;
     ctx->to_send = to_send;
     ctx->to_connect = to_send;
+}
+
+bool ebisu_openssl_socket_init_options(ebisu_openssl_socket_t* sock, ebisu_openssl_tls_t* tls,
+        const ebisu_socket_options_t* options)
+{
+    ebisu_openssl_socket_init(sock, options->to_recv, options->to_send);
+    if (options->to_connect > 0) {
+        sock->to_connect = options->to_connect;
+    }
+    sock->logger = options->logger;
+    sock->keepalive_idle = options->keepalive_idle;
+    sock->keepalive_interval = options->keepalive_interval;
+    sock->keepalive_count = options->keepalive_count;
+    sock->nodelay = options->nodelay;
+    sock->setup = options->setup;
+    sock->setup_userdata = options->setup_userdata;
+    sock->tls = tls;
+    sock->clock = tls->clock;
+    sock->to_handshake = tls->to_handshake;
+    return takes_keepalive(options);
+}
+
+void ebisu_openssl_socket_set_handshake_timeout(ebisu_openssl_socket_t* sock,
+        unsigned int seconds)
+{
+    sock->to_handshake = seconds;
+}
+
+void ebisu_openssl_socket_set_setup(ebisu_openssl_socket_t* sock, ebisu_socket_setup_t setup,
+        void* userdata)
+{
+    sock->setup = setup;
+    sock->setup_userdata = userdata;
 }
 
 void ebisu_openssl_socket_set_connect_timeout(ebisu_openssl_socket_t* sock, unsigned int seconds)
@@ -921,8 +1057,8 @@ static ebisu_sock_code_t
 
     ebisu_sock_error_t error = EBISU_SOCK_ERROR_OTHER;
     long detail = 0;
-    sock = connect_to_host(host, port, ctx->to_connect, ctx->logger, NULL, NULL, &error,
-            &detail, ctx->last_address, &ctx->last_address_size);
+    sock = connect_to_host(host, port, ctx->to_connect, ctx->logger, ctx->setup,
+            ctx->setup_userdata, &error, &detail, ctx->last_address, &ctx->last_address_size);
     if (sock < 0) {
         return fail_with(ctx, error, detail);
     }
@@ -1019,6 +1155,22 @@ static ebisu_sock_code_t
     ctx->port = port;
     offer_session(ssl, host, port);
 
+    if (ctx->setup != NULL) {
+        ebisu_socket_setup_info_t info;
+        info.stage = EBISU_SOCKET_STAGE_TLS;
+        info.host = host;
+        info.port = port;
+        info.native = ssl;
+        info.address = NULL;
+        info.address_size = 0;
+        if (!ctx->setup(&info, ctx->setup_userdata)) {
+            log_to(ctx->logger, EBISU_LOG_ERROR, "the setup refused the connection to %s.",
+                    host);
+            error = EBISU_SOCK_ERROR_SETUP;
+            goto fail;
+        }
+    }
+
     clear_errors();
     first_record_t first;
     memset(&first, 0, sizeof(first));
@@ -1026,7 +1178,8 @@ static ebisu_sock_code_t
     SSL_set_msg_callback_arg(ssl, &first);
     sigpipe_guard_t guard;
     sigpipe_block(&guard);
-    ret = handshake(ssl, sock, ctx->to_recv, ctx->to_send, ctx->to_connect);
+    ret = handshake(ssl, sock, ctx->to_recv, ctx->to_send,
+            ctx->to_handshake > 0 ? ctx->to_handshake : ctx->to_connect);
     sigpipe_restore(&guard);
     SSL_set_msg_callback(ssl, NULL);
     SSL_set_msg_callback_arg(ssl, NULL);

@@ -17,6 +17,7 @@
 #include <ebisu_clock.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 #include <ebisu_system.h>
 
 #include <polarssl/ssl.h>
@@ -123,6 +124,13 @@ typedef struct ebisu_polarssl_tls_t {
     int _suites[EBISU_POLARSSL_SUITES_MAX + 1];
     EBISU_POLARSSL_SETUP _setup; /**< \private */
     void* _setup_userdata; /**< \private */
+    /** \private What ebisu_polarssl_tls_init_options() was given for its
+     * sockets, for ebisu_polarssl_socket_init_options() to set them up with. */
+    ebisu_clock_t* _clock;
+    ebisu_system_t* _system; /**< \private */
+    unsigned int _to_handshake; /**< \private */
+    unsigned int _session_lifetime; /**< \private */
+    bool _resume; /**< \private */
 #if EBISU_POLARSSL_SETS_RNG
     entropy_context _entropy; /**< \private */
     ctr_drbg_context _drbg; /**< \private */
@@ -153,6 +161,33 @@ typedef struct ebisu_polarssl_tls_t {
  */
 bool ebisu_polarssl_tls_init(ebisu_polarssl_tls_t* tls, const unsigned char* ca, size_t ca_size,
         int* out_error);
+
+/**
+ * \brief Sets up a TLS configuration from options.
+ *
+ * As ebisu_polarssl_tls_init(), with the CA certificates of ca, or of ca_file,
+ * read with x509_crt_parse_file(), and then ebisu_polarssl_tls_set_verify()
+ * with verify and pin. It keeps the clock, to_handshake, resumption and
+ * session_lifetime, and the system that times them, for the sockets
+ * ebisu_polarssl_socket_init_options() sets up with it.
+ *
+ * Refused: ca with ca_file; ca_file where PolarSSL is built without
+ * POLARSSL_FS_IO; neither, with EBISU_TLS_VERIFY_FULL or
+ * EBISU_TLS_VERIFY_CHAIN, as PolarSSL has no system's CA certificates;
+ * EBISU_TLS_VERIFY_PIN without a pin, and a verify or resumption that isn't
+ * one; EBISU_TLS_RESUMPTION_ON without EBISU_TLS_RESUME, or without a system
+ * with monotonic_ms, and to_handshake without one either.
+ *
+ * \param [out] tls The configuration.
+ * \param [in] options The options, which aren't kept.
+ * \param [out] out_error PolarSSL's error when it fails for PolarSSL, as for
+ * ebisu_polarssl_tls_init(), and 0 when it doesn't, or refused an option.
+ * NULL for none.
+ * \return Whether it did. If not, the configuration holds nothing to free,
+ * and a refused option is said to the options' logger.
+ */
+bool ebisu_polarssl_tls_init_options(ebisu_polarssl_tls_t* tls,
+        const ebisu_tls_options_t* options, int* out_error);
 
 /**
  * \brief Sets the application's settings for each connection.
@@ -298,10 +333,16 @@ typedef struct ebisu_polarssl_socket_t {
      * for last_error, and more of it. */
     ebisu_sock_error_t _error;
     long _error_detail; /**< \private */
+    /** \private What ebisu_polarssl_socket_set_setup() sets. */
+    ebisu_socket_setup_t _setup;
+    void* _setup_userdata; /**< \private */
 #if defined(EBISU_TLS_RESUME)
     /** \private The system whose monotonic_ms times the sessions kept, set
      * by ebisu_polarssl_socket_set_session_resume(), or NULL to keep none. */
     ebisu_system_t* _resume_system;
+    /** \private How long a session is offered after the full handshake that
+     * checked the server's certificate, in milliseconds. */
+    uint64_t _session_lifetime_ms;
     /** \private The session of the last connection, offered to the next to
      * the same host and port, and whether there is one. */
     ssl_session _session;
@@ -338,6 +379,45 @@ void ebisu_polarssl_socket_init(
         ebisu_polarssl_socket_t* sock,
         ebisu_socket_t* transport,
         ebisu_polarssl_tls_t* tls);
+
+/**
+ * \brief Clears the socket, sets it up with the options and the configuration,
+ * over the socket under it, and makes base a socket of it.
+ *
+ * As ebisu_mbedtls_socket_init_options() does for the mbedTLS port: the
+ * options' logger and setup, and the clock, the handshake's bound and session
+ * resumption tls was set up with by ebisu_polarssl_tls_init_options(). The
+ * options' timeouts and TCP options are the socket under it's, set up with the
+ * same options, which calls the setup at EBISU_SOCKET_STAGE_TCP, and this one
+ * at EBISU_SOCKET_STAGE_TLS.
+ *
+ * \param [out] sock The socket.
+ * \param [in] transport The socket under it, which has to outlive it, and
+ * isn't used by anything else meanwhile.
+ * \param [in] tls The configuration, set up with
+ * ebisu_polarssl_tls_init_options(), which has to outlive the socket.
+ * \param [in] options The options, which are copied.
+ * \return true: it refuses none of them.
+ */
+bool ebisu_polarssl_socket_init_options(ebisu_polarssl_socket_t* sock,
+        ebisu_socket_t* transport, ebisu_polarssl_tls_t* tls,
+        const ebisu_socket_options_t* options);
+
+/**
+ * \brief Sets what sets each connection up with what the configuration
+ * doesn't have.
+ *
+ * It is called at EBISU_SOCKET_STAGE_TLS, with the connection's ssl_context*,
+ * set up and before the handshake, once the socket under it has connected, and
+ * after the configuration's setup, EBISU_POLARSSL_SETUP, if any. See
+ * ebisu_socket_setup_t.
+ *
+ * \param [out] sock The socket.
+ * \param [in] setup The callback, or NULL, as the socket starts, for none.
+ * \param [in] userdata What setup is given.
+ */
+void ebisu_polarssl_socket_set_setup(ebisu_polarssl_socket_t* sock, ebisu_socket_setup_t setup,
+        void* userdata);
 
 /**
  * \brief Sets how long the TLS handshake may take.
@@ -435,6 +515,17 @@ void ebisu_polarssl_socket_set_logger(ebisu_polarssl_socket_t* sock, ebisu_logge
  */
 void ebisu_polarssl_socket_set_session_resume(ebisu_polarssl_socket_t* sock,
         ebisu_system_t* system);
+
+/**
+ * \brief Sets how long a session is offered, in a build with EBISU_TLS_RESUME.
+ *
+ * As ebisu_mbedtls_socket_set_session_lifetime() does for the mbedTLS port.
+ *
+ * \param [in,out] sock The socket.
+ * \param [in] seconds How long, or 0, as the socket starts, for an hour.
+ */
+void ebisu_polarssl_socket_set_session_lifetime(ebisu_polarssl_socket_t* sock,
+        unsigned int seconds);
 #endif
 
 /**

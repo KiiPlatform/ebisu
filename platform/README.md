@@ -714,6 +714,66 @@ ports set their own options once connected, over any of the same the callback
 set. Each socket has a setter for it too, such as
 `ebisu_posix_tcp_socket_set_setup()`.
 
+### TLS from options
+
+A TLS port's configuration, which its sockets share, takes core's
+`ebisu_tls_options_t` likewise: how the server's certificate is checked, and
+its pin; the CA certificates, in memory, PEM or DER, or in a file, or the
+system's without either; whether connections resume sessions, and for how
+long; the clock; how long the handshake may take; and the system that times
+the handshake and the sessions, for the ports that time them themselves. Its
+sockets are then set up from it and from their own `ebisu_socket_options_t`:
+
+```c
+    ebisu_tls_options_t tls_options;
+    ebisu_tls_options_init(&tls_options);
+    tls_options.ca_file = "/etc/ssl/certs/ca-certificates.crt";
+    tls_options.resumption = EBISU_TLS_RESUMPTION_ON;
+    tls_options.session_lifetime = 600;
+    tls_options.logger = logger;
+    ebisu_openssl_tls_t tls;
+    if (!ebisu_openssl_tls_init_options(&tls, &tls_options, NULL)) {
+        /* The logger says which option the port can't take. */
+    }
+    ebisu_openssl_socket_t http;
+    ebisu_openssl_socket_init_options(&http, &tls, &options);
+```
+
+mbedTLS's and PolarSSL's sockets go over another, which is set up from the
+same socket options, and theirs takes the configuration and the socket under
+it: `ebisu_mbedtls_socket_init_options(&sock, &tcp.base, &tls, &options)`.
+Schannel has no configuration of its own, its credentials and root store being
+the system's, and `ebisu_schannel_tls_t` holds what its sockets are set up
+with all the same. What each refuses:
+
+| Configuration | Refuses |
+|---|---|
+| `ebisu_openssl_tls_init_options()` | `ca` with `ca_file`; `EBISU_TLS_VERIFY_PIN` without a pin |
+| `ebisu_mbedtls_tls_init_options()`, `ebisu_polarssl_tls_init_options()` | `ca` with `ca_file`; `ca_file` without the library's `FS_IO`; neither, to check a chain, as the library has no system's CA certificates; `EBISU_TLS_RESUMPTION_ON` without `EBISU_TLS_RESUME`; it and `to_handshake` without a `system` |
+| `ebisu_schannel_tls_init_options()` | `ca` and `ca_file`, as it checks against the Windows root store; `resumption` but the default, as the session cache is Windows'; `EBISU_TLS_VERIFY_PIN` without a pin |
+
+`to_handshake` left 0 is the port's default: the connect timeout's for
+OpenSSL and Schannel, which have a setter for one of its own,
+`ebisu_openssl_socket_set_handshake_timeout()` and
+`ebisu_schannel_socket_set_handshake_timeout()`, and for mbedTLS and PolarSSL
+none but each wait's.
+
+The setup callback is called at `EBISU_SOCKET_STAGE_TLS` too, once the TCP
+connection is made and before the handshake, with the TLS library's object for
+the connection, which the port has set up already, for what the configuration
+doesn't have, such as ALPN, the cipher suites or the lowest version:
+
+| Socket | `native` at `EBISU_SOCKET_STAGE_TLS` |
+|---|---|
+| `ebisu_openssl_socket_t` | the `SSL*` |
+| `ebisu_mbedtls_socket_t` | the `mbedtls_ssl_context*` |
+| `ebisu_polarssl_socket_t` | the `ssl_context*` |
+| `ebisu_schannel_socket_t` | the `CredHandle*` the handshake is made with, which the callback may point at credentials of its own |
+
+What every connection of an OpenSSL configuration shares is set on its
+`SSL_CTX`, which `ebisu_openssl_tls_ssl_ctx()` gives, as
+`ebisu_mbedtls_tls_config()` gives mbedTLS's.
+
 ## Loggers
 
 `ebisu_loggers.h`, library `ebisu_loggers`, built on POSIX and on Windows, has

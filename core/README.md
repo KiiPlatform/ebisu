@@ -32,8 +32,11 @@ set on.
   socket's timeouts, keepalive, `TCP_NODELAY`, logger and setup callback, the
   same for every port's. Each port's socket of plain TCP takes them whole, with
   `ebisu_posix_tcp_socket_init_options()` and its like, and refuses what it
-  can't do. The setup callback is given the port's own socket before each
-  connection, for what the options don't have.
+  can't do. A TLS port's configuration takes `ebisu_tls_options_t` so too: the
+  certificate check, the CA certificates, session resumption, the clock and the
+  handshake's time. The setup callback is given the port's own socket before
+  each connection, and the TLS library's object before each handshake, for what
+  the options don't have.
 - **HTTP clients** (`ebisu_http.h`): `ebisu_http_t` performs a request it is
   given whole, its method, host, port, path, headers and body, and hands its
   response to callbacks: the status as each response starts, interim ones

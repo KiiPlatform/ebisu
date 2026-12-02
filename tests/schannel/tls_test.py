@@ -993,6 +993,51 @@ def run_tests(t, d):
             result_code(steps, 1) == ('connect', 'FAIL') and 900 <= connect_ms(steps, 1) <= 4000 and
             last_error(steps, 1)[0] == 'TIMEOUT', out)
 
+    # ebisu_schannel_socket_set_handshake_timeout(): in place of the connect
+    # timeout, which bounds the handshake unless it is set.
+    silent = Server(silent=True)
+    out, steps = t.run(silent.port, 0, 'to_connect:30', 'handshake:1', 'connect', 'close')
+    t.check('silent server, handshake timeout: connect FAILs at it, not the connect timeout, %s ms' % connect_ms(steps, 2),
+            result_code(steps, 2) == ('connect', 'FAIL') and 900 <= connect_ms(steps, 2) <= 4000 and
+            last_error(steps, 2)[0] == 'TIMEOUT', out)
+
+    # ebisu_schannel_tls_init_options() and ebisu_schannel_socket_init_options():
+    # the verification of the TLS options, and the socket's own options.
+    wrongname = Server(os.path.join(d, 'wrongname.pem'), os.path.join(d, 'wrongname.key'))
+    out, steps = t.run(wrongname.port, 10, 'fromoptions:chain', 'connect', 'options', 'close',
+                       'fromoptions:full', 'connect', 'close')
+    t.check('from options: the chain alone, as the TLS options say, and keepalive and TCP_NODELAY',
+            step(steps, 0) == ('fromoptions', 'OK') and result_code(steps, 1) == ('connect', 'OK') and
+            step(steps, 2) == ('options', 'keepalive=1 idle=30 interval=5 count=4 nodelay=1') and
+            'LOG warning' not in out, out)
+    t.check('from options: in full, as the TLS options say',
+            step(steps, 4) == ('fromoptions', 'OK') and result_code(steps, 5) == ('connect', 'FAIL') and
+            last_error(steps, 5)[0] == 'VERIFY', out)
+    for what in ('ca', 'ca_file', 'resumption', 'pin'):
+        out, steps = t.run(port, 10, 'refuse:' + what)
+        t.check('from options: %s refused, and said' % what,
+                step(steps, 0) == ('refuse', 'OK') and
+                ("LOG error the port can't take the option %s." % what) in out, out)
+
+    # ebisu_schannel_socket_set_setup(): at the TCP stage with the SOCKET, for
+    # each address tried, then at the TLS stage with the credentials; a
+    # refusal at either fails the connect with SETUP.
+    out, steps = t.run(port, 10, 'setup:1,1', 'connect', 'send:echo hello\\n', 'recv:100', 'close')
+    tcp_line = 'SETUP tcp host=localhost port=%d native=1 address=1' % port
+    tls_line = 'SETUP tls host=localhost port=%d native=1 address=0' % port
+    t.check('setup: the socket, then the credentials, and the connection made',
+            result_code(steps, 1) == ('connect', 'OK') and tcp_line in out and tls_line in out and
+            out.rindex(tcp_line) < out.index(tls_line) and recv_result(steps, 3)[::4] == ('OK', 'hello\\n'), out)
+    out, steps = t.run(port, 10, 'setup:0,1', 'connect', 'close')
+    t.check('setup: refused at the TCP stage, with SETUP, and no TLS stage',
+            result_code(steps, 1) == ('connect', 'FAIL') and last_error(steps, 1) == ('SETUP', '0') and
+            out.count('SETUP tcp ') == 1 and 'SETUP tls ' not in out and
+            'LOG error the setup refused the connection to localhost.' in out, out)
+    out, steps = t.run(port, 10, 'setup:1,0', 'connect', 'close')
+    t.check('setup: refused at the TLS stage, with SETUP',
+            result_code(steps, 1) == ('connect', 'FAIL') and last_error(steps, 1) == ('SETUP', '0') and
+            tls_line in out and 'LOG error the setup refused the connection to localhost.' in out, out)
+
     closed = socket.socket()
     closed.bind(('127.0.0.1', 0))
     closed_port = closed.getsockname()[1]
