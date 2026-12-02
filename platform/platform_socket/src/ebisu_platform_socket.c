@@ -1,0 +1,107 @@
+#include "ebisu_platform_socket.h"
+
+#include <stddef.h>
+
+ebisu_socket_t* ebisu_platform_tcp_socket_init(ebisu_platform_tcp_socket_t* sock,
+        const ebisu_socket_options_t* options)
+{
+#if defined(EBISU_PLATFORM_TCP_POSIX)
+    bool taken = ebisu_posix_tcp_socket_init_options(sock, options);
+#elif defined(EBISU_PLATFORM_TCP_WIN32)
+    bool taken = ebisu_win32_tcp_socket_init_options(sock, options);
+#elif defined(EBISU_PLATFORM_TCP_LWIP)
+    bool taken = ebisu_lwip_tcp_socket_init_options(sock, options);
+#else
+    bool taken = ebisu_freertos_tcp_socket_init_options(sock, options);
+#endif
+    return taken ? &sock->base : NULL;
+}
+
+#if !defined(EBISU_PLATFORM_TLS_NONE)
+
+bool ebisu_platform_tls_init(ebisu_platform_tls_t* tls, const ebisu_tls_options_t* options,
+        long* out_error)
+{
+#if defined(EBISU_PLATFORM_TLS_OPENSSL)
+    unsigned long error = 0;
+    bool done = ebisu_openssl_tls_init_options(tls, options, &error);
+#elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
+    long error = 0;
+    bool done = ebisu_schannel_tls_init_options(tls, options);
+#elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
+    int error = 0;
+    bool done = ebisu_mbedtls_tls_init_options(tls, options, &error);
+#else
+    int error = 0;
+    bool done = ebisu_polarssl_tls_init_options(tls, options, &error);
+#endif
+    if (out_error != NULL) {
+        *out_error = (long)error;
+    }
+    return done;
+}
+
+void ebisu_platform_tls_free(ebisu_platform_tls_t* tls)
+{
+#if defined(EBISU_PLATFORM_TLS_OPENSSL)
+    ebisu_openssl_tls_free(tls);
+#elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
+    /* It holds nothing. */
+    (void)tls;
+#elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
+    ebisu_mbedtls_tls_free(tls);
+#else
+    ebisu_polarssl_tls_free(tls);
+#endif
+}
+
+ebisu_socket_t* ebisu_platform_tls_socket_init(ebisu_platform_tls_socket_t* sock,
+        ebisu_platform_tls_t* tls, const ebisu_socket_options_t* options)
+{
+#if defined(EBISU_PLATFORM_TLS_OPENSSL)
+    bool taken = ebisu_openssl_socket_init_options(&sock->tls, tls, options);
+#elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
+    bool taken = ebisu_schannel_socket_init_options(&sock->tls, tls, options);
+#else
+    /* The socket under it takes the timeouts, the TCP options and the TCP
+       stage of the setup; the TLS socket, the logger and the TLS stage. */
+    ebisu_socket_t* transport = ebisu_platform_tcp_socket_init(&sock->tcp, options);
+#if defined(EBISU_PLATFORM_TLS_MBEDTLS)
+    bool taken = transport != NULL &&
+        ebisu_mbedtls_socket_init_options(&sock->tls, &sock->tcp.base, tls, options);
+#else
+    bool taken = transport != NULL &&
+        ebisu_polarssl_socket_init_options(&sock->tls, &sock->tcp.base, tls, options);
+#endif
+#endif
+    return taken ? &sock->tls.base : NULL;
+}
+
+const char* ebisu_platform_tls_socket_get_protocol(const ebisu_platform_tls_socket_t* sock)
+{
+#if defined(EBISU_PLATFORM_TLS_OPENSSL)
+    return ebisu_openssl_socket_get_protocol(&sock->tls);
+#elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
+    return ebisu_schannel_socket_get_protocol(&sock->tls);
+#elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
+    return ebisu_mbedtls_socket_get_protocol(&sock->tls);
+#else
+    return ebisu_polarssl_socket_get_protocol(&sock->tls);
+#endif
+}
+
+const char* ebisu_platform_tls_socket_get_cipher(const ebisu_platform_tls_socket_t* sock)
+{
+#if defined(EBISU_PLATFORM_TLS_OPENSSL)
+    return ebisu_openssl_socket_get_cipher(&sock->tls);
+#elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
+    return ebisu_schannel_socket_get_cipher(&sock->tls);
+#elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
+    return ebisu_mbedtls_socket_get_cipher(&sock->tls);
+#else
+    return ebisu_polarssl_socket_get_cipher(&sock->tls);
+#endif
+}
+
+#endif /* !EBISU_PLATFORM_TLS_NONE */
+/* vim:set ts=4 sts=4 sw=4 et fenc=UTF-8 ff=unix: */

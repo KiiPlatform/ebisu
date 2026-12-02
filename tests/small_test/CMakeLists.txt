@@ -258,6 +258,17 @@ if(small_test_tcp_socket_port)
         LINK ${small_test_tcp_socket_port} ebisu_core_objs Threads::Threads)
 endif()
 
+# platform's sockets of the ports this build picked, ebisu_platform_socket.h:
+# set up as the ports' init calls set them up, and taking what their macros
+# say, as the ports do.
+if(TARGET ebisu_platform_socket)
+    ebisu_add_test_suite(small_test_platform_socket
+        LABEL small
+        WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
+        SOURCES platform_socket/platform_socket_test.cpp
+        LINK ebisu_platform_socket ebisu_core_objs Threads::Threads)
+endif()
+
 # What every HTTP client does, as core's ebisu_http.h has it: khc, platform's
 # client over libcurl where libcurl is, and on Windows platform's client over
 # WinHTTP, against an HTTP server of the test's own on the loopback, over POSIX

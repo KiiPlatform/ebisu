@@ -374,7 +374,8 @@ jobs:
   # tests/mbedtls/install_mbedtls.sh does, and 2.4.0 again without CTR_DRBG and
   # entropy, as some of vendors' SDKs configure it, where the tests give TLS
   # its random generator. Built with -DEBISU_TLS_RESUME=ON, so that they test
-  # session resumption too. The build job runs them against Ubuntu's, without
+  # session resumption too, and with the port for ebisu_platform_socket's TLS,
+  # whose suite runs over it. The build job runs them against Ubuntu's, without
   # it, as by default.
   mbedtls-port:
     name: mbedtls port (${{ matrix.mbedtls }}${{ matrix.variant && format(', {0}', matrix.variant) || '' }}, valgrind)
@@ -413,12 +414,12 @@ jobs:
       - name: mbedTLS ${{ matrix.mbedtls }} ${{ matrix.variant }}
         run: EBISU_DOWNLOADS="$HOME/ebisu-downloads" tests/mbedtls/install_mbedtls.sh ${{ matrix.mbedtls }} "$RUNNER_TEMP/mbedtls" ${{ matrix.variant }}
       - name: configure
-        run: cmake --preset debug -DEBISU_TEST_JUNIT=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/mbedtls" -DEBISU_TLS_RESUME=ON
+        run: cmake --preset debug -DEBISU_TEST_JUNIT=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/mbedtls" -DEBISU_TLS_RESUME=ON -DEBISU_PLATFORM_TLS=mbedtls
       - name: build
-        run: cmake --build --preset debug --target small_test_mbedtls small_test_socket_contract_mbedtls --parallel "$(nproc)"
+        run: cmake --build --preset debug --target small_test_mbedtls small_test_socket_contract_mbedtls small_test_platform_socket --parallel "$(nproc)"
       # As the build job's small tests: see there for --test-dir.
       - name: test (valgrind)
-        run: ctest --preset small --test-dir build/debug -R '^small_test_(mbedtls|socket_contract_mbedtls)$' -T memcheck
+        run: ctest --preset small --test-dir build/debug -R '^small_test_(mbedtls|socket_contract_mbedtls|platform_socket)$' -T memcheck
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         if: success() || failure() # always run even if the previous step fails
@@ -431,7 +432,8 @@ jobs:
   # API, and 1.3.8 without CTR_DRBG and entropy, and without GCM and CCM, where
   # no cipher suite has authenticated encryption, under valgrind. Built with
   # -DEBISU_TLS_RESUME=ON, as the mbedTLS port's are, so that they test
-  # session resumption too.
+  # session resumption too, and with the port for ebisu_platform_socket's TLS,
+  # whose suite runs over it.
   polarssl-port:
     name: polarssl port (${{ matrix.polarssl }}${{ matrix.variant && format(', {0}', matrix.variant) || '' }}, valgrind)
     runs-on: ubuntu-latest
@@ -469,12 +471,12 @@ jobs:
       - name: PolarSSL ${{ matrix.polarssl }} ${{ matrix.variant }}
         run: EBISU_DOWNLOADS="$HOME/ebisu-downloads" tests/polarssl/install_polarssl.sh ${{ matrix.polarssl }} "$RUNNER_TEMP/polarssl" ${{ matrix.variant }}
       - name: configure
-        run: cmake --preset debug -DEBISU_TEST_JUNIT=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/polarssl" -DEBISU_TLS_RESUME=ON
+        run: cmake --preset debug -DEBISU_TEST_JUNIT=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/polarssl" -DEBISU_TLS_RESUME=ON -DEBISU_PLATFORM_TLS=polarssl
       - name: build
-        run: cmake --build --preset debug --target small_test_polarssl small_test_socket_contract_polarssl --parallel "$(nproc)"
+        run: cmake --build --preset debug --target small_test_polarssl small_test_socket_contract_polarssl small_test_platform_socket --parallel "$(nproc)"
       # As the build job's small tests: see there for --test-dir.
       - name: test (valgrind)
-        run: ctest --preset small --test-dir build/debug -R '^small_test_(polarssl|socket_contract_polarssl)$' -T memcheck
+        run: ctest --preset small --test-dir build/debug -R '^small_test_(polarssl|socket_contract_polarssl|platform_socket)$' -T memcheck
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         if: success() || failure() # always run even if the previous step fails

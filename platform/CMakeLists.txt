@@ -293,3 +293,81 @@ set_target_properties(ebisu_dns_probe PROPERTIES EXPORT_NAME dns_probe)
 install(TARGETS ebisu_dns_probe EXPORT ebisu-targets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+# The platform's sockets, plain TCP and TLS, of a TCP port and a TLS port
+# picked here, set up from options: ebisu_platform_socket.h, for code that
+# names no port. Each is one this build has: EBISU_PLATFORM_TCP, posix, win32,
+# lwip or freertos_tcp, and EBISU_PLATFORM_TLS, openssl, schannel, mbedtls,
+# polarssl or none. Left empty, the TCP port is the one built, if only one is,
+# and the TLS port Schannel on Windows, or else the first built of OpenSSL,
+# mbedTLS and PolarSSL, or none. Without a TCP port to pick, there is no
+# library, and a message says why.
+set(EBISU_PLATFORM_TCP "" CACHE STRING
+    "The TCP port of ebisu_platform_socket: posix, win32, lwip or freertos_tcp, or empty for the one built")
+set(EBISU_PLATFORM_TLS "" CACHE STRING
+    "The TLS port of ebisu_platform_socket: openssl, schannel, mbedtls, polarssl or none, or empty for the one built")
+set(platform_tcp "${EBISU_PLATFORM_TCP}")
+if(NOT platform_tcp)
+    set(built "")
+    foreach(port posix win32 lwip freertos_tcp)
+        if(TARGET ebisu_${port})
+            list(APPEND built ${port})
+        endif()
+    endforeach()
+    list(LENGTH built count)
+    if(count EQUAL 1)
+        set(platform_tcp ${built})
+    elseif(count GREATER 1)
+        message(STATUS "ebisu_platform_socket: not built: EBISU_PLATFORM_TCP picks one of ${built}")
+    endif()
+elseif(NOT TARGET ebisu_${platform_tcp})
+    message(FATAL_ERROR "EBISU_PLATFORM_TCP is ${platform_tcp}, which this build hasn't")
+endif()
+set(platform_tls "${EBISU_PLATFORM_TLS}")
+if(NOT platform_tls)
+    set(platform_tls none)
+    foreach(port schannel openssl mbedtls polarssl)
+        if(TARGET ebisu_${port})
+            set(platform_tls ${port})
+            break()
+        endif()
+    endforeach()
+elseif(NOT platform_tls STREQUAL "none" AND NOT TARGET ebisu_${platform_tls})
+    message(FATAL_ERROR "EBISU_PLATFORM_TLS is ${platform_tls}, which this build hasn't")
+endif()
+if(platform_tcp)
+    string(TOUPPER ${platform_tcp} EBISU_PLATFORM_TCP_MACRO)
+    string(TOUPPER ${platform_tls} EBISU_PLATFORM_TLS_MACRO)
+    configure_file(platform_socket/ebisu_platform_socket_ports.h.in
+        ${CMAKE_CURRENT_BINARY_DIR}/platform_socket/include/ebisu_platform_socket_ports.h @ONLY)
+    add_library(ebisu_platform_socket STATIC platform_socket/src/ebisu_platform_socket.c)
+    target_include_directories(ebisu_platform_socket
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/platform_socket/include>
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/platform_socket/include>)
+    target_link_libraries(ebisu_platform_socket PUBLIC ebisu_core ebisu_${platform_tcp})
+    if(platform_tcp STREQUAL "lwip")
+        # lwIP's headers, as its targets take them, for its options, which
+        # say what the lwIP port takes: unlike ebisu_lwip.h, the platform's
+        # header reads them.
+        target_include_directories(ebisu_platform_socket SYSTEM PUBLIC ${LWIP_INCLUDE_DIRS})
+        target_compile_definitions(ebisu_platform_socket PUBLIC ${LWIP_DEFINITIONS})
+    endif()
+    if(NOT platform_tls STREQUAL "none")
+        target_link_libraries(ebisu_platform_socket PUBLIC ebisu_${platform_tls})
+    endif()
+    ebisu_configure_target(ebisu_platform_socket)
+    message(STATUS "ebisu_platform_socket: ${platform_tcp} and ${platform_tls}")
+    # Installed with its ports, where they are: those of POSIX and Windows.
+    set(installed posix win32 openssl schannel none)
+    if(platform_tcp IN_LIST installed AND platform_tls IN_LIST installed)
+        install(FILES platform_socket/include/ebisu_platform_socket.h
+            ${CMAKE_CURRENT_BINARY_DIR}/platform_socket/include/ebisu_platform_socket_ports.h
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+        # ebisu::platform_socket in the CMake package.
+        set_target_properties(ebisu_platform_socket PROPERTIES EXPORT_NAME platform_socket)
+        install(TARGETS ebisu_platform_socket EXPORT ebisu-targets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    endif()
+endif()

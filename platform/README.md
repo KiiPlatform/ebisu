@@ -263,6 +263,12 @@ of the application's own, as the
   authentication bypass with optional verification, which the port, which
   requires it, doesn't take the path of. Use the mbedTLS port where mbedTLS
   2.4 or later can be had.
+- **The platform's socket** (`ebisu_platform_socket.h`, library
+  `ebisu_platform_socket`): sockets of plain TCP and of TLS of the ports the
+  build picks, `EBISU_PLATFORM_TCP` and `EBISU_PLATFORM_TLS`, set up from
+  options, for code that names no port, as
+  [the platform's socket, picked at build time](#platform_socket)
+  shows.
 
 The Linux sample uses the POSIX and OpenSSL ports, the Windows sample the Win32
 and Schannel ones, and the FreeRTOS sample the FreeRTOS, FreeRTOS-Plus-TCP and
@@ -773,6 +779,51 @@ doesn't have, such as ALPN, the cipher suites or the lowest version:
 What every connection of an OpenSSL configuration shares is set on its
 `SSL_CTX`, which `ebisu_openssl_tls_ssl_ctx()` gives, as
 `ebisu_mbedtls_tls_config()` gives mbedTLS's.
+
+<a name="platform_socket"></a>
+### The platform's socket, picked at build time
+
+`ebisu_platform_socket.h`, library `ebisu_platform_socket`, has sockets of
+the TCP port and the TLS port the build picks, set up from the options, for
+code that names no port at all. CMake picks them, `EBISU_PLATFORM_TCP`,
+`posix`, `win32`, `lwip` or `freertos_tcp`, and `EBISU_PLATFORM_TLS`,
+`openssl`, `schannel`, `mbedtls`, `polarssl` or `none`, each a port the build
+has. Left empty, the TCP port is the one built, if only one is, and the TLS
+port Schannel on Windows, or else the first built of OpenSSL, mbedTLS and
+PolarSSL; with more than one TCP port and none picked, there is no library,
+and the configure says so.
+
+```c
+    ebisu_platform_tls_t tls;
+    if (!ebisu_platform_tls_init(&tls, &tls_options, NULL)) {
+        /* The logger says which option the port can't take. */
+    }
+    ebisu_platform_tls_socket_t http, mqtt;
+    ebisu_socket_t* http_socket = ebisu_platform_tls_socket_init(&http, &tls, &options);
+    ebisu_socket_t* mqtt_socket = ebisu_platform_tls_socket_init(&mqtt, &tls, &options);
+```
+
+`ebisu_platform_tcp_socket_t`, `ebisu_platform_tls_t` and
+`ebisu_platform_tls_socket_t` are the ports' types, or hold them, in storage
+of the caller's: the TLS socket's `tls` is the TLS port's socket, for its own
+calls, and over mbedTLS and PolarSSL its `tcp` is the socket under it, set up
+from the same options, which calls the setup at `EBISU_SOCKET_STAGE_TCP`. Each
+init call returns the socket for ebisu, or `NULL` if a port refused an option.
+`ebisu_platform_tls_socket_get_protocol()` and `_get_cipher()` say what the
+connection negotiated. What the ports take of the options, macros say, for
+code that asks only what they take:
+
+| Macro | 1 where |
+|---|---|
+| `EBISU_PLATFORM_TCP_KEEPALIVE` | the TCP port sets keepalive's times: but on FreeRTOS-Plus-TCP, lwIP without `LWIP_TCP_KEEPALIVE`, and a system without `TCP_KEEPIDLE` |
+| `EBISU_PLATFORM_TLS_CA_SYSTEM` | the TLS port has the system's CA certificates: OpenSSL's and Schannel's |
+| `EBISU_PLATFORM_TLS_CA_MEMORY` | it takes them in memory: all but Schannel's |
+| `EBISU_PLATFORM_TLS_CA_FILE` | it takes a file of them: OpenSSL's, and mbedTLS's and PolarSSL's with their `FS_IO` |
+| `EBISU_PLATFORM_TLS_RESUMPTION` | it takes `resumption` other than the default: OpenSSL's, and mbedTLS's and PolarSSL's with `EBISU_TLS_RESUME` |
+
+With lwIP, the macros read lwIP's options, from its headers, which the build
+gives the library's users as lwIP's own targets take them. The large tests and
+the broker tests go through these sockets.
 
 ## Loggers
 

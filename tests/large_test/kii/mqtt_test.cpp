@@ -94,7 +94,7 @@ ebisu_sock_code_t cb_connect(ebisu_socket_t* self, const char* host, uint16_t po
 {
     MqttTest* t = test_of(self);
     ++t->connects;
-    return t->sock.base.ops->connect(&t->sock.base, host, port);
+    return t->sock.socket->ops->connect(t->sock.socket, host, port);
 }
 
 ebisu_sock_code_t cb_send(ebisu_socket_t* self, const char* buffer, size_t length,
@@ -105,7 +105,7 @@ ebisu_sock_code_t cb_send(ebisu_socket_t* self, const char* buffer, size_t lengt
     if (length > 0 && (unsigned char)buffer[0] == 0xc0) {
         ++t->pingreqs;
     }
-    return t->sock.base.ops->send(&t->sock.base, buffer, length, out_sent_length);
+    return t->sock.socket->ops->send(t->sock.socket, buffer, length, out_sent_length);
 }
 
 ebisu_sock_code_t cb_recv(ebisu_socket_t* self, char* buffer, size_t length_to_read,
@@ -117,7 +117,7 @@ ebisu_sock_code_t cb_recv(ebisu_socket_t* self, char* buffer, size_t length_to_r
         *out_actual_length = 0;
         return EBISU_SOCK_FAIL;
     }
-    return t->sock.base.ops->recv(&t->sock.base, buffer, length_to_read, out_actual_length);
+    return t->sock.socket->ops->recv(t->sock.socket, buffer, length_to_read, out_actual_length);
 }
 
 bool cb_recv_timed_out(ebisu_socket_t* self)
@@ -126,14 +126,14 @@ bool cb_recv_timed_out(ebisu_socket_t* self)
     if (t->recv_made_to_fail) {
         return false;
     }
-    return t->sock.base.ops->recv_timed_out(&t->sock.base);
+    return t->sock.socket->ops->recv_timed_out(t->sock.socket);
 }
 
 ebisu_sock_code_t cb_close(ebisu_socket_t* self)
 {
     MqttTest* t = test_of(self);
     ++t->closes;
-    return t->sock.base.ops->close(&t->sock.base);
+    return t->sock.socket->ops->close(t->sock.socket);
 }
 
 bool cb_continue(void* task_info, void* userdata)
@@ -238,7 +238,7 @@ struct StopTask {
 void set_up_task(kii_t* kii, MqttTest& t, char* mqtt_buff, size_t mqtt_buff_size)
 {
     ebisu::ltest::init_platform_socket(&t.sock, TO_RECV, TO_SEND);
-    ebisu::ltest::set_platform_socket_clock(&t.sock, ebisu::ltest::test_clock());
+    REQUIRE( t.sock.socket != nullptr );
     static const ebisu_socket_ops_t socket_ops = {
         cb_connect, cb_send, cb_recv, cb_close, cb_recv_timed_out
     };

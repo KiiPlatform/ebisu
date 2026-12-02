@@ -3,16 +3,15 @@
 # Windows itself with --windows, so they have a label of their own, and run
 # with `ctest --preset broker` under it.
 #
-# Over the platform's socket, as the large tests: platform's Schannel port on
-# Windows, with crypt32 for the root store the run's CA is added to, and its
-# OpenSSL port elsewhere.
+# Over the platform's socket, as the large tests, ebisu_platform_socket's:
+# platform's Schannel port on Windows, with crypt32 for the root store the
+# run's CA is added to, and its OpenSSL port elsewhere.
+if(NOT TARGET ebisu_platform_socket)
+    message(FATAL_ERROR "The broker tests need ebisu_platform_socket: see EBISU_PLATFORM_TCP")
+endif()
+set(broker_test_socket_libs ebisu_platform_socket)
 if(WIN32)
-    set(broker_test_socket_libs ebisu_schannel crypt32)
-else()
-    if(NOT TARGET ebisu_openssl)
-        message(FATAL_ERROR "The broker tests need platform's OpenSSL port")
-    endif()
-    set(broker_test_socket_libs ebisu_openssl)
+    list(APPEND broker_test_socket_libs crypt32)
 endif()
 
 ebisu_add_test_suite(broker_test_kii

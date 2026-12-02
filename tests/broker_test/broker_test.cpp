@@ -18,11 +18,9 @@
 #include "catch_amalgamated.hpp"
 #include <kii.h>
 #include <kmqtt.h>
+#include <ebisu_platform_socket.h>
 #ifdef _WIN32
-#include <ebisu_schannel.h>
 #include <wincrypt.h>
-#else
-#include <ebisu_openssl.h>
 #endif
 
 #include <algorithm>
@@ -77,10 +75,15 @@ const Broker& broker()
     return b;
 }
 
-// The platform's socket, trusting the run's CA: platform's Schannel port on
-// Windows, and its OpenSSL port elsewhere.
+// The platform's socket, of ebisu_platform_socket.h, trusting the run's CA:
+// platform's Schannel port on Windows, which trusts the roots of the Windows
+// root store, and its OpenSSL port elsewhere, with a file of the CA.
+struct platform_socket_t {
+    ebisu_platform_tls_socket_t platform;
+    ebisu_socket_t* socket = nullptr;
+};
+
 #ifdef _WIN32
-typedef ebisu_schannel_socket_t platform_socket_t;
 
 // The Schannel port trusts the roots the Windows root store holds, so the
 // run's CA is added to it for the run, and removed afterwards. Only under wine,
@@ -168,39 +171,47 @@ struct Trust {
     }
 };
 
-void init_platform_socket(platform_socket_t* sock, unsigned int to_recv, unsigned int to_send)
-{
-    static Trust t;
-    if (!t.error.empty()) {
-        FAIL( t.error );
-    }
-    ebisu_schannel_socket_init(sock, to_recv, to_send);
-}
-#else
-typedef ebisu_openssl_socket_t platform_socket_t;
+#endif
 
-// The TLS configuration every connection shares.
+// The TLS configuration every connection shares: the CA from its file, where
+// the port takes one, and otherwise the root store's.
 struct Tls {
-    ebisu_openssl_tls_t tls;
+    ebisu_platform_tls_t tls;
     bool ok;
-    Tls() : ok(ebisu_openssl_tls_init(&tls, broker().ca.c_str(), nullptr, nullptr)) {}
+    Tls() {
+        ebisu_tls_options_t options;
+        ebisu_tls_options_init(&options);
+#if EBISU_PLATFORM_TLS_CA_FILE
+        options.ca_file = broker().ca.c_str();
+#endif
+        ok = ebisu_platform_tls_init(&tls, &options, nullptr);
+    }
     ~Tls() {
         if (ok) {
-            ebisu_openssl_tls_free(&tls);
+            ebisu_platform_tls_free(&tls);
         }
     }
 };
 
 void init_platform_socket(platform_socket_t* sock, unsigned int to_recv, unsigned int to_send)
 {
+#ifdef _WIN32
+    static Trust trust;
+    if (!trust.error.empty()) {
+        FAIL( trust.error );
+    }
+#endif
     static Tls t;
     if (!t.ok) {
         FAIL( "the CA's certificate couldn't be loaded" );
     }
-    ebisu_openssl_socket_init(sock, to_recv, to_send);
-    ebisu_openssl_socket_set_tls(sock, &t.tls);
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    options.to_recv = to_recv;
+    options.to_send = to_send;
+    sock->socket = ebisu_platform_tls_socket_init(&sock->platform, &t.tls, &options);
+    REQUIRE( sock->socket != nullptr );
 }
-#endif
 
 // What the test case's topics are under, and its client identifiers start
 // with: named by the time the run started.
@@ -465,7 +476,7 @@ struct Task {
     static ebisu_sock_code_t cb_connect(ebisu_socket_t* self, const char* host, uint16_t port) {
         Task* t = of(self);
         ++t->connects;
-        return t->sock.base.ops->connect(&t->sock.base, host, port);
+        return t->sock.socket->ops->connect(t->sock.socket, host, port);
     }
 
     static ebisu_sock_code_t cb_send(ebisu_socket_t* self, const char* buffer, size_t length,
@@ -494,7 +505,7 @@ struct Task {
                 t->fail_next_recv = true;
             }
         }
-        return t->sock.base.ops->send(&t->sock.base, buffer, length, out_sent_length);
+        return t->sock.socket->ops->send(t->sock.socket, buffer, length, out_sent_length);
     }
 
     static ebisu_sock_code_t cb_recv(ebisu_socket_t* self, char* buffer, size_t length_to_read,
@@ -505,7 +516,7 @@ struct Task {
             *out_actual_length = 0;
             return EBISU_SOCK_FAIL;
         }
-        return t->sock.base.ops->recv(&t->sock.base, buffer, length_to_read, out_actual_length);
+        return t->sock.socket->ops->recv(t->sock.socket, buffer, length_to_read, out_actual_length);
     }
 
     // A receive made to fail is one to make, as a lost connection has a
@@ -515,7 +526,7 @@ struct Task {
         if (t->fail_next_recv) {
             return true;
         }
-        return t->sock.base.ops->recv_wait(&t->sock.base, timeout_ms);
+        return t->sock.socket->ops->recv_wait(t->sock.socket, timeout_ms);
     }
 
     static bool cb_recv_timed_out(ebisu_socket_t* self) {
@@ -523,12 +534,12 @@ struct Task {
         if (t->recv_made_to_fail) {
             return false;
         }
-        return t->sock.base.ops->recv_timed_out(&t->sock.base);
+        return t->sock.socket->ops->recv_timed_out(t->sock.socket);
     }
 
     static ebisu_sock_code_t cb_close(ebisu_socket_t* self) {
         Task* t = of(self);
-        return t->sock.base.ops->close(&t->sock.base);
+        return t->sock.socket->ops->close(t->sock.socket);
     }
 
     static bool cb_continue(void* task_info, void* userdata) {
@@ -599,7 +610,7 @@ struct Client {
 
     ~Client() {
         if (connected) {
-            sock.base.ops->close(&sock.base);
+            sock.socket->ops->close(sock.socket);
         }
     }
 
@@ -622,7 +633,7 @@ struct Client {
         size_t sent = 0;
         while (sent < data.size()) {
             size_t n = 0;
-            if (sock.base.ops->send(&sock.base, data.data() + sent, data.size() - sent, &n) != EBISU_SOCK_OK) {
+            if (sock.socket->ops->send(sock.socket, data.data() + sent, data.size() - sent, &n) != EBISU_SOCK_OK) {
                 return false;
             }
             sent += n;
@@ -634,7 +645,7 @@ struct Client {
         size_t got = 0;
         while (got < length) {
             size_t n = 0;
-            if (sock.base.ops->recv(&sock.base, buffer + got, length - got, &n) != EBISU_SOCK_OK || n == 0) {
+            if (sock.socket->ops->recv(sock.socket, buffer + got, length - got, &n) != EBISU_SOCK_OK || n == 0) {
                 return false;
             }
             got += n;
@@ -646,7 +657,7 @@ struct Client {
     // code, or -1 if there was none.
     int connect(const std::string& client_id) {
         const Broker& b = broker();
-        if (sock.base.ops->connect(&sock.base, b.host.c_str(), b.port) != EBISU_SOCK_OK) {
+        if (sock.socket->ops->connect(sock.socket, b.host.c_str(), b.port) != EBISU_SOCK_OK) {
             return -1;
         }
         connected = true;
@@ -684,7 +695,7 @@ struct Client {
 
     void disconnect() {
         send(std::string("\xe0\x00", 2));
-        sock.base.ops->close(&sock.base);
+        sock.socket->ops->close(sock.socket);
         connected = false;
     }
 };

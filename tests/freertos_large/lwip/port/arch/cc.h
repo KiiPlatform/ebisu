@@ -44,6 +44,9 @@ typedef uintptr_t mem_ptr_t;
 #define LWIP_RAND() ((u32_t)rand())
 
 /* board.c's. */
+#ifdef __cplusplus
+extern "C"
+#endif
 void board_fatal(const char* format, ...) __attribute__((noreturn, format(printf, 1, 2)));
 #define LWIP_PLATFORM_DIAG(x) do { } while (0)
 #define LWIP_PLATFORM_ASSERT(x) board_fatal("lwIP assertion \"%s\" failed at %s:%d", \
