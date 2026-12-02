@@ -85,6 +85,13 @@ typedef enum {
 #endif
 
 /* Says why the operation failing now failed, for last_error. */
+/* How long the handshake may take, in seconds, 0 for no bound: its own
+   timeout, or else the connect timeout. */
+static unsigned int handshake_seconds(const ebisu_schannel_socket_t* ctx)
+{
+    return ctx->to_handshake > 0 ? ctx->to_handshake : ctx->to_connect;
+}
+
 static void set_error(ebisu_schannel_socket_t* ctx, ebisu_sock_error_t error, long detail)
 {
     ctx->error = error;
@@ -161,6 +168,68 @@ void ebisu_schannel_socket_set_connect_timeout(ebisu_schannel_socket_t* sock,
         unsigned int seconds)
 {
     sock->to_connect = seconds;
+}
+
+void ebisu_schannel_socket_set_handshake_timeout(ebisu_schannel_socket_t* sock,
+        unsigned int seconds)
+{
+    sock->to_handshake = seconds;
+}
+
+void ebisu_schannel_socket_set_setup(ebisu_schannel_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata)
+{
+    sock->setup = setup;
+    sock->setup_userdata = userdata;
+}
+
+bool ebisu_schannel_tls_init_options(ebisu_schannel_tls_t* tls,
+        const ebisu_tls_options_t* options)
+{
+    const char* refused = NULL;
+    memset(tls, 0, sizeof(*tls));
+    if (options->ca != NULL) {
+        refused = "ca";
+    } else if (options->ca_file != NULL) {
+        refused = "ca_file";
+    } else if (options->resumption != EBISU_TLS_RESUMPTION_DEFAULT) {
+        refused = "resumption";
+    } else if (options->verify == EBISU_TLS_VERIFY_PIN && options->pin == NULL) {
+        refused = "pin";
+    } else if ((unsigned int)options->verify > EBISU_TLS_VERIFY_NONE) {
+        refused = "verify";
+    }
+    if (refused != NULL) {
+        return refuse(options->logger, refused);
+    }
+    tls->verify = options->verify;
+    if (options->verify == EBISU_TLS_VERIFY_PIN) {
+        memcpy(tls->pin, options->pin, sizeof(tls->pin));
+    }
+    tls->clock = options->clock;
+    tls->to_handshake = options->to_handshake;
+    return true;
+}
+
+bool ebisu_schannel_socket_init_options(ebisu_schannel_socket_t* sock,
+        const ebisu_schannel_tls_t* tls, const ebisu_socket_options_t* options)
+{
+    ebisu_schannel_socket_init(sock, options->to_recv, options->to_send);
+    if (options->to_connect > 0) {
+        sock->to_connect = options->to_connect;
+    }
+    sock->logger = options->logger;
+    sock->keepalive_idle = options->keepalive_idle;
+    sock->keepalive_interval = options->keepalive_interval;
+    sock->keepalive_count = options->keepalive_count;
+    sock->nodelay = options->nodelay;
+    sock->setup = options->setup;
+    sock->setup_userdata = options->setup_userdata;
+    sock->verify = tls->verify;
+    memcpy(sock->pin, tls->pin, sizeof(sock->pin));
+    sock->clock = tls->clock;
+    sock->to_handshake = tls->to_handshake;
+    return takes_keepalive(options);
 }
 
 void ebisu_schannel_socket_set_clock(ebisu_schannel_socket_t* sock, ebisu_clock_t* clock)
@@ -306,8 +375,8 @@ static SOCKET tcp_connect(ebisu_schannel_socket_t* ctx, uint16_t port)
 {
     ebisu_sock_error_t error = EBISU_SOCK_ERROR_OTHER;
     long detail = 0;
-    SOCKET sock = connect_to_host(ctx->host, port, ctx->to_connect, ctx->logger, NULL, NULL,
-            &error, &detail, ctx->last_address, &ctx->last_address_size);
+    SOCKET sock = connect_to_host(ctx->host, port, ctx->to_connect, ctx->logger, ctx->setup,
+            ctx->setup_userdata, &error, &detail, ctx->last_address, &ctx->last_address_size);
     if (sock == INVALID_SOCKET) {
         set_error(ctx, error, detail);
         return INVALID_SOCKET;
@@ -380,7 +449,7 @@ static read_result_t read_some(ebisu_schannel_socket_t* ctx)
     bool bounded = ctx->to_recv > 0;
     ULONGLONG wait_ms = (ULONGLONG)ctx->to_recv * 1000;
     if (ctx->handshaking) {
-        const ULONGLONG limit_ms = (ULONGLONG)ctx->to_connect * 1000;
+        const ULONGLONG limit_ms = (ULONGLONG)handshake_seconds(ctx) * 1000;
         const ULONGLONG gone_ms = GetTickCount64() - ctx->handshake_start_ms;
         const ULONGLONG left_ms = gone_ms >= limit_ms ? 0 : limit_ms - gone_ms;
         if (!bounded || left_ms < wait_ms) {
@@ -890,7 +959,7 @@ static SECURITY_STATUS get_shared_cred(CredHandle* out_cred)
     return status;
 }
 
-static int tls_connect(ebisu_schannel_socket_t* ctx)
+static int tls_connect(ebisu_schannel_socket_t* ctx, uint16_t port)
 {
     SECURITY_STATUS status = get_shared_cred(&ctx->cred);
     if (status != SEC_E_OK) {
@@ -899,6 +968,21 @@ static int tls_connect(ebisu_schannel_socket_t* ctx)
         return -1;
     }
     ctx->has_cred = 1;
+    if (ctx->setup != NULL) {
+        ebisu_socket_setup_info_t info;
+        info.stage = EBISU_SOCKET_STAGE_TLS;
+        info.host = ctx->host;
+        info.port = port;
+        info.native = &ctx->cred;
+        info.address = NULL;
+        info.address_size = 0;
+        if (!ctx->setup(&info, ctx->setup_userdata)) {
+            log_to(ctx->logger, EBISU_LOG_ERROR, "the setup refused the connection to %s.",
+                    ctx->host);
+            set_error(ctx, EBISU_SOCK_ERROR_SETUP, 0);
+            return -1;
+        }
+    }
 
     ctx->recv_buf = (char*)malloc(TLS_MAX_RECORD_SIZE);
     if (ctx->recv_buf == NULL) {
@@ -909,7 +993,7 @@ static int tls_connect(ebisu_schannel_socket_t* ctx)
 
     /* The handshake has the connect timeout too, from here. */
     ctx->handshake_start_ms = GetTickCount64();
-    ctx->handshaking = ctx->to_connect > 0;
+    ctx->handshaking = handshake_seconds(ctx) > 0;
     int shaken = handshake(ctx);
     ctx->handshaking = 0;
     if (shaken != 0) {
@@ -972,7 +1056,7 @@ static ebisu_sock_code_t
         return EBISU_SOCK_FAIL;
     }
     /* Neither khc nor kii closes a connection that failed to open. */
-    if (tls_connect(ctx) != 0) {
+    if (tls_connect(ctx, port) != 0) {
         teardown(ctx);
         return EBISU_SOCK_FAIL;
     }

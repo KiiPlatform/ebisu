@@ -14,6 +14,7 @@
 #include <ebisu_clock.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 
 /* The library is compiled with hidden visibility, so what this header declares
    is exactly what a shared object built with it exports. */
@@ -135,7 +136,48 @@ typedef struct ebisu_schannel_socket_t {
        The next connection tries it first if the host still has it. */
     unsigned char last_address[28]; /**< \private */
     unsigned char last_address_size; /**< \private */
+
+    /* Bounds the handshake, in seconds, or 0 for to_connect's. */
+    unsigned int to_handshake; /**< \private */
+    /* What ebisu_schannel_socket_set_setup() sets. */
+    ebisu_socket_setup_t setup; /**< \private */
+    void* setup_userdata; /**< \private */
 } ebisu_schannel_socket_t;
+
+/**
+ * \brief The TLS settings sockets share: how they check the server's
+ * certificate, their clock, and the handshake's time.
+ *
+ * Schannel's credentials, the CA certificates of the Windows root store and
+ * its session cache are the system's, which every socket shares: this holds
+ * what ebisu_schannel_socket_init_options() sets each socket up with, the
+ * same as a TLS configuration of another port's. Set it up with
+ * ebisu_schannel_tls_init_options(). It holds nothing to free.
+ */
+typedef struct ebisu_schannel_tls_t {
+    ebisu_tls_verify_t verify; /**< \private */
+    unsigned char pin[EBISU_TLS_PIN_SIZE]; /**< \private */
+    ebisu_clock_t* clock; /**< \private */
+    unsigned int to_handshake; /**< \private */
+} ebisu_schannel_tls_t;
+
+/**
+ * \brief Sets up the TLS settings from options.
+ *
+ * It keeps verify and pin, the clock and to_handshake, for the sockets
+ * ebisu_schannel_socket_init_options() sets up with them. Refused: ca and
+ * ca_file, as the socket checks certificates against the Windows root store;
+ * resumption other than EBISU_TLS_RESUMPTION_DEFAULT, as Schannel's session
+ * cache is the system's; EBISU_TLS_VERIFY_PIN without a pin, and a verify that
+ * isn't one. system isn't needed.
+ *
+ * \param [out] tls The settings.
+ * \param [in] options The options, which aren't kept.
+ * \return Whether it took them all: if not, the options' logger says which it
+ * refused.
+ */
+bool ebisu_schannel_tls_init_options(ebisu_schannel_tls_t* tls,
+        const ebisu_tls_options_t* options);
 
 /**
  * \brief Clears the socket, with its timeouts, and makes base a socket of it.
@@ -158,7 +200,9 @@ void ebisu_schannel_socket_init(
  * The host is looked up with GetAddrInfoExW(), and its addresses tried in the
  * order it gives them, IPv6 and IPv4, until one connects. The timeout bounds
  * the lookup, each attempt to connect to an address, and then the TLS
- * handshake, each for as long. The receive timeout bounds each wait for the
+ * handshake, each for as long, unless
+ * ebisu_schannel_socket_set_handshake_timeout() sets the handshake's. The
+ * receive timeout bounds each wait for the
  * server within the handshake too, and not how many there are: by it alone,
  * a server that says nothing to a socket with no receive timeout, or a
  * little at a time, would keep connect from returning. A lookup the timeout
@@ -172,6 +216,55 @@ void ebisu_schannel_socket_init(
  */
 void ebisu_schannel_socket_set_connect_timeout(ebisu_schannel_socket_t* sock,
         unsigned int seconds);
+
+/**
+ * \brief Sets how long the TLS handshake may take, once the TCP connection is
+ * made.
+ *
+ * In place of the connect timeout, which bounds it unless this is set. The
+ * receive timeout bounds each wait within it too.
+ *
+ * \param [out] sock The socket.
+ * \param [in] seconds 0, as the socket starts, for the connect timeout's.
+ */
+void ebisu_schannel_socket_set_handshake_timeout(ebisu_schannel_socket_t* sock,
+        unsigned int seconds);
+
+/**
+ * \brief Sets what sets each connection up with what the setters don't have.
+ *
+ * It is called at EBISU_SOCKET_STAGE_TCP, with the socket's SOCKET, for each
+ * address connected to, and at EBISU_SOCKET_STAGE_TLS, before the handshake,
+ * with the CredHandle* it is made with, which the callback may point at
+ * credentials of its own, such as with SCH_CREDENTIALS's protocol versions or
+ * cipher suites, for that connection: they have to outlive it, and the socket
+ * doesn't free them. See ebisu_socket_setup_t.
+ *
+ * \param [out] sock The socket.
+ * \param [in] setup The callback, or NULL, as the socket starts, for none.
+ * \param [in] userdata What setup is given.
+ */
+void ebisu_schannel_socket_set_setup(ebisu_schannel_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata);
+
+/**
+ * \brief Clears the socket, sets it up with the options and the TLS settings,
+ * and makes base a socket of it.
+ *
+ * As ebisu_schannel_socket_init(), each setter with its option, and the
+ * verification, clock and handshake's bound tls was set up with by
+ * ebisu_schannel_tls_init_options(). Refused, as by
+ * ebisu_win32_tcp_socket_init_options(), where the headers have no way to set
+ * them: keepalive's times.
+ *
+ * \param [out] sock The socket.
+ * \param [in] tls The TLS settings, which are copied.
+ * \param [in] options The options, which are copied.
+ * \return Whether it took them all: if not, the socket isn't to be used, and
+ * the logger says which it refused.
+ */
+bool ebisu_schannel_socket_init_options(ebisu_schannel_socket_t* sock,
+        const ebisu_schannel_tls_t* tls, const ebisu_socket_options_t* options);
 
 /**
  * \brief Sets how the socket's connections check the server's certificate.

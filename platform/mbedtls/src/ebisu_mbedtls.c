@@ -167,6 +167,11 @@ static int tls_init(ebisu_mbedtls_tls_t* tls, const unsigned char* ca, size_t ca
     mbedtls_x509_crt_init(&tls->_ca);
     tls->_verify = EBISU_TLS_VERIFY_FULL;
     memset(tls->_pin, 0, sizeof(tls->_pin));
+    tls->_clock = NULL;
+    tls->_system = NULL;
+    tls->_to_handshake = 0;
+    tls->_session_lifetime = 0;
+    tls->_resume = false;
 #if MBEDTLS_VERSION_MAJOR >= 3
     /* Before parsing a certificate, which needs PSA in mbedTLS 4. */
     ret = (int)psa_crypto_init();
@@ -234,6 +239,77 @@ bool ebisu_mbedtls_tls_init(ebisu_mbedtls_tls_t* tls, const unsigned char* ca, s
         *out_error = ret;
     }
     return ret == 0;
+}
+
+/* Whether system can time things: it has monotonic_ms. */
+static bool has_monotonic(const ebisu_system_t* system)
+{
+    return system != NULL && system->ops != NULL && system->ops->monotonic_ms != NULL;
+}
+
+bool ebisu_mbedtls_tls_init_options(ebisu_mbedtls_tls_t* tls, const ebisu_tls_options_t* options,
+        int* out_error)
+{
+    const char* refused = NULL;
+    int ret = 0;
+    if (options->ca != NULL && options->ca_file != NULL) {
+        refused = "ca_file";
+#if !defined(MBEDTLS_FS_IO)
+    } else if (options->ca_file != NULL) {
+        refused = "ca_file";
+#endif
+    } else if (options->ca == NULL && options->ca_file == NULL &&
+            (options->verify == EBISU_TLS_VERIFY_FULL ||
+             options->verify == EBISU_TLS_VERIFY_CHAIN)) {
+        /* The system's, which mbedTLS hasn't. */
+        refused = "ca";
+    } else if (options->verify == EBISU_TLS_VERIFY_PIN && options->pin == NULL) {
+        refused = "pin";
+    } else if ((unsigned int)options->verify > EBISU_TLS_VERIFY_NONE) {
+        refused = "verify";
+    } else if ((unsigned int)options->resumption > EBISU_TLS_RESUMPTION_ON) {
+        refused = "resumption";
+    } else if (options->resumption == EBISU_TLS_RESUMPTION_ON) {
+#if defined(EBISU_TLS_RESUME)
+        if (!has_monotonic(options->system)) {
+            refused = "resumption";
+        }
+#else
+        refused = "resumption";
+#endif
+    }
+    if (refused == NULL && options->to_handshake > 0 && !has_monotonic(options->system)) {
+        refused = "to_handshake";
+    }
+    if (refused != NULL) {
+        log_to(options->logger, EBISU_LOG_ERROR, "the port can't take the option %s.", refused);
+        ret = 0;
+    } else {
+        ret = tls_init(tls, options->ca, options->ca != NULL ? options->ca_size : 0);
+#if defined(MBEDTLS_FS_IO)
+        if (ret == 0 && options->ca_file != NULL) {
+            ret = mbedtls_x509_crt_parse_file(&tls->_ca, options->ca_file);
+            if (ret > 0) {
+                ret = MBEDTLS_ERR_X509_CERT_UNKNOWN_FORMAT;
+            }
+            if (ret != 0) {
+                ebisu_mbedtls_tls_free(tls);
+            }
+        }
+#endif
+        if (ret == 0) {
+            (void)ebisu_mbedtls_tls_set_verify(tls, options->verify, options->pin);
+            tls->_clock = options->clock;
+            tls->_system = options->system;
+            tls->_to_handshake = options->to_handshake;
+            tls->_resume = options->resumption == EBISU_TLS_RESUMPTION_ON;
+            tls->_session_lifetime = options->session_lifetime;
+        }
+    }
+    if (out_error != NULL) {
+        *out_error = ret;
+    }
+    return refused == NULL && ret == 0;
 }
 
 mbedtls_ssl_config* ebisu_mbedtls_tls_config(ebisu_mbedtls_tls_t* tls)
@@ -675,7 +751,7 @@ static void warn_of_suite(ebisu_mbedtls_socket_t* sock, const char* host)
 
 #if defined(EBISU_TLS_RESUME)
 /* How long a session is offered after the full handshake that checked the
-   server's certificate. */
+   server's certificate, unless set. */
 #define SESSION_LIFETIME_MS ((uint64_t)3600 * 1000)
 
 /* FNV-1a, of 32 bits, of a host's name or a pin: a session is kept for the
@@ -712,7 +788,7 @@ static void forget_session(ebisu_mbedtls_socket_t* sock)
 
 /* Offers the connection about to shake hands the session kept, if it is of
    the same host and port, and its certificate was checked less than
-   SESSION_LIFETIME_MS ago, as the configuration checks them now: a session
+   _session_lifetime_ms ago, as the configuration checks them now: a session
    of a connection that checked none, resumed, would check none either. */
 static void offer_session(ebisu_mbedtls_socket_t* sock)
 {
@@ -725,7 +801,7 @@ static void offer_session(ebisu_mbedtls_socket_t* sock)
             sock->_session_verify != sock->_tls->_verify ||
             sock->_session_pin != pin_hash(sock->_tls) ||
             ebisu_system_monotonic_ms(sock->_resume_system) - sock->_session_checked_ms >=
-                SESSION_LIFETIME_MS) {
+                sock->_session_lifetime_ms) {
         forget_session(sock);
         return;
     }
@@ -862,6 +938,21 @@ static ebisu_sock_code_t mbedtls_connect(ebisu_socket_t* self, const char* host,
     sock->_port = port;
     offer_session(sock);
 #endif
+    if (sock->_setup != NULL) {
+        ebisu_socket_setup_info_t info;
+        info.stage = EBISU_SOCKET_STAGE_TLS;
+        info.host = host;
+        info.port = port;
+        info.native = &sock->_ssl;
+        info.address = NULL;
+        info.address_size = 0;
+        if (!sock->_setup(&info, sock->_setup_userdata)) {
+            log_to(sock->_logger, EBISU_LOG_ERROR, "the setup refused the connection to %s.",
+                    host);
+            set_error(sock, EBISU_SOCK_ERROR_SETUP, 0);
+            goto fail;
+        }
+    }
 
     sock->_handshake_ran_out = false;
     if (sock->_handshake_ms != 0) {
@@ -1204,13 +1295,39 @@ void ebisu_mbedtls_socket_init(
     sock->_tls = tls;
 #if defined(EBISU_TLS_RESUME)
     mbedtls_ssl_session_init(&sock->_session);
+    sock->_session_lifetime_ms = SESSION_LIFETIME_MS;
 #endif
+}
+
+bool ebisu_mbedtls_socket_init_options(ebisu_mbedtls_socket_t* sock, ebisu_socket_t* transport,
+        ebisu_mbedtls_tls_t* tls, const ebisu_socket_options_t* options)
+{
+    ebisu_mbedtls_socket_init(sock, transport, tls);
+    sock->_logger = options->logger;
+    sock->_setup = options->setup;
+    sock->_setup_userdata = options->setup_userdata;
+    sock->_clock = tls->_clock;
+    ebisu_mbedtls_socket_set_handshake_timeout(sock, tls->_system, tls->_to_handshake);
+#if defined(EBISU_TLS_RESUME)
+    if (tls->_resume) {
+        ebisu_mbedtls_socket_set_session_resume(sock, tls->_system);
+        ebisu_mbedtls_socket_set_session_lifetime(sock, tls->_session_lifetime);
+    }
+#endif
+    return true;
+}
+
+void ebisu_mbedtls_socket_set_setup(ebisu_mbedtls_socket_t* sock, ebisu_socket_setup_t setup,
+        void* userdata)
+{
+    sock->_setup = setup;
+    sock->_setup_userdata = userdata;
 }
 
 void ebisu_mbedtls_socket_set_handshake_timeout(ebisu_mbedtls_socket_t* sock,
         ebisu_system_t* system, unsigned int seconds)
 {
-    if (system == NULL || system->ops == NULL || system->ops->monotonic_ms == NULL) {
+    if (!has_monotonic(system)) {
         seconds = 0;
     }
     sock->_system = system;
@@ -1235,6 +1352,12 @@ void ebisu_mbedtls_socket_set_session_resume(ebisu_mbedtls_socket_t* sock,
     if (system == NULL) {
         forget_session(sock);
     }
+}
+
+void ebisu_mbedtls_socket_set_session_lifetime(ebisu_mbedtls_socket_t* sock,
+        unsigned int seconds)
+{
+    sock->_session_lifetime_ms = seconds > 0 ? (uint64_t)seconds * 1000 : SESSION_LIFETIME_MS;
 }
 #endif
 

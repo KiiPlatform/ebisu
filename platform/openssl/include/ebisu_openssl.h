@@ -8,6 +8,7 @@
 #include <ebisu_clock.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 #include <openssl/ssl.h>
 #include <stdbool.h>
 
@@ -100,6 +101,11 @@ typedef struct ebisu_openssl_socket_t {
     unsigned char kept;
     ebisu_sock_error_t kept_error; /**< \private */
     long kept_detail; /**< \private */
+    /** \private Bounds the handshake, in seconds, or 0 for to_connect's. */
+    unsigned int to_handshake;
+    /** \private What ebisu_openssl_socket_set_setup() sets. */
+    ebisu_socket_setup_t setup;
+    void* setup_userdata; /**< \private */
 } ebisu_openssl_socket_t;
 
 /**
@@ -114,6 +120,11 @@ typedef struct ebisu_openssl_socket_t {
  */
 typedef struct ebisu_openssl_tls_t {
     SSL_CTX* ssl_ctx; /**< \private */
+    /** \private The clock and the handshake's bound
+     * ebisu_openssl_tls_init_options() was given, for
+     * ebisu_openssl_socket_init_options() to set its sockets. */
+    ebisu_clock_t* clock;
+    unsigned int to_handshake; /**< \private */
 } ebisu_openssl_tls_t;
 
 /**
@@ -142,6 +153,46 @@ typedef struct ebisu_openssl_tls_t {
  */
 bool ebisu_openssl_tls_init(ebisu_openssl_tls_t* tls, const char* ca_file, const char* ca_path,
         unsigned long* out_error);
+
+/**
+ * \brief Sets up a TLS configuration from options.
+ *
+ * As ebisu_openssl_tls_init(), with the CA certificates of ca, which it reads
+ * as OpenSSL 1.0.2 and later read PEM and DER, or of ca_file, or the system's
+ * without either; then ebisu_openssl_tls_set_verify() with verify and pin, and
+ * ebisu_openssl_tls_set_session_lifetime() with what resumption asks, 0 for
+ * EBISU_TLS_RESUMPTION_OFF. It keeps clock and to_handshake for the sockets
+ * ebisu_openssl_socket_init_options() sets up with it. system isn't needed:
+ * OpenSSL times its sessions, and the socket its handshake. Refused: ca with
+ * ca_file, EBISU_TLS_VERIFY_PIN without a pin, and a verify or resumption that
+ * isn't one.
+ *
+ * \param [out] tls The configuration.
+ * \param [in] options The options, which aren't kept.
+ * \param [out] out_error OpenSSL's error when it fails for OpenSSL, as for
+ * ebisu_openssl_tls_init(), and 0 when it doesn't, or refused an option. NULL
+ * for none.
+ * \return Whether it did: if not, the configuration holds nothing to free, and
+ * a refused option is said to the options' logger.
+ */
+bool ebisu_openssl_tls_init_options(ebisu_openssl_tls_t* tls, const ebisu_tls_options_t* options,
+        unsigned long* out_error);
+
+/**
+ * \brief OpenSSL's configuration, for settings of the application's.
+ *
+ * Such as the cipher suites, SSL_CTX_set_cipher_list() and
+ * SSL_CTX_set_ciphersuites(), or the lowest version,
+ * SSL_CTX_set_min_proto_version(), changed after the configuration is set up
+ * and before the first connection. Its certificate store, verification,
+ * session cache and the callbacks the port set are the port's to keep. A
+ * setting for each connection is the socket's setup's, at
+ * EBISU_SOCKET_STAGE_TLS: see ebisu_openssl_socket_set_setup().
+ *
+ * \param [in] tls The configuration, set up.
+ * \return Its SSL_CTX.
+ */
+SSL_CTX* ebisu_openssl_tls_ssl_ctx(ebisu_openssl_tls_t* tls);
 
 /**
  * \brief Frees a TLS configuration.
@@ -221,7 +272,9 @@ void ebisu_openssl_socket_init(
  * The host is looked up with getaddrinfo(), and its addresses tried in the
  * order it gives them, IPv6 and IPv4, until one connects. The timeout bounds
  * the lookup, each attempt to connect to an address, and then the TLS
- * handshake, each for as long. The receive and send timeouts bound each wait
+ * handshake, each for as long, unless
+ * ebisu_openssl_socket_set_handshake_timeout() sets the handshake's. The
+ * receive and send timeouts bound each wait
  * for the server within the handshake too, and not how many there are: by
  * them alone, a server that says nothing to a socket with no receive
  * timeout, or a little at a time, would keep connect from returning.
@@ -239,6 +292,53 @@ void ebisu_openssl_socket_init(
  * handshake as long as the server does within the receive and send timeouts.
  */
 void ebisu_openssl_socket_set_connect_timeout(ebisu_openssl_socket_t* sock, unsigned int seconds);
+
+/**
+ * \brief Sets how long the TLS handshake may take, once the TCP connection is
+ * made.
+ *
+ * In place of the connect timeout, which bounds it unless this is set. The
+ * receive and send timeouts bound each wait within it too.
+ *
+ * \param [out] sock The socket.
+ * \param [in] seconds 0, as the socket starts, for the connect timeout's.
+ */
+void ebisu_openssl_socket_set_handshake_timeout(ebisu_openssl_socket_t* sock,
+        unsigned int seconds);
+
+/**
+ * \brief Sets what sets each connection up with what the setters don't have.
+ *
+ * It is called at EBISU_SOCKET_STAGE_TCP, with the socket's file descriptor,
+ * an int, for each address connected to, and at EBISU_SOCKET_STAGE_TLS, with
+ * the connection's SSL*, before the handshake. See ebisu_socket_setup_t.
+ *
+ * \param [out] sock The socket.
+ * \param [in] setup The callback, or NULL, as the socket starts, for none.
+ * \param [in] userdata What setup is given.
+ */
+void ebisu_openssl_socket_set_setup(ebisu_openssl_socket_t* sock, ebisu_socket_setup_t setup,
+        void* userdata);
+
+/**
+ * \brief Clears the socket, sets it up with the options and the configuration,
+ * and makes base a socket of it.
+ *
+ * As ebisu_openssl_socket_init(), each setter with its option,
+ * ebisu_openssl_socket_set_tls() with tls, and the clock and the handshake's
+ * bound tls was set up with by ebisu_openssl_tls_init_options(). Refused, as
+ * by ebisu_posix_tcp_socket_init_options(), where the system has no way to set
+ * them: keepalive's times.
+ *
+ * \param [out] sock The socket.
+ * \param [in] tls The configuration, which has to outlive the socket's
+ * connections.
+ * \param [in] options The options, which are copied.
+ * \return Whether it took them all: if not, the socket isn't to be used, and
+ * the logger says which it refused.
+ */
+bool ebisu_openssl_socket_init_options(ebisu_openssl_socket_t* sock, ebisu_openssl_tls_t* tls,
+        const ebisu_socket_options_t* options);
 
 /**
  * \brief Sets the TLS configuration the socket connects with.
