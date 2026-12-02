@@ -7,6 +7,9 @@
 #include "kii.h"
 #include "ltest_platform.h"
 
+#include <ebisu_platform_socket.h>
+#include <ebisu_socket_options.h>
+
 #include <chrono>
 #include <functional>
 #include <string>
@@ -88,6 +91,54 @@ inline ebisu_clock_t* test_clock()
     return &c.clock.base;
 }
 
+// The TLS configuration every socket shares, of the platform's TLS port,
+// set up with the first socket: certificates checked at test_clock()'s time,
+// against the system's CA certificates, or on a board as board_tls_init() sets
+// it up. NULL if it couldn't be set up.
+inline ebisu_platform_tls_t* platform_tls()
+{
+    struct Tls {
+        ebisu_platform_tls_t tls;
+        bool ok;
+        Tls() {
+            ebisu_tls_options_t options;
+            ebisu_tls_options_init(&options);
+            options.clock = test_clock();
+#ifdef EBISU_LTEST_BOARD
+            ok = board_tls_init(&tls, &options);
+#else
+            ok = ebisu_platform_tls_init(&tls, &options, nullptr);
+#endif
+        }
+    };
+    static Tls t;
+    return t.ok ? &t.tls : nullptr;
+}
+
+// The platform's socket, with TLS, set up from options: socket is what ebisu
+// is given, NULL until it is set up, or if a port refused an option.
+struct platform_socket_t {
+    ebisu_platform_tls_socket_t platform;
+    ebisu_socket_t* socket = nullptr;
+};
+
+// Sets the socket up with the timeouts and the configuration every socket
+// shares, and on a board the board's logger.
+inline void init_platform_socket(platform_socket_t* sock, unsigned int to_recv,
+        unsigned int to_send)
+{
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    options.to_recv = to_recv;
+    options.to_send = to_send;
+#ifdef EBISU_LTEST_BOARD
+    options.logger = board_logger();
+#endif
+    ebisu_platform_tls_t* tls = platform_tls();
+    sock->socket = tls == nullptr ? nullptr :
+        ebisu_platform_tls_socket_init(&sock->platform, tls, &options);
+}
+
 namespace ssl {
 // TLS, through the platform's socket.
 extern const ebisu_socket_ops_t ops;
@@ -107,8 +158,10 @@ struct SSLData
         ebisu_socket_t base;
         SSLData* owner;
     };
-    // A plain TCP connection uses only its socket.
+    // The platform's TLS socket, and its plain TCP one, for PLAIN_HTTP.
     platform_socket_t platform;
+    ebisu_platform_tcp_socket_t plain_tcp;
+    ebisu_socket_t* plain_socket;
     Link tls_link;
     Link tcp_link;
     // khc on http(), for what takes an HTTP client.
@@ -117,7 +170,9 @@ struct SSLData
     SSLData() {
         // No timeouts.
         init_platform_socket(&platform, 0, 0);
-        set_platform_socket_clock(&platform, test_clock());
+        ebisu_socket_options_t options;
+        ebisu_socket_options_init(&options);
+        plain_socket = ebisu_platform_tcp_socket_init(&plain_tcp, &options);
         tls_link.base.ops = &ssl::ops;
         tls_link.owner = this;
         tcp_link.base.ops = &tcp::ops;
@@ -128,9 +183,13 @@ struct SSLData
     SSLData(const SSLData&) = delete;
     SSLData& operator=(const SSLData&) = delete;
 
-    // The platform's socket, with its TLS.
+    // The platform's socket, with its TLS, and its plain one: NULL if not
+    // set up.
     ebisu_socket_t* sample() {
-        return &platform.base;
+        return platform.socket;
+    }
+    ebisu_socket_t* plain() {
+        return plain_socket;
     }
     ebisu_socket_t* tls() {
         return &tls_link.base;

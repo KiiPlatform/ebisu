@@ -167,6 +167,14 @@ else()
 endif()
 
 set(BUILD_SHARED_LIBS OFF)
+# The ports of ebisu_platform_socket.h, the large tests' socket: the TLS
+# library's over lwIP's sockets or FreeRTOS-Plus-TCP's.
+if(EBISU_LTEST_LWIP)
+    set(EBISU_PLATFORM_TCP lwip CACHE STRING "" FORCE)
+else()
+    set(EBISU_PLATFORM_TCP freertos_tcp CACHE STRING "" FORCE)
+endif()
+set(EBISU_PLATFORM_TLS ${EBISU_LTEST_TLS} CACHE STRING "" FORCE)
 add_subdirectory(${ebisu_root} ebisu EXCLUDE_FROM_ALL)
 
 # The CA certificates into ca_pem.c, as the samples have them: the FreeRTOS
@@ -212,22 +220,20 @@ else()
         ${sample}/mbedtls_threading.c ${sample}/net.c ${sample}/random.c)
     set(board_defines EBISU_LTEST_BOARD)
 endif()
-# The large tests' platform on the board, ltest_board.h, with the socket
-# callbacks, for tests/large_test/CMakeLists.txt to build each suite with.
+# The large tests' platform on the board, ltest_board.h, for
+# tests/large_test/CMakeLists.txt to build each suite with.
 set(board_libs ${tls_libs} ${net_libs} freertos_kernel)
 add_library(ebisu_ltest_board INTERFACE)
-target_sources(ebisu_ltest_board INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/secure_socket_freertos.cpp)
 target_include_directories(ebisu_ltest_board INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(ebisu_ltest_board INTERFACE ${board_defines})
 target_link_libraries(ebisu_ltest_board INTERFACE ${board_libs})
 
-# ltest_platform.h's names too, as ltest_board.h has them, without the socket
-# callbacks, which each suite has.
+# ltest_platform.h's names too, as ltest_board.h has them, and the platform's
+# socket, which large_main.cpp sets the TLS configuration up for.
 target_include_directories(suite_runner PRIVATE
     ${sample} ${board} ${CMAKE_CURRENT_SOURCE_DIR} ${ebisu_root}/tests/large_test)
 target_compile_definitions(suite_runner PRIVATE ${board_defines})
-target_link_libraries(suite_runner PUBLIC ${board_libs})
+target_link_libraries(suite_runner PUBLIC ${board_libs} ebisu_platform_socket)
 if(EBISU_LTEST_ENV_FILE)
     set_property(SOURCE large_main.cpp APPEND PROPERTY COMPILE_DEFINITIONS
         EBISU_LTEST_ENV_FILE="${EBISU_LTEST_ENV_FILE}")

@@ -1,0 +1,9 @@
+/* Written by ebisu's build: the ports ebisu_platform_socket.h's sockets are
+   of, as EBISU_PLATFORM_TCP and EBISU_PLATFORM_TLS picked them. */
+#ifndef EBISU_PLATFORM_SOCKET_PORTS_H
+#define EBISU_PLATFORM_SOCKET_PORTS_H
+
+#define EBISU_PLATFORM_TCP_@EBISU_PLATFORM_TCP_MACRO@ 1
+#define EBISU_PLATFORM_TLS_@EBISU_PLATFORM_TLS_MACRO@ 1
+
+#endif /* EBISU_PLATFORM_SOCKET_PORTS_H */

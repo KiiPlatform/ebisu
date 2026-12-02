@@ -317,11 +317,11 @@ bool spoiled(kii_session_t* session)
 
 void init_device(Device& d)
 {
-    ebisu::ltest::init_platform_socket(&d.mqtt, TO_RECV, TO_SEND);
     // The server's certificate checked at the tests' clock's time, as the
-    // other sockets have it. A port without the system's time, as on a board,
-    // has nothing else to check it at.
-    ebisu::ltest::set_platform_socket_clock(&d.mqtt, ebisu::ltest::test_clock());
+    // other sockets have it, by the configuration they share. A port without
+    // the system's time, as on a board, has nothing else to check it at.
+    ebisu::ltest::init_platform_socket(&d.mqtt, TO_RECV, TO_SEND);
+    REQUIRE( d.mqtt.socket != nullptr );
     d.system.keep = [&d](ebisu::ltest::thread task) { d.tasks.push_back(std::move(task)); };
     auto record = [&d](const char* data, size_t length) {
         std::lock_guard<ebisu::ltest::mutex> lock(d.sent_mutex);
@@ -339,7 +339,7 @@ void init_device(Device& d)
     tio_handler_set_cb_err(h, cb_err, &d);
     tio_handler_set_http(h, d.handler_sent.get());
     kmqtt_init(&d.handler_mqtt);
-    kmqtt_set_socket(&d.handler_mqtt, &d.mqtt.base, TO_RECV);
+    kmqtt_set_socket(&d.handler_mqtt, d.mqtt.socket, TO_RECV);
     kmqtt_set_buff(&d.handler_mqtt, d.handler_mqtt_buff, sizeof(d.handler_mqtt_buff));
     kmqtt_set_system(&d.handler_mqtt, d.system.get());
     tio_handler_set_mqtt(h, &d.handler_mqtt.base);

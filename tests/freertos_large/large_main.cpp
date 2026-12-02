@@ -1,5 +1,6 @@
 /* Sets a suite of tests/large_test up, as firmware.h has it, for
-   freertos_common/suite_main.cpp to run it once the network is up. The
+   freertos_common/suite_main.cpp to run it once the network is up, with what
+   the platform's socket, of ebisu_platform_socket.h, takes of the board's. The
    network and TLS are the FreeRTOS sample's: FreeRTOS-Plus-TCP on the
    board's Ethernet controller, with DHCP, and mbedTLS with the CA certificates
    of its ca.pem. Or, with EBISU_LTEST_LWIP, lwIP on the same controller, and
@@ -28,13 +29,6 @@ extern "C" {
 /* From the sample's ca.pem, in ca_pem.c, which CMake generates. */
 extern const char ca_pem[];
 extern const size_t ca_pem_size;
-}
-
-static ebisu::ltest::board_tls_t tls;
-
-ebisu::ltest::board_tls_t* ebisu::ltest::board_tls()
-{
-    return &tls;
 }
 
 #ifdef EBISU_LTEST_POLARSSL
@@ -105,7 +99,37 @@ extern "C" void suite_start(void)
     }
 }
 
-/* In the suite's task: the environment, the network up, and TLS. */
+/* The configuration every socket shares, set up from its options when the
+   first socket is, with what it takes of the board's. */
+bool ebisu::ltest::board_tls_init(ebisu_platform_tls_t* tls, ebisu_tls_options_t* options)
+{
+    options->ca = (const unsigned char*)ca_pem;
+    options->ca_size = ca_pem_size;
+    options->logger = sample_logger();
+    long error = 0;
+    if (!ebisu_platform_tls_init(tls, options, &error)) {
+        board_fatal("failed to set up TLS: -0x%04lx", (unsigned long)-error);
+    }
+#ifdef EBISU_LTEST_POLARSSL
+    ebisu_polarssl_tls_set_setup(tls, setup_connection, NULL);
+#elif defined(EBISU_LTEST_LWIP)
+    /* As the AmebaZ and AmebaZ2 samples set them up: random.c's generator,
+       as mbedTLS is built without one, and records no larger than mbedTLS
+       takes, which the server may not honor. */
+    mbedtls_ssl_conf_rng(ebisu_mbedtls_tls_config(tls), random_tls, NULL);
+    int ret = mbedtls_ssl_conf_max_frag_len(ebisu_mbedtls_tls_config(tls),
+            MBEDTLS_SSL_MAX_FRAG_LEN_4096);
+    if (ret != 0) {
+        board_fatal("failed to ask for records of 4096 bytes: -0x%04x", (unsigned int)-ret);
+    }
+#else
+    (void)tls;
+#endif
+    return true;
+}
+
+/* In the suite's task: the environment, and the network up. TLS is set up
+   with the first socket. */
 extern "C" void suite_ready(void)
 {
     read_environment();
@@ -113,27 +137,4 @@ extern "C" void suite_ready(void)
     (void)ebisu::ltest::wall_us();
 
     net_wait_until_up();
-#ifdef EBISU_LTEST_POLARSSL
-    int ret = 0;
-    if (!ebisu_polarssl_tls_init(&tls, (const unsigned char*)ca_pem, ca_pem_size, &ret)) {
-        board_fatal("failed to set up TLS: -0x%04x", (unsigned int)-ret);
-    }
-    ebisu_polarssl_tls_set_setup(&tls, setup_connection, NULL);
-#else
-    int ret = 0;
-    if (!ebisu_mbedtls_tls_init(&tls, (const unsigned char*)ca_pem, ca_pem_size, &ret)) {
-        board_fatal("failed to set up TLS: -0x%04x", (unsigned int)-ret);
-    }
-#endif
-#if defined(EBISU_LTEST_LWIP) && !defined(EBISU_LTEST_POLARSSL)
-    /* As the AmebaZ and AmebaZ2 samples set them up: random.c's generator,
-       as mbedTLS is built without one, and records no larger than mbedTLS
-       takes, which the server may not honor. */
-    mbedtls_ssl_conf_rng(ebisu_mbedtls_tls_config(&tls), random_tls, NULL);
-    ret = mbedtls_ssl_conf_max_frag_len(ebisu_mbedtls_tls_config(&tls),
-            MBEDTLS_SSL_MAX_FRAG_LEN_4096);
-    if (ret != 0) {
-        board_fatal("failed to ask for records of 4096 bytes: -0x%04x", (unsigned int)-ret);
-    }
-#endif
 }

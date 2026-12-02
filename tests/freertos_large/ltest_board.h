@@ -1,11 +1,12 @@
 #ifndef EBISU_LTEST_BOARD_H
 #define EBISU_LTEST_BOARD_H
 
-// What tests/large_test/ltest_platform.h has, on the board: platform's mbedTLS
-// port over its FreeRTOS-Plus-TCP socket, or over its lwIP socket with
+// What tests/large_test/ltest_platform.h has, on the board: FreeRTOS's tasks,
+// mutexes and ticks, as newlib's C++ library has no threads, and what the
+// platform's socket, of ebisu_platform_socket.h, takes of the board's: platform's
+// mbedTLS port over its FreeRTOS-Plus-TCP socket, or over its lwIP socket with
 // EBISU_LTEST_LWIP, or its PolarSSL port over the lwIP socket with
-// EBISU_LTEST_POLARSSL too, and FreeRTOS's tasks, mutexes and ticks, as
-// newlib's C++ library has no threads.
+// EBISU_LTEST_POLARSSL too, as the build picks them.
 
 #include <stdint.h>
 #include <time.h>
@@ -18,16 +19,7 @@
 #include <semphr.h>
 #include <task.h>
 
-#ifdef EBISU_LTEST_LWIP
-#include <ebisu_lwip.h>
-#else
-#include <ebisu_freertos_tcp.h>
-#endif
-#ifdef EBISU_LTEST_POLARSSL
-#include <ebisu_polarssl.h>
-#else
-#include <ebisu_mbedtls.h>
-#endif
+#include <ebisu_platform_socket.h>
 #include <ebisu_socket.h>
 #include <ebisu_system.h>
 
@@ -37,56 +29,18 @@ extern "C" ebisu_logger_t* sample_logger(void);
 namespace ebisu {
 namespace ltest {
 
-#ifdef EBISU_LTEST_POLARSSL
-typedef ebisu_polarssl_tls_t board_tls_t;
-typedef ebisu_polarssl_socket_t board_tls_socket_t;
-#else
-typedef ebisu_mbedtls_tls_t board_tls_t;
-typedef ebisu_mbedtls_socket_t board_tls_socket_t;
-#endif
+// Sets the TLS configuration every socket shares up, from the options, with
+// what it takes of the board's: the CA certificates of the sample's ca.pem,
+// and what the TLS library is set with, its random generator, as the library is
+// built without one, and, over lwIP, records of 4096 bytes. Whether it did: it
+// stops the board, saying why, if not.
+bool board_tls_init(ebisu_platform_tls_t* tls, ebisu_tls_options_t* options);
 
-// The TLS configuration every socket shares, with the CA certificates of the
-// sample's ca.pem: large_main.cpp's.
-board_tls_t* board_tls();
-
-// The TLS port's socket, whose base is the socket, over a socket of the
-// FreeRTOS-Plus-TCP port's, or of the lwIP port's, which plain TCP uses alone.
-struct platform_socket_t : board_tls_socket_t {
-#ifdef EBISU_LTEST_LWIP
-    ebisu_lwip_tcp_socket_t tcp;
-#else
-    ebisu_freertos_tcp_socket_t tcp;
-#endif
-};
-
-inline void init_platform_socket(platform_socket_t* sock, unsigned int to_recv,
-        unsigned int to_send)
+// Where the sockets' diagnostics go: the console. They log the host and the
+// error, and nothing sent or received.
+inline ebisu_logger_t* board_logger()
 {
-    // Why a connection fails, on the console: the ports log the host and the
-    // error, and nothing sent or received.
-#ifdef EBISU_LTEST_LWIP
-    ebisu_lwip_tcp_socket_init(&sock->tcp, to_recv, to_send);
-    ebisu_lwip_tcp_socket_set_logger(&sock->tcp, sample_logger());
-#else
-    ebisu_freertos_tcp_socket_init(&sock->tcp, to_recv, to_send);
-    ebisu_freertos_tcp_socket_set_logger(&sock->tcp, sample_logger());
-#endif
-#ifdef EBISU_LTEST_POLARSSL
-    ebisu_polarssl_socket_init(sock, &sock->tcp.base, board_tls());
-    ebisu_polarssl_socket_set_logger(sock, sample_logger());
-#else
-    ebisu_mbedtls_socket_init(sock, &sock->tcp.base, board_tls());
-    ebisu_mbedtls_socket_set_logger(sock, sample_logger());
-#endif
-}
-
-inline void set_platform_socket_clock(platform_socket_t* sock, ebisu_clock_t* clock)
-{
-#ifdef EBISU_LTEST_POLARSSL
-    ebisu_polarssl_socket_set_clock(sock, clock);
-#else
-    ebisu_mbedtls_socket_set_clock(sock, clock);
-#endif
+    return sample_logger();
 }
 
 // Ticks for a duration, rounded up, and a tick more, for the tick under way:

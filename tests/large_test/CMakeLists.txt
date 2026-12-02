@@ -38,26 +38,19 @@ endif()
 # ltest_board.h, as tests/freertos_large does.
 #
 # kii/mqtt_test.cpp connects to the MQTT broker through the platform's socket,
-# which times out its receives as the push task needs: the Schannel port, the
-# OpenSSL port, or the board's.
-if(TARGET ebisu_ltest_board)
-    set(large_test_common "")
-    set(large_test_socket_libs ebisu_ltest_board)
-    set(large_test_socket_includes ${PROJECT_SOURCE_DIR}/kii/include)
-elseif(WIN32)
-    set(large_test_common ${CMAKE_CURRENT_SOURCE_DIR}/secure_socket_win32.cpp)
-    # ws2_32 for the plain sockets of EBISU_PLAIN_HTTP too, which the port
-    # brings, with WIN32_LEAN_AND_MEAN.
-    set(large_test_socket_libs ebisu_schannel)
-    set(large_test_socket_includes ${PROJECT_SOURCE_DIR}/kii/include)
-else()
-    if(NOT TARGET ebisu_openssl)
-        message(FATAL_ERROR "The large tests need platform's OpenSSL port")
-    endif()
-    set(large_test_common ${CMAKE_CURRENT_SOURCE_DIR}/secure_socket_impl.cpp)
-    set(large_test_socket_libs ebisu_openssl)
-    set(large_test_socket_includes ${PROJECT_SOURCE_DIR}/kii/include)
+# which times out its receives as the push task needs: ebisu_platform_socket's,
+# of the ports this build picks, platform's Schannel port on Windows, its
+# OpenSSL port elsewhere, or the board's. secure_socket.cpp gives the suites
+# its socket callbacks.
+if(NOT TARGET ebisu_platform_socket)
+    message(FATAL_ERROR "The large tests need ebisu_platform_socket: see EBISU_PLATFORM_TCP")
 endif()
+set(large_test_common ${CMAKE_CURRENT_SOURCE_DIR}/secure_socket.cpp)
+set(large_test_socket_libs ebisu_platform_socket)
+if(TARGET ebisu_ltest_board)
+    list(APPEND large_test_socket_libs ebisu_ltest_board)
+endif()
+set(large_test_socket_includes ${PROJECT_SOURCE_DIR}/kii/include)
 
 ebisu_add_test_suite(large_test_khc
     LABEL large
