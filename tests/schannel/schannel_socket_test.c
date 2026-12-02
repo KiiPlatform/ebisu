@@ -76,6 +76,7 @@ static const char* error_name(ebisu_sock_error_t error)
         case EBISU_SOCK_ERROR_CLOSED: return "CLOSED";
         case EBISU_SOCK_ERROR_OTHER: return "OTHER";
         case EBISU_SOCK_ERROR_TLS_MISMATCH: return "TLS_MISMATCH";
+        case EBISU_SOCK_ERROR_SETUP: return "SETUP";
     }
     return "?";
 }

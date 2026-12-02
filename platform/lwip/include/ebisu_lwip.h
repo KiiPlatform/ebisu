@@ -8,6 +8,7 @@
 #include <ebisu_dns.h>
 #include <ebisu_log.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 
 #include <stdbool.h>
 
@@ -83,6 +84,9 @@ typedef struct ebisu_lwip_tcp_socket_t {
     /** \private Whether a receive came to the end of the stream, which each
      * one after it returns again. */
     bool _ended;
+    /** \private What ebisu_lwip_tcp_socket_set_setup() sets. */
+    ebisu_socket_setup_t _setup;
+    void* _setup_userdata; /**< \private */
 } ebisu_lwip_tcp_socket_t;
 
 /**
@@ -168,6 +172,38 @@ void ebisu_lwip_tcp_socket_set_keepalive(ebisu_lwip_tcp_socket_t* sock,
  * \param [in] nodelay true to send at once.
  */
 void ebisu_lwip_tcp_socket_set_nodelay(ebisu_lwip_tcp_socket_t* sock, bool nodelay);
+
+/**
+ * \brief Sets what sets each connection up with what the setters don't have.
+ *
+ * It is called at EBISU_SOCKET_STAGE_TCP, with the lwIP socket, an int, for
+ * the lwip_setsockopt() of the application's, before it connects. See
+ * ebisu_socket_setup_t.
+ *
+ * \param [out] sock The socket.
+ * \param [in] setup The callback, or NULL, as the socket starts, for none.
+ * \param [in] userdata What setup is given.
+ */
+void ebisu_lwip_tcp_socket_set_setup(ebisu_lwip_tcp_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata);
+
+/**
+ * \brief Clears the socket, sets it up with the options, and makes base a
+ * socket of it.
+ *
+ * As ebisu_lwip_tcp_socket_init() and each setter with its option. to_connect
+ * bounds connecting only, not the lookup, as
+ * ebisu_lwip_tcp_socket_set_connect_timeout() has it. Refused where lwIP is
+ * built without LWIP_TCP_KEEPALIVE, which has no way to set keepalive's times:
+ * keepalive_idle.
+ *
+ * \param [out] sock The socket.
+ * \param [in] options The options, which are copied.
+ * \return Whether it took them all: if not, the socket isn't to be used, and
+ * the logger says which it refused.
+ */
+bool ebisu_lwip_tcp_socket_init_options(ebisu_lwip_tcp_socket_t* sock,
+        const ebisu_socket_options_t* options);
 
 /**
  * \brief The name servers on lwIP, for platform's DNS probe.

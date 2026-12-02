@@ -372,6 +372,128 @@ static NetworkInterface_t interface;
 static NetworkEndPoint_t end_point;
 static NetworkEndPoint_t second_end_point;
 
+/* What a setup callback was given, the last time, and what it answers. */
+static struct {
+    int calls;
+    ebisu_socket_stage_t stage;
+    char host[32];
+    uint16_t port;
+    Socket_t native;
+    uint8_t family;
+    size_t address_size;
+    void* userdata;
+    bool answer;
+} setups;
+
+static bool record_setup(const ebisu_socket_setup_info_t* info, void* userdata)
+{
+    ++setups.calls;
+    setups.stage = info->stage;
+    snprintf(setups.host, sizeof(setups.host), "%s", info->host);
+    setups.port = info->port;
+    setups.native = *(const Socket_t*)info->native;
+    setups.family = ((const struct freertos_sockaddr*)info->address)->sin_family;
+    setups.address_size = info->address_size;
+    setups.userdata = userdata;
+    return setups.answer;
+}
+
+/* Code that sets its sockets up from options names none of the port's
+   setters: the options make the socket the setters would, and what
+   FreeRTOS-Plus-TCP can't do per socket is refused. */
+static void test_options(void)
+{
+    ebisu_socket_options_t options;
+    ebisu_freertos_tcp_socket_t sock;
+    ebisu_freertos_tcp_socket_t set;
+    int userdata = 0;
+    ebisu_socket_options_init(&options);
+    memset(&sock, 0xa5, sizeof(sock));
+    CHECK(ebisu_freertos_tcp_socket_init_options(&sock, &options));
+    ebisu_freertos_tcp_socket_init(&set, 0, 0);
+    CHECK(memcmp(&sock, &set, sizeof(sock)) == 0);
+
+    /* Each, as its setter has it, and TCP_NODELAY, which the sliding windows
+       have without asking. */
+    captured.lines = 0;
+    options.to_recv = 3;
+    options.to_send = 4;
+    options.to_connect = 7;
+    options.nodelay = true;
+    options.logger = &captured.base;
+    options.setup = record_setup;
+    options.setup_userdata = &userdata;
+    CHECK(ebisu_freertos_tcp_socket_init_options(&sock, &options));
+    ebisu_freertos_tcp_socket_init(&set, 3, 4);
+    ebisu_freertos_tcp_socket_set_connect_timeout(&set, 7);
+    ebisu_freertos_tcp_socket_set_logger(&set, &captured.base);
+    ebisu_freertos_tcp_socket_set_setup(&set, record_setup, &userdata);
+    CHECK(memcmp(&sock, &set, sizeof(sock)) == 0);
+    CHECK_EQ(captured.lines, 0);
+
+    /* to_connect 0, as to_send's. */
+    options.to_connect = 0;
+    CHECK(ebisu_freertos_tcp_socket_init_options(&sock, &options));
+    ebisu_freertos_tcp_socket_init(&set, 3, 4);
+    ebisu_freertos_tcp_socket_set_logger(&set, &captured.base);
+    ebisu_freertos_tcp_socket_set_setup(&set, record_setup, &userdata);
+    CHECK(memcmp(&sock, &set, sizeof(sock)) == 0);
+
+    /* Keepalive, which is FreeRTOSIPConfig.h's, for every connection. */
+    options.keepalive_idle = 30;
+    CHECK(!ebisu_freertos_tcp_socket_init_options(&sock, &options));
+#ifndef EBISU_NO_LOG
+    CHECK_EQ(captured.lines, 1);
+    CHECK(strstr(captured.last, "can't take the option keepalive_idle") != NULL);
+#endif
+}
+
+/* For what the options don't have: the callback sets the socket up before
+   each connection, or refuses it. */
+static void test_setup(void)
+{
+    ebisu_freertos_tcp_socket_t sock;
+    char buffer[16];
+    long detail = -1;
+    ebisu_freertos_tcp_socket_init(&sock, 5, 5);
+    ebisu_freertos_tcp_socket_set_logger(&sock, &captured.base);
+    ebisu_freertos_tcp_socket_set_setup(&sock, record_setup, &setups);
+    memset(&setups, 0, sizeof(setups));
+    setups.answer = true;
+    captured.lines = 0;
+    CHECK(sock.base.ops->connect(&sock.base, host, ports.echo) == EBISU_SOCK_OK);
+    CHECK_EQ(setups.calls, 1);
+    CHECK(setups.stage == EBISU_SOCKET_STAGE_TCP);
+    CHECK(strcmp(setups.host, host) == 0);
+    CHECK_EQ(setups.port, ports.echo);
+    CHECK(setups.native == sock._socket);
+    CHECK_EQ(setups.family, FREERTOS_AF_INET4);
+    CHECK_EQ(setups.address_size, sizeof(struct freertos_sockaddr));
+    CHECK(setups.userdata == &setups);
+    CHECK(send_all(&sock, "setup"));
+    CHECK_EQ(recv_all(&sock, buffer, 5), 5);
+    CHECK(strcmp(buffer, "setup") == 0);
+    CHECK(sock.base.ops->close(&sock.base) == EBISU_SOCK_OK);
+    CHECK_EQ(captured.lines, 0);
+
+    /* Refused, by an address as written and by a name, with nothing
+       connected. */
+    setups.answer = false;
+    for (int i = 0; i < 2; ++i) {
+        const char* to = i == 0 ? host : "echo.test";
+        setups.calls = 0;
+        captured.lines = 0;
+        CHECK(sock.base.ops->connect(&sock.base, to, ports.echo) == EBISU_SOCK_FAIL);
+        CHECK_EQ(setups.calls, 1);
+        CHECK(last_error(&sock, &detail) == EBISU_SOCK_ERROR_SETUP);
+        CHECK_EQ(detail, 0);
+#ifndef EBISU_NO_LOG
+        CHECK_EQ(captured.lines, 1);
+        CHECK(strstr(captured.last, "failed to set up a connection to") != NULL);
+#endif
+    }
+}
+
 static void test_connect_failures(void)
 {
     ebisu_freertos_tcp_socket_t sock;
@@ -741,6 +863,8 @@ static void runner(void* arg)
     test_recv_wait();
     test_end_of_stream();
     test_reset();
+    test_options();
+    test_setup();
     test_connect_failures();
     test_dns_ask();
     test_dns_servers();

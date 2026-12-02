@@ -84,7 +84,11 @@ typedef enum ebisu_sock_error_t {
      * some servers answer for other reasons. The detail is the TLS library's
      * error, as for EBISU_SOCK_ERROR_TLS. Added after the others, so that they
      * keep their values. */
-    EBISU_SOCK_ERROR_TLS_MISMATCH
+    EBISU_SOCK_ERROR_TLS_MISMATCH,
+    /** \brief The application's setup refused the connection: the callback
+     * of ebisu_socket_options_t returned false. The detail is 0. Added after
+     * the others, so that they keep their values. */
+    EBISU_SOCK_ERROR_SETUP
 } ebisu_sock_error_t;
 
 /** \brief How a TLS socket checks the server's certificate.

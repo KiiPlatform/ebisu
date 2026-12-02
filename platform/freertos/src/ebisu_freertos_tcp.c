@@ -89,10 +89,10 @@ static BaseType_t wait_connected(Socket_t socket, TickType_t timeout)
     }
 }
 
-/* Connects to an address, whose port is set here. Whether it took the
-   connection; otherwise why not is the socket's error. */
+/* Connects to an address of host's, whose port is set here. Whether it took
+   the connection; otherwise why not is the socket's error. */
 static bool connect_to(ebisu_freertos_tcp_socket_t* sock, struct freertos_sockaddr server,
-        uint16_t port)
+        const char* host, uint16_t port)
 {
     const TickType_t to_connect = timeout_ticks(sock->_to_connect);
     Socket_t socket = FreeRTOS_socket(server.sin_family, FREERTOS_SOCK_STREAM,
@@ -102,10 +102,25 @@ static bool connect_to(ebisu_freertos_tcp_socket_t* sock, struct freertos_sockad
         fail_with(sock, EBISU_SOCK_ERROR_OTHER, 0);
         return false;
     }
+    server.sin_port = FreeRTOS_htons(port);
+    if (sock->_setup != NULL) {
+        Socket_t native = socket;
+        ebisu_socket_setup_info_t info;
+        info.stage = EBISU_SOCKET_STAGE_TCP;
+        info.host = host;
+        info.port = port;
+        info.native = &native;
+        info.address = &server;
+        info.address_size = sizeof(server);
+        if (!sock->_setup(&info, sock->_setup_userdata)) {
+            fail_with(sock, EBISU_SOCK_ERROR_SETUP, 0);
+            (void)FreeRTOS_closesocket(socket);
+            return false;
+        }
+    }
     /* Without a receive timeout, FreeRTOS_connect() starts the connection
        and returns, and it is waited for here. */
     set_timeouts(socket, 0, to_connect);
-    server.sin_port = FreeRTOS_htons(port);
     ret = FreeRTOS_connect(socket, &server, sizeof(server));
     if (ret == -pdFREERTOS_ERRNO_EWOULDBLOCK) {
         ret = wait_connected(socket, to_connect);
@@ -162,9 +177,12 @@ static bool connect_family(ebisu_freertos_tcp_socket_t* sock, const char* host, 
         struct freertos_sockaddr server = *address->ai_addr;
         server.sin_len = (uint8_t)sizeof(server);
         server.sin_family = (uint8_t)address->ai_family;
-        if (connect_to(sock, server, port)) {
+        if (connect_to(sock, server, host, port)) {
             FreeRTOS_freeaddrinfo(results);
             return true;
+        }
+        if (sock->_error == EBISU_SOCK_ERROR_SETUP) {
+            break;
         }
     }
     FreeRTOS_freeaddrinfo(results);
@@ -192,7 +210,7 @@ static bool connect_name(ebisu_freertos_tcp_socket_t* sock, const char* host, ui
         return true;
     }
 #if ipconfigUSE_IPv6 != 0
-    {
+    if (sock->_error != EBISU_SOCK_ERROR_SETUP) {
         /* Why IPv4 failed, if IPv6 has no address to try either. */
         ebisu_sock_error_t error = sock->_error;
         long detail = sock->_error_detail;
@@ -219,13 +237,14 @@ static ebisu_sock_code_t tcp_connect(ebisu_socket_t* self, const char* host, uin
     /* An address as written is connected to as it is, and not looked up as a
        name of the other family: FreeRTOS_getaddrinfo() would ask the name
        servers for its text, as for any name. */
-    if (read_written(host, &written) ? connect_to(sock, written, port) :
+    if (read_written(host, &written) ? connect_to(sock, written, host, port) :
             connect_name(sock, host, port)) {
         return EBISU_SOCK_OK;
     }
     log_to(sock->_logger, EBISU_LOG_ERROR, "failed to %s %s:%u: %ld",
-            sock->_error == EBISU_SOCK_ERROR_DNS ? "look up" : "connect to", host,
-            (unsigned int)port, sock->_error_detail);
+            sock->_error == EBISU_SOCK_ERROR_DNS ? "look up" :
+            sock->_error == EBISU_SOCK_ERROR_SETUP ? "set up a connection to" : "connect to",
+            host, (unsigned int)port, sock->_error_detail);
     return EBISU_SOCK_FAIL;
 }
 
@@ -379,6 +398,40 @@ void ebisu_freertos_tcp_socket_set_logger(ebisu_freertos_tcp_socket_t* sock,
         ebisu_logger_t* logger)
 {
     sock->_logger = logger;
+}
+
+void ebisu_freertos_tcp_socket_set_setup(ebisu_freertos_tcp_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata)
+{
+    sock->_setup = setup;
+    sock->_setup_userdata = userdata;
+}
+
+bool ebisu_freertos_tcp_socket_init_options(ebisu_freertos_tcp_socket_t* sock,
+        const ebisu_socket_options_t* options)
+{
+    ebisu_freertos_tcp_socket_init(sock, options->to_recv, options->to_send);
+    if (options->to_connect > 0) {
+        sock->_to_connect = options->to_connect;
+    }
+    sock->_logger = options->logger;
+    sock->_setup = options->setup;
+    sock->_setup_userdata = options->setup_userdata;
+    /* Keepalive is FreeRTOSIPConfig.h's, for every connection. TCP_NODELAY is
+       what FreeRTOS-Plus-TCP does with its sliding windows, which have no
+       Nagle's algorithm. */
+    const char* refused = options->keepalive_idle > 0 ? "keepalive_idle" : NULL;
+#if ipconfigUSE_TCP_WIN != 1
+    if (options->nodelay) {
+        refused = "nodelay";
+    }
+#endif
+    if (refused != NULL) {
+        log_to(options->logger, EBISU_LOG_ERROR,
+                "the port can't take the option %s.", refused);
+        return false;
+    }
+    return true;
 }
 
 /* vim:set ts=4 sts=4 sw=4 et fenc=UTF-8 ff=unix: */

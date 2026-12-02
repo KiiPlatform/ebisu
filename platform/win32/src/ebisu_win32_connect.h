@@ -12,6 +12,7 @@
 #include <ebisu_log.h>
 #include <ebisu_object.h>
 #include <ebisu_socket.h>
+#include <ebisu_socket_options.h>
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -268,10 +269,23 @@ static int connect_within(SOCKET sock, const struct sockaddr* addr, int addr_len
 #define LAST_ADDRESS_MAX 28
 typedef char last_address_fits[sizeof(SOCKADDR_IN6) <= LAST_ADDRESS_MAX ? 1 : -1];
 
+/* The application's setup, called for each socket made, before it connects,
+   and the connection it is for. */
+typedef struct connect_setup_t {
+    ebisu_socket_setup_t callback;
+    void* userdata;
+    const char* host;
+    uint16_t port;
+} connect_setup_t;
+
+/* What connect_to_address() gives as the error when the setup refused the
+   socket: no Winsock error. */
+#define SETUP_REFUSED (-1)
+
 /* A socket connected to addr within timeout_s, or INVALID_SOCKET, with the
-   Winsock error in out_error. */
+   Winsock error in out_error, or SETUP_REFUSED. */
 static SOCKET connect_to_address(const ADDRINFOEXW* addr, unsigned int timeout_s,
-        int* out_error)
+        const connect_setup_t* setup, int* out_error)
 {
     SOCKET sock = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
     if (sock == INVALID_SOCKET) {
@@ -283,6 +297,21 @@ static SOCKET connect_to_address(const ADDRINFOEXW* addr, unsigned int timeout_s
        would hold it open past closesocket(). A socket a layered provider gives
        may not be a handle, and is left as it is. */
     SetHandleInformation((HANDLE)sock, HANDLE_FLAG_INHERIT, 0);
+    if (setup->callback != NULL) {
+        SOCKET native = sock;
+        ebisu_socket_setup_info_t info;
+        info.stage = EBISU_SOCKET_STAGE_TCP;
+        info.host = setup->host;
+        info.port = setup->port;
+        info.native = &native;
+        info.address = addr->ai_addr;
+        info.address_size = addr->ai_addrlen;
+        if (!setup->callback(&info, setup->userdata)) {
+            closesocket(sock);
+            *out_error = SETUP_REFUSED;
+            return INVALID_SOCKET;
+        }
+    }
     *out_error = connect_within(sock, addr->ai_addr, (int)addr->ai_addrlen, timeout_s);
     if (*out_error == 0) {
         return sock;
@@ -298,11 +327,14 @@ static SOCKET connect_to_address(const ADDRINFOEXW* addr, unsigned int timeout_s
    first if the host still has it, and becomes the one connected to. A server
    whose addresses don't share their TLS sessions resumes one only on the
    address that made it, and the lookup's order can change from one to the
-   next. */
+   next. Each socket made goes to setup_callback, unless it is NULL, which can
+   refuse it, and then the rest aren't tried. */
 static SOCKET connect_to_host(const char* host, uint16_t port, unsigned int timeout_s,
-        ebisu_logger_t* logger, ebisu_sock_error_t* out_error, long* out_detail,
+        ebisu_logger_t* logger, ebisu_socket_setup_t setup_callback, void* setup_userdata,
+        ebisu_sock_error_t* out_error, long* out_detail,
         unsigned char* last_address, unsigned char* last_address_size)
 {
+    const connect_setup_t setup = { setup_callback, setup_userdata, host, port };
     ADDRINFOEXW* addrs = look_up(host, port, timeout_s, logger, out_error, out_detail);
     if (addrs == NULL) {
         return INVALID_SOCKET;
@@ -324,13 +356,14 @@ static SOCKET connect_to_host(const char* host, uint16_t port, unsigned int time
     SOCKET sock = INVALID_SOCKET;
     int last_error = 0;
     if (first != NULL) {
-        sock = connect_to_address(first, timeout_s, &last_error);
+        sock = connect_to_address(first, timeout_s, &setup, &last_error);
         connected = first;
     }
-    for (const ADDRINFOEXW* addr = addrs; sock == INVALID_SOCKET && addr != NULL;
+    for (const ADDRINFOEXW* addr = addrs;
+            sock == INVALID_SOCKET && addr != NULL && last_error != SETUP_REFUSED;
             addr = addr->ai_next) {
         if (addr != first) {
-            sock = connect_to_address(addr, timeout_s, &last_error);
+            sock = connect_to_address(addr, timeout_s, &setup, &last_error);
             connected = addr;
         }
     }
@@ -339,7 +372,11 @@ static SOCKET connect_to_host(const char* host, uint16_t port, unsigned int time
         *last_address_size = (unsigned char)connected->ai_addrlen;
     }
     FreeAddrInfoExW(addrs);
-    if (sock == INVALID_SOCKET) {
+    if (sock == INVALID_SOCKET && last_error == SETUP_REFUSED) {
+        log_to(logger, EBISU_LOG_ERROR, "the setup refused the connection to %s.", host);
+        *out_error = EBISU_SOCK_ERROR_SETUP;
+        *out_detail = 0;
+    } else if (sock == INVALID_SOCKET) {
         log_code_to(logger, (unsigned long)last_error, "failed to connect to %s", host);
         *out_error = last_error == WSAETIMEDOUT ?
             EBISU_SOCK_ERROR_TIMEOUT : EBISU_SOCK_ERROR_CONNECT;
@@ -375,6 +412,45 @@ static void set_dword_option(SOCKET sock, int level, int name, const char* what,
 /* Says an option was asked for that the headers have no way to set. */
 #define unsettable(logger, what) \
     log_to((logger), EBISU_LOG_WARNING, "%s can't be set on this system.", (what))
+
+/* Says an option's field was refused, and is false, for an init call to
+   return. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((unused))
+#endif
+static bool refuse(ebisu_logger_t* logger, const char* field)
+{
+    (void)logger;
+    (void)field;
+    log_to(logger, EBISU_LOG_ERROR, "the port can't take the option %s.", field);
+    return false;
+}
+
+/* Whether the headers have what keepalive's options ask for, saying what they
+   haven't, for an init call. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((unused))
+#endif
+static bool takes_keepalive(const ebisu_socket_options_t* options)
+{
+    bool taken = true;
+    if (options->keepalive_idle > 0) {
+#ifndef TCP_KEEPIDLE
+        taken = refuse(options->logger, "keepalive_idle");
+#endif
+#ifndef TCP_KEEPINTVL
+        if (options->keepalive_interval > 0) {
+            taken = refuse(options->logger, "keepalive_interval");
+        }
+#endif
+#ifndef TCP_KEEPCNT
+        if (options->keepalive_count > 0) {
+            taken = refuse(options->logger, "keepalive_count");
+        }
+#endif
+    }
+    return taken;
+}
 
 /* Sets options on a socket just connected. Windows takes TCP_KEEPIDLE and
    TCP_KEEPINTVL from Windows 10 1709, and TCP_KEEPCNT from 1703. */

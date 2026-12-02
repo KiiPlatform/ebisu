@@ -75,6 +75,30 @@ void ebisu_win32_tcp_socket_set_nodelay(ebisu_win32_tcp_socket_t* sock, bool nod
     sock->nodelay = nodelay;
 }
 
+void ebisu_win32_tcp_socket_set_setup(ebisu_win32_tcp_socket_t* sock,
+        ebisu_socket_setup_t setup, void* userdata)
+{
+    sock->setup = setup;
+    sock->setup_userdata = userdata;
+}
+
+bool ebisu_win32_tcp_socket_init_options(ebisu_win32_tcp_socket_t* sock,
+        const ebisu_socket_options_t* options)
+{
+    ebisu_win32_tcp_socket_init(sock, options->to_recv, options->to_send);
+    if (options->to_connect > 0) {
+        sock->to_connect = options->to_connect;
+    }
+    sock->logger = options->logger;
+    sock->keepalive_idle = options->keepalive_idle;
+    sock->keepalive_interval = options->keepalive_interval;
+    sock->keepalive_count = options->keepalive_count;
+    sock->nodelay = options->nodelay;
+    sock->setup = options->setup;
+    sock->setup_userdata = options->setup_userdata;
+    return takes_keepalive(options);
+}
+
 /* Says why an operation failed, for last_error, and returns EBISU_SOCK_FAIL. */
 static ebisu_sock_code_t fail_with(ebisu_win32_tcp_socket_t* ctx, ebisu_sock_error_t error,
         long detail)
@@ -121,8 +145,8 @@ static ebisu_sock_code_t tcp_connect(ebisu_socket_t* self, const char* host, uin
     ctx->recv_timed_out = false;
     ebisu_sock_error_t error = EBISU_SOCK_ERROR_OTHER;
     long detail = 0;
-    SOCKET sock = connect_to_host(host, port, ctx->to_connect, ctx->logger, &error, &detail,
-            ctx->last_address, &ctx->last_address_size);
+    SOCKET sock = connect_to_host(host, port, ctx->to_connect, ctx->logger, ctx->setup,
+            ctx->setup_userdata, &error, &detail, ctx->last_address, &ctx->last_address_size);
     if (sock == INVALID_SOCKET) {
         return fail_with(ctx, error, detail);
     }

@@ -17,6 +17,7 @@
 #else
 #include <ebisu_posix.h>
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netdb.h>
@@ -72,6 +73,23 @@ void set_nodelay(tcp_socket_t* sock, bool nodelay)
     ebisu_win32_tcp_socket_set_nodelay(sock, nodelay);
 }
 
+void set_setup(tcp_socket_t* sock, ebisu_socket_setup_t setup, void* userdata)
+{
+    ebisu_win32_tcp_socket_set_setup(sock, setup, userdata);
+}
+
+bool tcp_socket_init_options(tcp_socket_t* sock, const ebisu_socket_options_t* options)
+{
+    return ebisu_win32_tcp_socket_init_options(sock, options);
+}
+
+// Sets an option of the socket's, which a setup callback is given.
+bool set_option(socket_t fd, int level, int name, int value)
+{
+    DWORD v = (DWORD)value;
+    return setsockopt(fd, level, name, (const char*)&v, sizeof(v)) == 0;
+}
+
 socket_t fd_of(const tcp_socket_t* sock)
 {
     return (SOCKET)sock->socket;
@@ -121,6 +139,21 @@ void set_keepalive(tcp_socket_t* sock, unsigned int idle_s, unsigned int interva
 void set_nodelay(tcp_socket_t* sock, bool nodelay)
 {
     ebisu_posix_tcp_socket_set_nodelay(sock, nodelay);
+}
+
+void set_setup(tcp_socket_t* sock, ebisu_socket_setup_t setup, void* userdata)
+{
+    ebisu_posix_tcp_socket_set_setup(sock, setup, userdata);
+}
+
+bool tcp_socket_init_options(tcp_socket_t* sock, const ebisu_socket_options_t* options)
+{
+    return ebisu_posix_tcp_socket_init_options(sock, options);
+}
+
+bool set_option(socket_t fd, int level, int name, int value)
+{
+    return setsockopt(fd, level, name, &value, sizeof(value)) == 0;
 }
 
 socket_t fd_of(const tcp_socket_t* sock)
@@ -640,3 +673,215 @@ TEST_CASE( "The plain TCP socket connects again to the address it last connected
     }
 }
 
+
+namespace {
+
+// What a setup callback was given, each time, and what it answers.
+struct Setups {
+    struct Call {
+        ebisu_socket_stage_t stage;
+        std::string host;
+        uint16_t port;
+        socket_t native;
+        int family;
+        size_t address_size;
+    };
+    std::vector<Call> calls;
+    bool answer = true;
+
+    // Records the call, and turns SO_KEEPALIVE on, which the socket sets only
+    // when asked to: so it shows on the connection.
+    static bool setup(const ebisu_socket_setup_info_t* info, void* userdata) {
+        Setups* setups = static_cast<Setups*>(userdata);
+        const socket_t native = *static_cast<const socket_t*>(info->native);
+        Call call = {
+            info->stage, info->host, info->port, native,
+            static_cast<const sockaddr*>(info->address)->sa_family, info->address_size
+        };
+        setups->calls.push_back(call);
+        set_option(native, SOL_SOCKET, SO_KEEPALIVE, 1);
+        return setups->answer;
+    }
+};
+
+bool other_setup(const ebisu_socket_setup_info_t*, void*)
+{
+    return true;
+}
+
+#ifdef __linux__
+// How many file descriptors the process has open.
+size_t open_fds()
+{
+    size_t n = 0;
+    DIR* dir = opendir("/proc/self/fd");
+    if (dir == nullptr) {
+        return 0;
+    }
+    while (readdir(dir) != nullptr) {
+        ++n;
+    }
+    closedir(dir);
+    return n;
+}
+#endif
+
+}
+
+// Code that sets its sockets up from options names none of a port's setters:
+// the options make the socket the setters would.
+TEST_CASE( "The plain TCP socket takes its options whole" ) {
+    start_sockets();
+    test_callbacks::LoggerCtx logs;
+    ebisu_socket_options_t options;
+    memset(&options, 0xa5, sizeof(options));
+    ebisu_socket_options_init(&options);
+    int userdata = 0;
+    tcp_socket_t sock;
+    memset(&sock, 0xa5, sizeof(sock));
+    tcp_socket_t set;
+
+    SECTION("none, as the port's init call has them") {
+        CHECK( options.to_recv == 0 );
+        CHECK( options.to_send == 0 );
+        CHECK( options.to_connect == 0 );
+        CHECK( options.keepalive_idle == 0 );
+        CHECK( options.keepalive_interval == 0 );
+        CHECK( options.keepalive_count == 0 );
+        CHECK_FALSE( options.nodelay );
+        CHECK( options.logger == nullptr );
+        CHECK( options.setup == nullptr );
+        CHECK( options.setup_userdata == nullptr );
+        REQUIRE( tcp_socket_init_options(&sock, &options) );
+        tcp_socket_init(&set, 0, 0);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+    }
+    SECTION("each, as its setter has it") {
+        options.to_recv = 3;
+        options.to_send = 4;
+        options.to_connect = 7;
+        options.keepalive_idle = 30;
+        options.keepalive_interval = 5;
+        options.keepalive_count = 6;
+        options.nodelay = true;
+        options.logger = logs.get();
+        options.setup = other_setup;
+        options.setup_userdata = &userdata;
+        REQUIRE( tcp_socket_init_options(&sock, &options) );
+        tcp_socket_init(&set, 3, 4);
+        set_connect_timeout(&set, 7);
+        set_keepalive(&set, 30, 5, 6);
+        set_nodelay(&set, true);
+        set_logger(&set, logs.get());
+        set_setup(&set, other_setup, &userdata);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+        CHECK( logs.lines.empty() );
+    }
+    SECTION("to_connect 0, as to_send's") {
+        options.to_send = 4;
+        REQUIRE( tcp_socket_init_options(&sock, &options) );
+        tcp_socket_init(&set, 0, 4);
+        CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
+    }
+}
+
+// For what the options don't have, such as binding to an interface: the
+// callback sets the socket up before each connection.
+TEST_CASE( "The plain TCP socket's setup sets each connection up, or refuses it" ) {
+    start_sockets();
+    test_callbacks::LoggerCtx logs;
+    Setups setups;
+    tcp_socket_t sock;
+    tcp_socket_init(&sock, 5, 5);
+    set_logger(&sock, logs.get());
+    set_setup(&sock, Setups::setup, &setups);
+    const ebisu_socket_ops_t* ops = sock.base.ops;
+
+    SECTION("before connecting, with the socket then connected") {
+        Server server;
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_OK );
+        server.accept_one();
+        REQUIRE( setups.calls.size() == 1 );
+        CHECK( setups.calls[0].stage == EBISU_SOCKET_STAGE_TCP );
+        CHECK( setups.calls[0].host == "127.0.0.1" );
+        CHECK( setups.calls[0].port == server.port );
+        CHECK( setups.calls[0].native == fd_of(&sock) );
+        CHECK( setups.calls[0].family == AF_INET );
+        CHECK( setups.calls[0].address_size == sizeof(sockaddr_in) );
+        // What it set stays.
+        CHECK( option_of(fd_of(&sock), SOL_SOCKET, SO_KEEPALIVE) != 0 );
+        size_t sent = 0;
+        REQUIRE( ops->send(&sock.base, "ping", 4, &sent) == EBISU_SOCK_OK );
+        CHECK( server.receive(4) == "ping" );
+        CHECK( logs.lines.empty() );
+        ops->close(&sock.base);
+
+        SECTION("and again for the next") {
+            server.close_peer();
+            REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_OK );
+            server.accept_one();
+            CHECK( setups.calls.size() == 2 );
+            ops->close(&sock.base);
+        }
+        SECTION("and not once taken away") {
+            server.close_peer();
+            set_setup(&sock, nullptr, nullptr);
+            REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_OK );
+            server.accept_one();
+            CHECK( setups.calls.size() == 1 );
+            CHECK( option_of(fd_of(&sock), SOL_SOCKET, SO_KEEPALIVE) == 0 );
+            ops->close(&sock.base);
+        }
+    }
+    SECTION("refused, with nothing connected") {
+        Server server;
+        setups.answer = false;
+        long detail = -1;
+#ifdef __linux__
+        const size_t fds = open_fds();
+#endif
+        REQUIRE( ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
+        CHECK( setups.calls.size() == 1 );
+#ifdef __linux__
+        // The socket it refused is closed.
+        CHECK( open_fds() == fds );
+#endif
+        CHECK( ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_SETUP );
+        CHECK( detail == 0 );
+        CHECK( wait_readable(server.listener, 200) == 0 );
+#ifdef EBISU_NO_LOG
+        CHECK( logs.lines.empty() );
+#else
+        REQUIRE( logs.lines.size() == 1 );
+        CHECK( logs.lines[0].first == EBISU_LOG_ERROR );
+        CHECK( logs.mentions("the setup refused the connection to 127.0.0.1") );
+#endif
+    }
+    SECTION("for each address tried, until one refuses") {
+        std::vector<int> families = localhost_families();
+        if (families.size() != 2 || families[0] == families[1]) {
+            SKIP( "localhost isn't 127.0.0.1 and ::1 here, which this needs" );
+        }
+        // The second address listening, so the first refuses the connection.
+        FamilyServer second(families[1], 0);
+        if (second.listener == no_socket) {
+            SKIP( "no server could listen on localhost's second address here" );
+        }
+        REQUIRE( ops->connect(&sock.base, "localhost", second.port) == EBISU_SOCK_OK );
+        CHECK( second.took_one() );
+        ops->close(&sock.base);
+        REQUIRE( setups.calls.size() == 2 );
+        CHECK( setups.calls[0].family == families[0] );
+        CHECK( setups.calls[1].family == families[1] );
+
+        // The address it connected to goes first, and refused, is the last.
+        setups.calls.clear();
+        setups.answer = false;
+        REQUIRE( ops->connect(&sock.base, "localhost", second.port) == EBISU_SOCK_FAIL );
+        REQUIRE( setups.calls.size() == 1 );
+        CHECK( setups.calls[0].family == families[1] );
+        long detail = -1;
+        CHECK( ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_SETUP );
+        CHECK_FALSE( second.took_one() );
+    }
+}
