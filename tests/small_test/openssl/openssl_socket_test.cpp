@@ -1297,75 +1297,90 @@ double seconds_since(std::chrono::steady_clock::time_point start)
 
 }
 
+namespace {
+
+// A socket with a configuration of its own, set up before the connect it
+// times. Sockets without one share one, which their first connect makes, with
+// the system's CA certificates: under valgrind, that took seconds of a
+// handshake's time on CI's runners, as it was the first of the run's.
+struct Timed {
+    CaFile ca;
+    ebisu_openssl_tls_t tls;
+    ebisu_openssl_socket_t sock;
+
+    Timed(unsigned int to_recv, unsigned int to_send) {
+        REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
+        ebisu_openssl_socket_init(&sock, to_recv, to_send);
+        ebisu_openssl_socket_set_tls(&sock, &tls);
+    }
+
+    ~Timed() {
+        ebisu_openssl_tls_free(&tls);
+    }
+
+    // Connects to the server at port, which fails as a timeout after a second,
+    // the timeout set, and well before 4.
+    void connect_timing_out(uint16_t port) {
+        auto start = std::chrono::steady_clock::now();
+        CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", port) == EBISU_SOCK_FAIL );
+        const double took = seconds_since(start);
+        long detail = -1;
+        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+        CHECK( took >= 0.9 );
+        CHECK( took < 4 );
+    }
+};
+
+}
+
 // The receive and send timeouts bound each wait for the server, and not how
 // many of them a handshake takes.
 TEST_CASE( "The OpenSSL socket gives up a handshake at its connect timeout" ) {
-    ebisu_openssl_socket_t sock;
-    long detail = -1;
 
     SECTION("with a server that says nothing, and no receive timeout") {
         RawServer server(say_nothing);
-        ebisu_openssl_socket_init(&sock, 0, 0);
-        ebisu_openssl_socket_set_connect_timeout(&sock, 1);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
-        CHECK( seconds_since(start) >= 0.9 );
-        CHECK( seconds_since(start) < 4 );
-        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+        Timed timed(0, 0);
+        ebisu_openssl_socket_set_connect_timeout(&timed.sock, 1);
+        timed.connect_timing_out(server.port);
     }
 
     SECTION("with a server that sends a byte at a time, each within the receive timeout") {
         RawServer server(drip);
-        ebisu_openssl_socket_init(&sock, 5, 5);
-        ebisu_openssl_socket_set_connect_timeout(&sock, 1);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
-        CHECK( seconds_since(start) >= 0.9 );
-        CHECK( seconds_since(start) < 4 );
-        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+        Timed timed(5, 5);
+        ebisu_openssl_socket_set_connect_timeout(&timed.sock, 1);
+        timed.connect_timing_out(server.port);
     }
 
     SECTION("at the receive timeout, if that comes first") {
         RawServer server(say_nothing);
-        ebisu_openssl_socket_init(&sock, 1, 1);
-        ebisu_openssl_socket_set_connect_timeout(&sock, 30);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
-        CHECK( seconds_since(start) >= 0.9 );
-        CHECK( seconds_since(start) < 4 );
-        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+        Timed timed(1, 1);
+        ebisu_openssl_socket_set_connect_timeout(&timed.sock, 30);
+        timed.connect_timing_out(server.port);
     }
 
     SECTION("without a connect timeout, at the receive timeout alone, as before") {
         RawServer server(say_nothing);
-        ebisu_openssl_socket_init(&sock, 1, 1);
-        ebisu_openssl_socket_set_connect_timeout(&sock, 0);
-        auto start = std::chrono::steady_clock::now();
-        CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
-        CHECK( seconds_since(start) >= 0.9 );
-        CHECK( seconds_since(start) < 4 );
-        CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+        Timed timed(1, 1);
+        ebisu_openssl_socket_set_connect_timeout(&timed.sock, 0);
+        timed.connect_timing_out(server.port);
     }
 
     SECTION("and a handshake within it leaves a socket that blocks, with its receive timeout") {
         LocalServer server;
         REQUIRE( server.listening );
-        CaFile ca;
-        ebisu_openssl_tls_t tls;
-        REQUIRE( ebisu_openssl_tls_init(&tls, ca.path, nullptr, nullptr) );
-        ebisu_openssl_socket_init(&sock, 1, 5);
+        Timed timed(1, 5);
+        ebisu_openssl_socket_t& sock = timed.sock;
         ebisu_openssl_socket_set_connect_timeout(&sock, 5);
-        ebisu_openssl_socket_set_tls(&sock, &tls);
         REQUIRE( connect_to(&sock, server) == EBISU_SOCK_OK );
         CHECK( (fcntl(sock.socket, F_GETFL, 0) & O_NONBLOCK) == 0 );
         char buffer[16];
         size_t received = 0;
         auto start = std::chrono::steady_clock::now();
         CHECK( sock.base.ops->recv(&sock.base, buffer, sizeof(buffer), &received) == EBISU_SOCK_FAIL );
+        long detail = -1;
         CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
         CHECK( seconds_since(start) >= 0.9 );
         CHECK( sock.base.ops->close(&sock.base) == EBISU_SOCK_OK );
-        ebisu_openssl_tls_free(&tls);
     }
 }
 
@@ -2853,22 +2868,16 @@ TEST_CASE( "The OpenSSL socket's setup sets each connection up, or refuses it" )
 }
 
 TEST_CASE( "The OpenSSL socket gives up a handshake at its handshake timeout" ) {
-    ebisu_openssl_socket_t sock;
-    long detail = -1;
     RawServer server(say_nothing);
-    ebisu_openssl_socket_init(&sock, 0, 0);
+    Timed timed(0, 0);
 
     SECTION("in place of the connect timeout") {
-        ebisu_openssl_socket_set_connect_timeout(&sock, 30);
-        ebisu_openssl_socket_set_handshake_timeout(&sock, 1);
+        ebisu_openssl_socket_set_connect_timeout(&timed.sock, 30);
+        ebisu_openssl_socket_set_handshake_timeout(&timed.sock, 1);
     }
     SECTION("without a connect timeout") {
-        ebisu_openssl_socket_set_connect_timeout(&sock, 0);
-        ebisu_openssl_socket_set_handshake_timeout(&sock, 1);
+        ebisu_openssl_socket_set_connect_timeout(&timed.sock, 0);
+        ebisu_openssl_socket_set_handshake_timeout(&timed.sock, 1);
     }
-    auto start = std::chrono::steady_clock::now();
-    CHECK( sock.base.ops->connect(&sock.base, "127.0.0.1", server.port) == EBISU_SOCK_FAIL );
-    CHECK( seconds_since(start) >= 0.9 );
-    CHECK( seconds_since(start) < 4 );
-    CHECK( last_error(&sock, &detail) == EBISU_SOCK_ERROR_TIMEOUT );
+    timed.connect_timing_out(server.port);
 }
