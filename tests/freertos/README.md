@@ -71,3 +71,6 @@ tests/freertos/run.sh V11.1.0 a
 
 which builds in `build/freertos-V11.1.0-a`, and writes CTest's JUnit report in
 `test-results/junit`.
+
+The same test runs on ESP-IDF's FreeRTOS, with two cores, as
+[tests/esp32](../esp32/README.md) builds it.

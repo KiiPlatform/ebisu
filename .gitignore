@@ -29,6 +29,9 @@ CMakeFiles/
 /tio/esp32-sample/sdkconfig.old
 /tio/esp32-sample/managed_components/
 /tio/esp32-sample/dependencies.lock
+# The component manager's of tests/esp32's firmwares.
+/tests/esp32/*/dependencies.lock
+/tests/esp32/*/managed_components/
 
 # The FreeRTOS sample's CMake builds.
 /tio/freertos-sample/build*/
