@@ -337,6 +337,7 @@ foreach(port IN ITEMS mbedtls polarssl)
                 LABEL small
                 WORKING_DIR ${CMAKE_CURRENT_BINARY_DIR}
                 SOURCES tls_over_socket/tls_over_socket_test.cpp
+                    tls_over_socket/tls_test_server.cpp
                 LINK ebisu_${port} ebisu_posix ebisu_core_objs OpenSSL::SSL OpenSSL::Crypto
                     Threads::Threads
                 DEFINES EBISU_TEST_TLS_${port_define})
