@@ -7,8 +7,7 @@
 #include <tio.h>
 
 #include <ebisu_freertos.h>
-#include <ebisu_freertos_tcp.h>
-#include <ebisu_mbedtls.h>
+#include <ebisu_platform_socket.h>
 #include <ebisu_server_clock.h>
 
 #include <FreeRTOS.h>
@@ -75,17 +74,13 @@ static ebisu_freertos_system_t sample_system;
 static ebisu_server_clock_t device_clock;
 static ebisu_freertos_lock_t clock_lock;
 static ebisu_freertos_lock_t session_lock;
-/* Each connection: TLS with ebisu's mbedTLS port, over TCP with its
-   FreeRTOS-Plus-TCP port. The connections share a TLS configuration, of the CA
-   certificates. */
-typedef struct {
-    ebisu_freertos_tcp_socket_t tcp;
-    ebisu_mbedtls_socket_t tls;
-} sample_socket_t;
-static ebisu_mbedtls_tls_t tls_config;
-static sample_socket_t handler_http_socket;
-static sample_socket_t handler_mqtt_socket;
-static sample_socket_t updater_http_socket;
+/* Each connection: the platform's socket of TLS, as CMakeLists.txt picks its
+   ports, ebisu's mbedTLS port over its FreeRTOS-Plus-TCP port. The
+   connections share a TLS configuration, of the CA certificates. */
+static ebisu_platform_tls_t tls_config;
+static ebisu_platform_tls_socket_t handler_http_socket;
+static ebisu_platform_tls_socket_t handler_mqtt_socket;
+static ebisu_platform_tls_socket_t updater_http_socket;
 
 static const char state[] = EBISU_SAMPLE_STATE;
 static size_t state_read;
@@ -245,27 +240,23 @@ static void init_updater(void)
     tio_updater_set_interval(&updater, EBISU_SAMPLE_UPDATE_PERIOD);
 }
 
-/* TCP with its timeouts, and TLS over it, whose certificates are checked at
-   the clock's time, each logging why it fails. */
-static void init_socket(sample_socket_t* sock)
+/* A connection of the TLS configuration, with its timeouts, logging why it
+   fails. */
+static void init_socket(ebisu_platform_tls_socket_t* sock)
 {
-    ebisu_freertos_tcp_socket_init(&sock->tcp, TO_RECV_SEC, TO_SEND_SEC);
-    ebisu_freertos_tcp_socket_set_logger(&sock->tcp, sample_logger());
-    ebisu_mbedtls_socket_init(&sock->tls, &sock->tcp.base, &tls_config);
-    /* The system's clock: the server clock app_task() sets on it. */
-    ebisu_mbedtls_socket_set_clock(&sock->tls, ebisu_system_clock(&sample_system.base));
-    ebisu_mbedtls_socket_set_logger(&sock->tls, sample_logger());
-    ebisu_mbedtls_socket_set_handshake_timeout(&sock->tls, &sample_system.base, HANDSHAKE_SEC);
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    options.to_recv = TO_RECV_SEC;
+    options.to_send = TO_SEND_SEC;
+    options.logger = sample_logger();
+    if (ebisu_platform_tls_socket_init(sock, &tls_config, &options) == NULL) {
+        board_fatal("failed to set up a socket");
+    }
 }
 
 static void app_task(void* arg)
 {
     net_wait_until_up();
-
-    int ret = 0;
-    if (!ebisu_mbedtls_tls_init(&tls_config, (const unsigned char*)ca_pem, ca_pem_size, &ret)) {
-        board_fatal("failed to set up TLS: -0x%04x", (unsigned int)-ret);
-    }
 
     /* The time the server's certificate is checked at, which this sample takes
        from the server, the board having no real-time clock: until the first
@@ -283,6 +274,22 @@ static void app_task(void* arg)
     }
     ebisu_freertos_system_set_clock(&sample_system, &device_clock.base);
     log_time();
+
+    /* The connections' TLS: the CA certificates, checked at the time of the
+       system's clock, the server clock just set on it, in a handshake timed
+       by the system. */
+    ebisu_tls_options_t tls_options;
+    ebisu_tls_options_init(&tls_options);
+    tls_options.ca = (const unsigned char*)ca_pem;
+    tls_options.ca_size = ca_pem_size;
+    tls_options.clock = ebisu_system_clock(&sample_system.base);
+    tls_options.system = &sample_system.base;
+    tls_options.to_handshake = HANDSHAKE_SEC;
+    tls_options.logger = sample_logger();
+    long error = 0;
+    if (!ebisu_platform_tls_init(&tls_config, &tls_options, &error)) {
+        board_fatal("failed to set up TLS: -0x%04lx", (unsigned long)-error);
+    }
 
     init_socket(&handler_http_socket);
     init_socket(&handler_mqtt_socket);

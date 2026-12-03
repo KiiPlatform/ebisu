@@ -33,7 +33,10 @@ The rest is ebisu's ports:
   TCP over FreeRTOS-Plus-TCP;
 - [`ebisu_mbedtls.h`](../../platform/mbedtls/include/ebisu_mbedtls.h): TLS with
   mbedTLS over it. Each connection's `last_error` says why it failed, which the
-  sample logs when onboarding fails.
+  sample logs when onboarding fails;
+- [`ebisu_platform_socket.h`](../../platform/platform_socket/include/ebisu_platform_socket.h):
+  the two as one socket, set up from options, of the ports `CMakeLists.txt`
+  picks.
 
 FreeRTOS V11.3.3, FreeRTOS-Plus-TCP V4.4.2 and mbedTLS 3.6.7 are downloaded
 when CMake configures the build, from their releases, and checked against

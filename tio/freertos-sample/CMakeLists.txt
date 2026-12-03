@@ -126,9 +126,12 @@ target_compile_definitions(mbedtls PUBLIC
 add_library(MbedTLS::mbedtls ALIAS mbedtls)
 
 # ebisu, with its own CMake: tio and what it needs, and the ports to FreeRTOS,
-# FreeRTOS-Plus-TCP and mbedTLS, which it builds as their targets are there. Its version header comes
-# from the repository's git history.
+# FreeRTOS-Plus-TCP and mbedTLS, which it builds as their targets are there,
+# and the platform's sockets over the last two, the sample's. Its version
+# header comes from the repository's git history.
 set(BUILD_SHARED_LIBS OFF)
+set(EBISU_PLATFORM_TCP freertos_tcp CACHE STRING "" FORCE)
+set(EBISU_PLATFORM_TLS mbedtls CACHE STRING "" FORCE)
 add_subdirectory(${ebisu_root} ebisu EXCLUDE_FROM_ALL)
 
 add_executable(ebisu_freertos_sample
@@ -153,7 +156,7 @@ target_include_directories(ebisu_freertos_sample PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_options(ebisu_freertos_sample PRIVATE -Wall -Werror)
 target_link_libraries(ebisu_freertos_sample PRIVATE
-    tio khc kmqtt ebisu_freertos ebisu_freertos_tcp ebisu_mbedtls freertos_plus_tcp mbedtls)
+    tio khc kmqtt ebisu_freertos ebisu_platform_socket freertos_plus_tcp mbedtls)
 # board/startup.c starts the program, not the C library's.
 target_link_options(ebisu_freertos_sample PRIVATE
     -nostartfiles
