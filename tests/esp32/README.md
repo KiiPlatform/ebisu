@@ -87,6 +87,27 @@ tests/esp32/run.sh small core
 EBISU_TEST_ARGS="-d yes" tests/esp32/run.sh small khc
 ```
 
+## The lwIP socket's tests
+
+[lwip](lwip) builds a suite of [tests/lwip](../lwip/README.md)'s, the
+configuration `run.sh` gives it, `EBISU_TEST_CONFIG`: `lwip`, the lwIP socket's
+and name servers' own, or `socket_contract` or `dns_contract`, what every
+socket and every system's name servers do, on ESP-IDF's lwIP, as ESP-IDF
+configures it, with the suites' peers on its loopback, as tests/lwip has them
+on the host. ESP-IDF's network stack is started, and tests/lwip's
+[lwip_test_net.cpp](../lwip/lwip_test_net.cpp) adds what its main adds on the
+host: the interface that drops all it is given, and `server.test`, in lwIP's
+local host list, which ESP-IDF leaves out, and the build defines,
+`DNS_LOCAL_HOSTLIST`. ESP-IDF builds lwIP with `MEMP_MEM_MALLOC`, its pools from
+the heap, so that lookups don't wait for one another's results, as with
+tests/lwip's one: the sections that hold one for the socket to wait for are
+left out. The tests' threads have 32 KB of stack, which the socket contract's
+servers take, and there are up to 16 sockets.
+
+```sh
+tests/esp32/run.sh lwip socket_contract
+```
+
 ## The large tests
 
 [large](large) builds a suite of [tests/large_test](../large_test), khc, kii

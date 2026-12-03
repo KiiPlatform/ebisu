@@ -92,8 +92,11 @@ TEST_CASE( "The lwIP socket looks a name up, and takes an address as written" ) 
 
 // The tests' lwipopts.h leaves MEMP_NUM_NETDB at lwIP's default: one lookup's
 // result at a time, which lwip_getaddrinfo() takes and lwip_freeaddrinfo()
-// gives back.
-#if MEMP_NUM_NETDB != 1
+// gives back. With MEMP_MEM_MALLOC, as ESP-IDF builds lwIP, for
+// tests/esp32/lwip, the pools are the heap's, whatever their sizes, and
+// lookups don't wait for one another's results: the sections that hold one
+// for the socket to wait for are left out there.
+#if MEMP_NUM_NETDB != 1 && !MEMP_MEM_MALLOC
 #error "lwipopts.h has room for more than one lookup's result"
 #endif
 
@@ -102,7 +105,6 @@ TEST_CASE( "The lwIP socket's lookup leaves lwIP's one result to other tasks" ) 
     ebisu_lwip_tcp_socket_t sock;
     ebisu_lwip_tcp_socket_init(&sock, 5, 5);
     const ebisu_socket_ops_t* ops = sock.base.ops;
-    long detail = -1;
 
     SECTION("while it connects") {
         // Another task's socket, connecting to an address that doesn't
@@ -123,6 +125,7 @@ TEST_CASE( "The lwIP socket's lookup leaves lwIP's one result to other tasks" ) 
         server.accept_one();
     }
 
+#if !MEMP_MEM_MALLOC
     SECTION("and waits for it while another task's lookup holds it") {
         // Catch's assertions from the test's own thread alone.
         std::atomic<bool> held(false);
@@ -166,6 +169,7 @@ TEST_CASE( "The lwIP socket's lookup leaves lwIP's one result to other tasks" ) 
         auto start = std::chrono::steady_clock::now();
         CHECK( ops->connect(&sock.base, "server.test", server.port) == EBISU_SOCK_FAIL );
         long ms = elapsed_ms(start);
+        long detail = -1;
         CHECK( ms >= 400 );
         CHECK( ms < 2500 );
         CHECK( ops->last_error(&sock.base, &detail) == EBISU_SOCK_ERROR_DNS );
@@ -173,6 +177,7 @@ TEST_CASE( "The lwIP socket's lookup leaves lwIP's one result to other tasks" ) 
         holding.join();
         CHECK( looked_up == 0 );
     }
+#endif
     ops->close(&sock.base);
 }
 

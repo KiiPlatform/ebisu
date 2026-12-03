@@ -177,4 +177,9 @@ struct Servers {
 
 }
 
+// Adds the interface that drops all it is given, on 10.255.0.1/24, and
+// server.test, the loopback's, to lwIP's local host list: see
+// lwip_test_net.cpp. lwIP has to be running.
+void lwip_test_add_interfaces();
+
 #endif // EBISU_LWIP_TEST_H

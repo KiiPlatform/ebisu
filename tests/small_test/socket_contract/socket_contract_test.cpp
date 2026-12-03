@@ -50,8 +50,8 @@
 #endif
 
 // POSIX's threads and signals, which the signals case and the servers' SIGPIPE
-// take: not on Windows, nor FreeRTOS.
-#if !defined(_WIN32) && !defined(EBISU_TEST_FREERTOS)
+// take: not on Windows, nor FreeRTOS, nor ESP-IDF, which has no signals.
+#if !defined(_WIN32) && !defined(EBISU_TEST_FREERTOS) && !defined(ESP_PLATFORM)
 #define EBISU_TEST_POSIX_SIGNALS 1
 #endif
 
