@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <cmath>
 #include <random>
 #include <string>
 
@@ -110,10 +111,10 @@ TEST_CASE("jkii reads a double as strtod() does, or within a few units in the la
         double d = 1;
         REQUIRE(read_double("0.0", &d) == JKII_PRIMITIVE_ERR_OK);
         CHECK(d == 0);
-        CHECK_FALSE(signbit(d));
+        CHECK_FALSE(std::signbit(d));
         REQUIRE(read_double("-0.0", &d) == JKII_PRIMITIVE_ERR_OK);
         CHECK(d == 0);
-        CHECK(signbit(d));
+        CHECK(std::signbit(d));
         REQUIRE(read_double("0e99999", &d) == JKII_PRIMITIVE_ERR_OK);
         CHECK(d == 0);
     }

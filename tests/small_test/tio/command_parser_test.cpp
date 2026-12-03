@@ -292,7 +292,7 @@ TEST_CASE( "_parse_command" ) {
     SECTION("has 1 alias, 1 action") {
         const char command[] = "{\"commandID\":\"eed568b4-409c-11e9-b3ec-22000aad0899\",\"actions\":[{\"alias1\":[{\"turnPower\":true}]}]}";
         expected_parsed_actions expected;
-        tio_action_t action1 = {"alias1", 6, "turnPower", 9, {TIO_TYPE_BOOLEAN, {1}}};
+        tio_action_t action1 = {"alias1", 6, "turnPower", 9, {TIO_TYPE_BOOLEAN, {1}, 0}};
         const char command_id[] = "eed568b4-409c-11e9-b3ec-22000aad0899";
         expected.command_id = command_id;
         tio_action_t expected_actions[1] = {action1};
@@ -307,8 +307,8 @@ TEST_CASE( "_parse_command" ) {
     SECTION("has 1 alias, 2 actions") {
         const char command[] = "{\"commandID\":\"eed568b4-409c-11e9-b3ec-22000aad0899\",\"actions\":[{\"alias1\":[{\"turnPower\":true},{\"setTemp\":23}]}]}";
         expected_parsed_actions expected;
-        tio_action_t action1 = {"alias1", 6, "turnPower", 9, {TIO_TYPE_BOOLEAN, {1}}};
-        tio_action_t action2 = {"alias1", 6, "setTemp", 7, {TIO_TYPE_INTEGER, {23}}};
+        tio_action_t action1 = {"alias1", 6, "turnPower", 9, {TIO_TYPE_BOOLEAN, {1}, 0}};
+        tio_action_t action2 = {"alias1", 6, "setTemp", 7, {TIO_TYPE_INTEGER, {23}, 0}};
 
         const char command_id[] = "eed568b4-409c-11e9-b3ec-22000aad0899";
         expected.command_id = command_id;
@@ -324,8 +324,8 @@ TEST_CASE( "_parse_command" ) {
     SECTION("has 2 alias, 2 actions") {
         const char command[] = "{\"commandID\":\"eed568b4-409c-11e9-b3ec-22000aad0899\",\"actions\":[{\"alias1\":[{\"turnPower\":true}]},{\"alias2\":[{\"setTemp\":23}]}]}";
         expected_parsed_actions expected;
-        tio_action_t action1 = {"alias1", 6, "turnPower", 9, {TIO_TYPE_BOOLEAN, {1}}};
-        tio_action_t action2 = {"alias2", 6, "setTemp", 7, {TIO_TYPE_INTEGER, {23}}};
+        tio_action_t action1 = {"alias1", 6, "turnPower", 9, {TIO_TYPE_BOOLEAN, {1}, 0}};
+        tio_action_t action2 = {"alias2", 6, "setTemp", 7, {TIO_TYPE_INTEGER, {23}, 0}};
 
         const char command_id[] = "eed568b4-409c-11e9-b3ec-22000aad0899";
         expected.command_id = command_id;

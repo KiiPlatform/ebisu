@@ -25,13 +25,18 @@
 namespace {
 
 #if defined(EBISU_TEST_SYSTEM_FREERTOS)
-// Tasks of the suite's priority, so that they share the processor with it.
+// Tasks of the suite's priority, so that they share the processor with it, of
+// 1024 words of stack, or on ESP-IDF, whose StackType_t is a byte, 4096 bytes.
 ebisu_system_t* port_system()
 {
     static ebisu_freertos_system_t sys;
     static bool made = false;
     if (!made) {
+#ifdef ESP_PLATFORM
+        ebisu_freertos_system_init(&sys, 4096, 1);
+#else
         ebisu_freertos_system_init(&sys, 1024, 1);
+#endif
         made = true;
     }
     return &sys.base;

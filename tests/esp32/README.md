@@ -28,7 +28,8 @@ this checkout as the component ebisu, which has to be a directory named
   of [tests/freertos_common](../freertos_common) take: the console is ESP-IDF's
   stdout, the entropy the chip's random number generator, and the end of the
   program that line. [common/test_input.c](common/test_input.c) reads the
-  input.
+  input, and [common/catch_runner.cpp](common/catch_runner.cpp) runs a Catch
+  suite that needs no network, after the firmware's `esp32_suite_start()`.
 
 ## The FreeRTOS port's tests
 
@@ -50,6 +51,41 @@ ESP-IDF's FreeRTOS, V10.5.1 in ESP-IDF 5.5 and 6.1, with two cores, ticks of
 
 It is built at 1000 Hz, `sdkconfig.defaults`, and at 100 Hz, ESP-IDF's default,
 `sdkconfig.hz100`.
+
+## The small tests
+
+[small](small) builds a suite of [tests/small_test](../small_test), one of
+those every platform runs, core, jkii, khc, kmqtt, kii or tio, or the system
+suite, on the FreeRTOS port's system, the configuration `run.sh` gives it,
+`EBISU_TEST_CONFIG`, with Catch, its sources and include directories as
+[tests/small_test/suites.cmake](../small_test/suites.cmake) has them for
+tests/small_test's CMake too. The libraries are the component's, as ESP-IDF
+builds them by default: the suites of other builds, such as without sessions
+or without `strtod()`, are left to the host and to
+[tests/freertos_small](../freertos_small/README.md).
+
+- **Files:** ESP-IDF has no working directory, and the suites open their
+  files by paths relative to their directory: the suite's `data` is in a FAT
+  partition, and the firmware wraps `fopen()`, at the link, to take a relative
+  path there. khc's suite reads its responses from it, and writes one.
+- **Tasks:** the tests' tasks are the C++ library's threads, over ESP-IDF's
+  pthreads, at the suite's priority, as [tests/freertos_small](../freertos_small)
+  has them: the tests that wait for one another by yielding would never let a
+  task of a lower priority run, as ESP-IDF's pthreads, at 5, would the
+  suite's, at 1.
+- **Arguments:** Catch's, beyond `--colour-mode none`, are `EBISU_TEST_ARGS`'s,
+  in the environment of `run.sh`, which `run_test.py` gives the firmware: `-d
+  yes`, for instance, says each test case's duration as it ends.
+- **Locales:** ESP-IDF's C library has only C's, so the tests that look for
+  another are skipped, as in tests/freertos_small.
+
+core's suite takes some 3 minutes, most of it its checks of every day to the
+year 9999; the others a few seconds each.
+
+```sh
+tests/esp32/run.sh small core
+EBISU_TEST_ARGS="-d yes" tests/esp32/run.sh small khc
+```
 
 ## The large tests
 

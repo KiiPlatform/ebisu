@@ -1,0 +1,23 @@
+# Catch and the tests' C++; their threads, ESP-IDF's pthreads; PSRAM, which
+# QEMU emulates, for the heap.
+CONFIG_COMPILER_CXX_EXCEPTIONS=y
+CONFIG_COMPILER_CXX_RTTI=y
+CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=16384
+# At the suite's priority, as tests/freertos_small's tasks are: the tests'
+# tasks that wait for one another by yielding would never let a task of a
+# lower priority run, as ESP-IDF's pthreads, at 5, would the suite's, at 1.
+CONFIG_PTHREAD_TASK_PRIO_DEFAULT=1
+CONFIG_SPIRAM=y
+CONFIG_FREERTOS_HZ=1000
+# The tests keep tasks busy, which would starve the idle tasks the task
+# watchdog waits for.
+CONFIG_ESP_TASK_WDT_EN=n
+
+# The suites' files' names, longer than FAT's 8.3.
+CONFIG_FATFS_LFN_HEAP=y
+
+# Catch and a suite take more than the partitions ESP-IDF has by default, and
+# the suite's files a partition of their own.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
