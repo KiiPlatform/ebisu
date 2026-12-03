@@ -73,7 +73,7 @@ target_include_directories(lwip_catch PUBLIC ${ebisu_root}/tests)
 target_compile_features(lwip_catch PUBLIC cxx_std_14)
 target_compile_definitions(lwip_catch PRIVATE CATCH_AMALGAMATED_CUSTOM_MAIN)
 
-add_executable(lwip_test lwip_test_main.cpp lwip_tcp_test.cpp lwip_dns_test.cpp)
+add_executable(lwip_test lwip_test_main.cpp lwip_test_net.cpp lwip_tcp_test.cpp lwip_dns_test.cpp)
 target_compile_options(lwip_test PRIVATE -Wall)
 # lwIP's, whose 1.4 headers, written for C, C++11 warns of.
 target_include_directories(lwip_test SYSTEM PRIVATE ${LWIP_INCLUDE_DIRS})
@@ -84,7 +84,7 @@ target_link_libraries(lwip_test PRIVATE lwip_catch ebisu_lwip ebisu_dns_probe lw
 # What every socket does, tests/small_test/socket_contract, on the lwIP
 # socket, with lwIP started as for the tests above, and the suite's peers on
 # lwIP's sockets too.
-add_executable(lwip_socket_contract lwip_test_main.cpp
+add_executable(lwip_socket_contract lwip_test_main.cpp lwip_test_net.cpp
     ${ebisu_root}/tests/small_test/socket_contract/socket_contract_test.cpp)
 target_compile_options(lwip_socket_contract PRIVATE -Wall)
 target_include_directories(lwip_socket_contract SYSTEM PRIVATE ${LWIP_INCLUDE_DIRS})
@@ -95,7 +95,7 @@ target_link_libraries(lwip_socket_contract PRIVATE lwip_catch ebisu_lwip lwipcor
 
 # What every system's name servers do when asked, tests/small_test/dns_contract,
 # on lwIP's, against a name server on lwIP's sockets.
-add_executable(lwip_dns_contract lwip_test_main.cpp
+add_executable(lwip_dns_contract lwip_test_main.cpp lwip_test_net.cpp
     ${ebisu_root}/tests/small_test/dns_contract/dns_contract_test.cpp)
 target_compile_options(lwip_dns_contract PRIVATE -Wall)
 target_include_directories(lwip_dns_contract SYSTEM PRIVATE ${LWIP_INCLUDE_DIRS})

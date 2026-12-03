@@ -347,7 +347,8 @@ CI runs the lwIP socket's tests,
 [tests/lwip](https://github.com/KiiPlatform/ebisu/blob/master/tests/lwip/README.md),
 on Linux, with lwIP in the test's own process, against lwIP 1.4.1, the oldest
 the socket supports, 2.0.2, 2.1.3 and 2.2.1, the latest, each configured two
-ways.
+ways, and on ESP-IDF's lwIP, in Espressif's QEMU,
+[tests/esp32](https://github.com/KiiPlatform/ebisu/blob/master/tests/esp32/README.md).
 
 <a name="esp_idf"></a>
 On ESP-IDF, from 5.5, ebisu's repository is an ESP-IDF component, which

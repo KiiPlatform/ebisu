@@ -921,8 +921,9 @@ jobs:
   # The tests' firmwares for ESP-IDF, on ebisu's ESP-IDF component, in
   # Espressif's QEMU: the FreeRTOS port's tests, on ESP-IDF's FreeRTOS with two
   # cores, at 1000 Hz with the tick count overflowing under them, and at 100 Hz;
-  # and the small tests' suites every platform runs, each a firmware of one
-  # build. See tests/esp32/README.md.
+  # the small tests' suites every platform runs, each a firmware of one build;
+  # and the lwIP socket's and name servers' suites, with the contracts, on
+  # ESP-IDF's lwIP. See tests/esp32/README.md.
   esp32-tests:
     name: esp32 tests (ESP-IDF ${{ matrix.idf }}, QEMU)
     runs-on: ubuntu-latest
@@ -993,6 +994,21 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           tests/esp32/run.sh small system
+      - name: lwIP, lwip
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh lwip lwip
+      - name: lwIP, socket_contract
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh lwip socket_contract
+      - name: lwIP, dns_contract
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh lwip dns_contract
 
   # The large tests, each suite of tests/large_test a firmware for the ESP32
   # Espressif's QEMU emulates, on ebisu's ESP-IDF component, against the live

@@ -1,5 +1,8 @@
 # The lwIP port's tests
 
+The same suites run on ESP-IDF's lwIP, in Espressif's QEMU, as
+[tests/esp32](../esp32/README.md) builds them.
+
 A program for the host that tests
 [`ebisu_lwip.h`](../../platform/lwip/include/ebisu_lwip.h), its
 `ebisu_lwip_tcp_socket_t` and `ebisu_lwip_dns()`, on lwIP, which runs in the

@@ -1,0 +1,17 @@
+# Catch and the tests' C++; their threads, ESP-IDF's pthreads, at the suite's
+# priority, as tests/esp32/small has them, with the stack the socket
+# contract's servers take.
+CONFIG_COMPILER_CXX_EXCEPTIONS=y
+CONFIG_COMPILER_CXX_RTTI=y
+CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=32768
+CONFIG_PTHREAD_TASK_PRIO_DEFAULT=1
+CONFIG_SPIRAM=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_TASK_WDT_EN=n
+
+# The suites' sockets and their peers', open at once.
+CONFIG_LWIP_MAX_SOCKETS=16
+
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
