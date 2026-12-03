@@ -71,24 +71,66 @@
 #define IN_CONTENT_LEN_OPTION "MBEDTLS_SSL_MAX_CONTENT_LEN"
 #endif
 
-/* What failed, with mbedTLS's error and, built with MBEDTLS_ERROR_C, what it
-   says it is. A record mbedTLS refused that is longer than it takes is said
-   too: a build that takes less than the 16384 bytes a server may send in a
-   record, as embedded ones are, otherwise fails as for a record that isn't
-   TLS, or, from 2.28, as for more input than it has room for. One just over,
-   within the room the buffer has for padding and MAC, fails in 2.4 as for a
-   MAC that doesn't match, with AES-CBC and no encrypt-then-MAC. Its length is
-   in the header, which mbedTLS leaves in the context's in_hdr, a private
-   member in 3.6 and 4.x. */
+/* What mbedtls_strerror() can't say of an error, or NULL. PSA's status codes,
+   from -128 to -255, which mbedTLS 4 returns for some of its own errors too,
+   MBEDTLS_ERR_SSL_BAD_INPUT_DATA being PSA_ERROR_INVALID_ARGUMENT there:
+   mbedtls_strerror() takes one for a high-level and a low-level code of
+   mbedTLS's own, -0x0087 for "UNKNOWN ERROR CODE (0080) : HMAC_DRBG -
+   Read/write error in file". Their values are the PSA Crypto API's. And the
+   codes this port's callbacks return for the socket under it, which mbedTLS
+   built without MBEDTLS_NET_C, as ESP-IDF builds it, has no text for. */
+static const char* error_text(int ret)
+{
+    switch (ret) {
+        case MBEDTLS_ERR_NET_SEND_FAILED: return "the socket it is over failed to send";
+        case MBEDTLS_ERR_NET_RECV_FAILED: return "the socket it is over failed to receive";
+        case -132: return "PSA_ERROR_GENERIC_ERROR";
+        case -133: return "PSA_ERROR_NOT_PERMITTED";
+        case -134: return "PSA_ERROR_NOT_SUPPORTED";
+        case -135: return "PSA_ERROR_INVALID_ARGUMENT";
+        case -136: return "PSA_ERROR_INVALID_HANDLE";
+        case -137: return "PSA_ERROR_BAD_STATE";
+        case -138: return "PSA_ERROR_BUFFER_TOO_SMALL";
+        case -139: return "PSA_ERROR_ALREADY_EXISTS";
+        case -140: return "PSA_ERROR_DOES_NOT_EXIST";
+        case -141: return "PSA_ERROR_INSUFFICIENT_MEMORY";
+        case -142: return "PSA_ERROR_INSUFFICIENT_STORAGE";
+        case -143: return "PSA_ERROR_INSUFFICIENT_DATA";
+        case -144: return "PSA_ERROR_SERVICE_FAILURE";
+        case -145: return "PSA_ERROR_COMMUNICATION_FAILURE";
+        case -146: return "PSA_ERROR_STORAGE_FAILURE";
+        case -147: return "PSA_ERROR_HARDWARE_FAILURE";
+        case -148: return "PSA_ERROR_INSUFFICIENT_ENTROPY";
+        case -149: return "PSA_ERROR_INVALID_SIGNATURE";
+        case -150: return "PSA_ERROR_INVALID_PADDING";
+        case -151: return "PSA_ERROR_CORRUPTION_DETECTED";
+        case -152: return "PSA_ERROR_DATA_CORRUPT";
+        case -153: return "PSA_ERROR_DATA_INVALID";
+        default: return ret <= -128 && ret >= -255 ? "a PSA error" : NULL;
+    }
+}
+
+/* What failed, with mbedTLS's error and what it is: error_text()'s, or,
+   built with MBEDTLS_ERROR_C, what mbedtls_strerror() says. A record mbedTLS
+   refused that is longer than it takes is said too: a build that takes less
+   than the 16384 bytes a server may send in a record, as embedded ones are,
+   otherwise fails as for a record that isn't TLS, or, from 2.28, as for more
+   input than it has room for. One just over, within the room the buffer has
+   for padding and MAC, fails in 2.4 as for a MAC that doesn't match, with
+   AES-CBC and no encrypt-then-MAC. Its length is in the header, which mbedTLS
+   leaves in the context's in_hdr, a private member in 3.6 and 4.x. */
 static void log_tls_error(ebisu_logger_t* logger, const char* what, const char* host,
         const mbedtls_ssl_context* ssl, int ret)
 {
+    const char* text = error_text(ret);
     char description[96] = "";
 #if defined(MBEDTLS_ERROR_C)
-    mbedtls_strerror(ret, description, sizeof(description));
+    if (text == NULL) {
+        mbedtls_strerror(ret, description, sizeof(description));
+    }
 #endif
     log_to(logger, EBISU_LOG_ERROR, "%s %s: -0x%04x %s", what, host, (unsigned int)-ret,
-            description);
+            text != NULL ? text : description);
     if ((ret != MBEDTLS_ERR_SSL_INVALID_RECORD && ret != MBEDTLS_ERR_SSL_BAD_INPUT_DATA &&
                 ret != MBEDTLS_ERR_SSL_INVALID_MAC) ||
             ssl->MBEDTLS_PRIVATE(in_hdr) == NULL) {

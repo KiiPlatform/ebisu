@@ -965,6 +965,12 @@ TEST_CASE( "The " KIND " socket's recv returns what its recv_wait came to first"
         CHECK( received == 0 );
         CHECK( client.error() != EBISU_SOCK_ERROR_NONE );
         CHECK_FALSE( client.sock->ops->recv_timed_out(client.sock) );
+#if defined(EBISU_TEST_TLS_MBEDTLS) && !defined(EBISU_NO_LOG)
+        // The port's own error for the socket under it, which mbedTLS built
+        // without MBEDTLS_NET_C, as ESP-IDF builds it, has no text for.
+        CHECK( client.logger.has("failed to receive from the server: -0x004c the socket it is "
+                    "over failed to receive") );
+#endif
     }
 }
 
@@ -1289,6 +1295,20 @@ std::string record_header(unsigned char type, unsigned int length)
     return std::string(header, sizeof(header));
 }
 
+// The library's error, as logged: not mbedtls_strerror()'s misreading of a
+// PSA code, which mbedTLS 4 returns for some of its own, and from it
+// MBEDTLS_ERR_SSL_BAD_INPUT_DATA, -0x0087, as "UNKNOWN ERROR CODE (0080) :
+// HMAC_DRBG - Read/write error in file", but PSA's name of it.
+#ifndef EBISU_NO_LOG
+void check_error_text(Captured& logger, long detail)
+{
+    CHECK_FALSE( logger.has("UNKNOWN ERROR CODE") );
+    if (detail == -135) {
+        CHECK( logger.has("-0x0087 PSA_ERROR_INVALID_ARGUMENT") );
+    }
+}
+#endif
+
 // Whether detail is the library's error for a record longer than it takes:
 // from 2.28, mbedTLS says too that it has no room for so much input.
 bool record_too_long(long detail)
@@ -1332,6 +1352,7 @@ TEST_CASE( "The " KIND " socket says when the server sends a record longer than 
         CHECK( client.logger.quiet() );
 #else
         CHECK( client.logger.has("localhost sent a record of 18432 bytes, " + more_than) );
+        check_error_text(client.logger, detail);
 #endif
     }
 
@@ -1348,6 +1369,7 @@ TEST_CASE( "The " KIND " socket says when the server sends a record longer than 
         CHECK( record_too_long(detail) );
 #ifndef EBISU_NO_LOG
         CHECK( client.logger.has("the server sent a record of 18432 bytes, " + more_than) );
+        check_error_text(client.logger, detail);
 #endif
     }
 
