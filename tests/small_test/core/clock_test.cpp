@@ -37,8 +37,16 @@ void test_doubt(ebisu_clock_t* self)
 
 const ebisu_clock_ops_t with_doubt = { test_now, nullptr, test_doubt };
 
-// A clock's operations with now alone, positionally.
+// A clock's operations with now alone, positionally, as code written before
+// the others leaves them out: without -Wextra's warning that it does.
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#endif
 const ebisu_clock_ops_t now_only = { test_now };
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 }
 

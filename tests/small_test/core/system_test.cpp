@@ -57,12 +57,21 @@ void test_lock_destroy(ebisu_system_t* self, ebisu_lock_t* lock)
     calls.push_back(lock == &sys->made.base ? "destroy made" : "destroy another");
 }
 
+// Positionally, as code written before the later operations leaves them out:
+// without -Wextra's warning that it does.
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#endif
 const ebisu_system_ops_t with_locks = {
     nullptr, test_delay_ms, test_monotonic_ms, test_lock_create, test_lock_destroy
 };
 
 // The operations of a system written before lock_create, positionally.
 const ebisu_system_ops_t without_locks = { nullptr, test_delay_ms, test_monotonic_ms };
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 bool test_clock_now(ebisu_clock_t*, int64_t* out_now)
 {

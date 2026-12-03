@@ -920,8 +920,9 @@ jobs:
 
   # The tests' firmwares for ESP-IDF, on ebisu's ESP-IDF component, in
   # Espressif's QEMU: the FreeRTOS port's tests, on ESP-IDF's FreeRTOS with two
-  # cores, at 1000 Hz with the tick count overflowing under them, and at 100 Hz.
-  # See tests/esp32/README.md.
+  # cores, at 1000 Hz with the tick count overflowing under them, and at 100 Hz;
+  # and the small tests' suites every platform runs, each a firmware of one
+  # build. See tests/esp32/README.md.
   esp32-tests:
     name: esp32 tests (ESP-IDF ${{ matrix.idf }}, QEMU)
     runs-on: ubuntu-latest
@@ -934,7 +935,7 @@ jobs:
           - idf: 6.1.1
             image: espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
     container: ${{ matrix.image }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -953,9 +954,45 @@ jobs:
           . "$IDF_PATH/export.sh"
           tests/esp32/run.sh freertos
       - name: FreeRTOS port, 100 Hz
+        if: success() || failure()
         run: |
           . "$IDF_PATH/export.sh"
           tests/esp32/run.sh freertos hz100
+      - name: small, core
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh small core
+      - name: small, jkii
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh small jkii
+      - name: small, khc
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh small khc
+      - name: small, kmqtt
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh small kmqtt
+      - name: small, kii
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh small kii
+      - name: small, tio
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh small tio
+      - name: small, system
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh small system
 
   # The large tests, each suite of tests/large_test a firmware for the ESP32
   # Espressif's QEMU emulates, on ebisu's ESP-IDF component, against the live
