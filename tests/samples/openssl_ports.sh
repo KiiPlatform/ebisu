@@ -15,7 +15,8 @@
 # DOCKER names the container tool, docker by default; DOCKER_OPTS adds options
 # to its run, such as --security-opt label=disable for podman with SELinux.
 # UBUNTU_MIRROR, such as http://azure.archive.ubuntu.com/ubuntu, is where the
-# container gets its packages, archive.ubuntu.com by default.
+# container gets its packages first, and archive.ubuntu.com if it fails;
+# archive.ubuntu.com alone by default.
 set -euo pipefail
 version=$1
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -41,37 +42,57 @@ if [ "${OPENSSL_PORTS_INSIDE:-}" != 1 ]; then
     exit
 fi
 
+# The mirrors the packages come from, in turn: UBUNTU_MIRROR, if given, and
+# the archive. A mirror has been unreachable from the runners for minutes at a
+# time, and the runners' own for longer than the job has: apt-get update then
+# goes on without the lists it couldn't fetch, and install fails. One has
+# also sent its files at a few kB/s, which apt-get takes for a connection that
+# still works, so that the job ran out of time with nothing in its log. So an
+# attempt's downloads are bounded, and one that fails is tried again from the
+# next mirror, until the time the downloads have, 12 minutes, which leaves the
+# job's 20 the build and the tests, is up. Installing what was downloaded
+# isn't bounded: dpkg cut short leaves the packages half configured, and every
+# apt-get after it fails until dpkg --configure -a has finished the job, which
+# each attempt starts with.
+mirrors=()
 if [ -n "${UBUNTU_MIRROR:-}" ]; then
-    sed -i -e "s|http://archive.ubuntu.com/ubuntu/|${UBUNTU_MIRROR%/}/|" \
-        -e "s|http://security.ubuntu.com/ubuntu/|${UBUNTU_MIRROR%/}/|" /etc/apt/sources.list
+    mirrors+=("${UBUNTU_MIRROR%/}")
 fi
-
-# The archive has been unreachable from the runners for minutes at a time:
-# apt-get update then goes on without the lists it couldn't fetch, and install
-# fails. It has also sent its files at a few kB/s, which apt-get takes for a
-# connection that still works, so that the job ran out of time with nothing
-# in its log. Each attempt's downloads are bounded, and tried again, after a
-# while, before giving up. Installing what was downloaded isn't: dpkg cut
-# short leaves the packages half configured, and every apt-get after it fails
-# until dpkg --configure -a has finished the job, which each attempt starts
-# with.
+mirrors+=(http://archive.ubuntu.com/ubuntu)
+cp /etc/apt/sources.list /etc/apt/sources.list.image
+use_mirror() {
+    sed -e "s|http://archive.ubuntu.com/ubuntu/|$1/|" \
+        -e "s|http://security.ubuntu.com/ubuntu/|$1/|" \
+        /etc/apt/sources.list.image > /etc/apt/sources.list
+}
+deadline=$((SECONDS + 12 * 60))
+# The seconds given, or fewer, if the deadline is closer.
+bounded() {
+    local left=$((deadline - SECONDS))
+    echo $((left < $1 ? (left > 1 ? left : 1) : $1))
+}
 export DEBIAN_FRONTEND=noninteractive
 apt=(apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30)
 packages=(build-essential perl wget ca-certificates)
-for attempt in 1 2 3 4 5; do
+attempt=0
+while :; do
+    mirror=${mirrors[attempt % ${#mirrors[@]}]}
+    attempt=$((attempt + 1))
+    use_mirror "$mirror"
     if dpkg --configure -a >/dev/null &&
-            timeout 120 "${apt[@]}" update -qq >/dev/null &&
-            timeout 300 "${apt[@]}" install -y -qq --no-install-recommends --download-only \
-                "${packages[@]}" >/dev/null &&
+            timeout "$(bounded 120)" "${apt[@]}" update -qq >/dev/null &&
+            timeout "$(bounded 300)" "${apt[@]}" install -y -qq --no-install-recommends \
+                --download-only "${packages[@]}" >/dev/null &&
             "${apt[@]}" install -y -qq --no-install-recommends "${packages[@]}" >/dev/null; then
         break
     fi
-    if [ "$attempt" = 5 ]; then
-        echo "apt-get failed $attempt times" >&2
+    # Not worth another attempt in less than a minute.
+    if [ $((deadline - SECONDS)) -lt 70 ]; then
+        echo "apt-get failed $attempt times, the last from $mirror" >&2
         exit 1
     fi
-    echo "apt-get failed, trying again in 30 seconds" >&2
-    sleep 30
+    echo "apt-get failed from $mirror, trying ${mirrors[attempt % ${#mirrors[@]}]} in 10 seconds" >&2
+    sleep 10
 done
 
 series=${version%[a-z]}

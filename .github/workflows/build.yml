@@ -586,8 +586,10 @@ jobs:
       - name: Fetch tags
         run: git fetch --unshallow --tags --force
       - name: build and test
-        # The runners' own mirror of the archive: archive.ubuntu.com, the
+        # The runners' own mirror of the archive first: archive.ubuntu.com, the
         # container's, has sent its files at a few kB/s for an hour at a time.
+        # The script falls back to it when the runners' mirror fails, as it
+        # has for longer than the job has.
         env:
           UBUNTU_MIRROR: http://azure.archive.ubuntu.com/ubuntu
         run: tests/samples/openssl_ports.sh ${{ matrix.version }}
