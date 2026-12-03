@@ -60,6 +60,10 @@ struct ThreadSystem {
                 sleep_for(std::chrono::milliseconds(msec));
             },
             [](ebisu_system_t*) { return steady_ms(); },
+            // No locks or clock of the system's.
+            nullptr,
+            nullptr,
+            nullptr,
         };
         link.base.ops = &ops;
         link.owner = this;
@@ -250,6 +254,8 @@ struct ObservedSocket {
                 ebisu_socket_t* in = ((Link*)self)->owner->inner;
                 return in->ops->close(in);
             },
+            NULL,
+            NULL,
             NULL,
         };
         link.base.ops = &ops;

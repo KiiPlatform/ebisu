@@ -957,6 +957,74 @@ jobs:
           . "$IDF_PATH/export.sh"
           tests/esp32/run.sh freertos hz100
 
+  # The large tests, each suite of tests/large_test a firmware for the ESP32
+  # Espressif's QEMU emulates, on ebisu's ESP-IDF component, against the live
+  # Kii application the secrets name: over the platform's socket, mbedTLS over
+  # lwIP, on ESP-IDF's FreeRTOS with two cores. A suite that fails runs once
+  # more, as the other large tests do. On master, losing the secrets must not
+  # look like passing: run_test.py gives the firmware CI, and the suites fail
+  # without the secrets. See tests/esp32/README.md.
+  esp32-large:
+    name: large (ESP-IDF ${{ matrix.idf }}, ESP32, QEMU)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - idf: 5.5.5
+            image: espressif/idf:v5.5.5@sha256:a9231d0697ab8f7517cc072e93b7c83e04907bfbfba80b6440d7dbbf90665cf2
+          - idf: 6.1.1
+            image: espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    container: ${{ matrix.image }}
+    timeout-minutes: 60
+    # Whether the secrets are there, as a step's condition can't see them: a
+    # fork's pushes run without them.
+    env:
+      LIVE: ${{ secrets.CLIENT_ID != '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # For git describe, which ebisu_version.h takes the version from.
+          fetch-depth: 0
+      - name: Trust the checkout
+        # The container runs as root, and the checkout is the runner's user's:
+        # git would refuse to describe it.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: khc
+        if: (success() || failure()) && (env.LIVE == 'true' || github.ref == 'refs/heads/master')
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          DEFAULT_SITE: ${{ secrets.DEFAULT_SITE }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh large khc || tests/esp32/run.sh large khc
+      - name: kii
+        if: (success() || failure()) && (env.LIVE == 'true' || github.ref == 'refs/heads/master')
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          DEFAULT_SITE: ${{ secrets.DEFAULT_SITE }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh large kii || tests/esp32/run.sh large kii
+      - name: tio
+        if: (success() || failure()) && (env.LIVE == 'true' || github.ref == 'refs/heads/master')
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          DEFAULT_SITE: ${{ secrets.DEFAULT_SITE }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh large tio || tests/esp32/run.sh large tio
+
   # The FreeRTOS sample, on FreeRTOS-Plus-TCP and mbedTLS, built for the MPS2
   # AN385 board QEMU emulates, a Cortex-M3 with a LAN9118 Ethernet controller,
   # and run in QEMU, whose user-mode networking reaches the internet. As the

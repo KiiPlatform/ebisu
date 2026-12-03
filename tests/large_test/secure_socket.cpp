@@ -135,9 +135,9 @@ ebisu_sock_code_t close_tcp(ebisu_socket_t* self)
 }
 
 const ebisu_socket_ops_t ebisu::ltest::ssl::ops = {
-    connect_tls, send_tls, recv_tls, close_tls, NULL
+    connect_tls, send_tls, recv_tls, close_tls, NULL, NULL, NULL
 };
 
 const ebisu_socket_ops_t ebisu::ltest::tcp::ops = {
-    connect_tcp, send_tcp, recv_tcp, close_tcp, NULL
+    connect_tcp, send_tcp, recv_tcp, close_tcp, NULL, NULL, NULL
 };
