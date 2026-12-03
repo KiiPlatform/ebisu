@@ -312,7 +312,9 @@ static ebisu_freertos_lock_t session_lock;
 
 CI runs the port's tests,
 [tests/freertos](https://github.com/KiiPlatform/ebisu/blob/master/tests/freertos/README.md),
-in QEMU, against the oldest kernel it supports and the latest, and the
+in QEMU, against the oldest kernel it supports and the latest, and on ESP-IDF's,
+with two cores, in Espressif's QEMU,
+[tests/esp32](https://github.com/KiiPlatform/ebisu/blob/master/tests/esp32/README.md), and the
 FreeRTOS-Plus-TCP socket's,
 [tests/freertos_tcp](https://github.com/KiiPlatform/ebisu/blob/master/tests/freertos_tcp/README.md),
 in QEMU against servers on the host, against the oldest FreeRTOS-Plus-TCP and

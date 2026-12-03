@@ -1,0 +1,5 @@
+# The tests keep tasks busy, which would starve the idle tasks the task
+# watchdog waits for.
+CONFIG_ESP_TASK_WDT_EN=n
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_FREERTOS_HZ=1000

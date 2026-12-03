@@ -1,6 +1,8 @@
 /* The FreeRTOS port's tests, a firmware for the MPS2 AN385 board QEMU
-   emulates. Each check that fails prints a line on the console, and the
-   program ends with 1 if any did, which QEMU exits with. */
+   emulates, and, built by tests/esp32/freertos, for the ESP32 Espressif's QEMU
+   emulates, on ESP-IDF's FreeRTOS, with two cores. Each check that fails prints
+   a line on the console, and the program ends with 1 if any did, which QEMU
+   exits with. */
 #include <ebisu_freertos.h>
 #include <ebisu_server_clock.h>
 
@@ -8,8 +10,13 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifdef ESP_PLATFORM
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#else
 #include <FreeRTOS.h>
 #include <task.h>
+#endif
 
 #include "board.h"
 #include "check.h"
@@ -22,10 +29,39 @@
 /* Above the runner's, so that a task the system makes runs as it is made. */
 #define SYSTEM_PRIORITY (tskIDLE_PRIORITY + 2)
 #define RUNNER_PRIORITY (tskIDLE_PRIORITY + 1)
-/* Well above configMINIMAL_STACK_SIZE, for a task to tell it has it. */
+/* Well above configMINIMAL_STACK_SIZE, for a task to tell it has it: in words,
+   but on ESP-IDF, in bytes, its StackType_t's. */
+#ifdef ESP_PLATFORM
+#define SYSTEM_STACK 4096
+#define HELPER_STACK 3072
+#define RUNNER_STACK 8192
+#else
 #define SYSTEM_STACK 1024
 #define HELPER_STACK 512
 #define RUNNER_STACK 1024
+#endif
+
+/* Mutual exclusion with the tick and the other tasks. ESP-IDF's critical
+   sections take a spinlock, for its other core: there, the runner is on the
+   first core, whose tick interrupt alone counts the ticks, so that its
+   critical sections keep the tick count from moving. */
+/* The cores the kernel runs tasks on: ESP-IDF's, and V11's, say. */
+#ifdef ESP_PLATFORM
+#define TEST_CORES portNUM_PROCESSORS
+#elif defined(configNUMBER_OF_CORES)
+#define TEST_CORES configNUMBER_OF_CORES
+#else
+#define TEST_CORES 1
+#endif
+
+#ifdef ESP_PLATFORM
+static portMUX_TYPE test_spinlock = portMUX_INITIALIZER_UNLOCKED;
+#define TEST_ENTER_CRITICAL() taskENTER_CRITICAL(&test_spinlock)
+#define TEST_EXIT_CRITICAL() taskEXIT_CRITICAL(&test_spinlock)
+#else
+#define TEST_ENTER_CRITICAL() taskENTER_CRITICAL()
+#define TEST_EXIT_CRITICAL() taskEXIT_CRITICAL()
+#endif
 
 static ebisu_freertos_system_t test_system;
 
@@ -47,7 +83,8 @@ static void delay(uint32_t msec)
     test_system.base.ops->delay_ms(&test_system.base, msec);
 }
 
-/* Tasks of the tests' own, which delete themselves when they're done. */
+/* Tasks of the tests' own, which delete themselves when they're done. On
+   ESP-IDF, on each core in turn, so that two of them run at once. */
 #if EBISU_FREERTOS_STATIC_ALLOCATION
 #define HELPERS 8
 static StaticTask_t helper_tasks[HELPERS];
@@ -61,8 +98,14 @@ static void start_helper(TaskFunction_t code, const char* name, UBaseType_t prio
     if (helpers_made == HELPERS) {
         board_fatal("more helper tasks than %d", HELPERS);
     }
+#ifdef ESP_PLATFORM
+    (void)xTaskCreateStaticPinnedToCore(code, name, HELPER_STACK, NULL, priority,
+            helper_stacks[helpers_made], &helper_tasks[helpers_made],
+            helpers_made % TEST_CORES);
+#else
     (void)xTaskCreateStatic(code, name, HELPER_STACK, NULL, priority,
             helper_stacks[helpers_made], &helper_tasks[helpers_made]);
+#endif
     ++helpers_made;
 #else
     if (xTaskCreate(code, name, HELPER_STACK, NULL, priority, NULL) != pdPASS) {
@@ -103,9 +146,9 @@ static void catch_up(uint32_t ticks)
            counts them too. */
         vTaskSuspendAll();
         for (TickType_t i = 0; i < turn; ++i) {
-            taskENTER_CRITICAL();
+            TEST_ENTER_CRITICAL();
             (void)xTaskIncrementTick();
-            taskEXIT_CRITICAL();
+            TEST_EXIT_CRITICAL();
         }
         (void)xTaskResumeAll();
 #endif
@@ -140,9 +183,9 @@ static void reader_task(void* arg)
         }
         last = now;
     }
-    taskENTER_CRITICAL();
+    TEST_ENTER_CRITICAL();
     ++readers_done;
-    taskEXIT_CRITICAL();
+    TEST_EXIT_CRITICAL();
     vTaskDelete(NULL);
 }
 
@@ -155,10 +198,10 @@ static void test_monotonic_overflow(void)
 
     /* The clock and the tick count read together, as nothing else is read
        between them in a critical section. */
-    taskENTER_CRITICAL();
+    TEST_ENTER_CRITICAL();
     const uint64_t first = monotonic();
     TickType_t previous = xTaskGetTickCount();
-    taskEXIT_CRITICAL();
+    TEST_EXIT_CRITICAL();
     uint64_t ticks = 0;
     uint64_t last = first;
     bool went_back = false;
@@ -166,10 +209,10 @@ static void test_monotonic_overflow(void)
     /* Up to 10 seconds, and on for 50 ticks once it has overflowed. */
     for (int i = 0; i < 10 * TEST_TICK_RATE_HZ && after != 0; ++i) {
         vTaskDelay(1);
-        taskENTER_CRITICAL();
+        TEST_ENTER_CRITICAL();
         TickType_t now = xTaskGetTickCount();
         uint64_t ms = monotonic();
-        taskEXIT_CRITICAL();
+        TEST_EXIT_CRITICAL();
         if (now < previous && after < 0) {
             after = 50;
         } else if (after > 0) {
@@ -247,10 +290,15 @@ static void test_task_create(void)
 static void test_task_create_fails(void)
 {
 #if EBISU_FREERTOS_DYNAMIC_ALLOCATION
-    /* A stack the heap can't hold. */
+    /* A stack the heap can't hold: as large as the heap, or on ESP-IDF, whose
+       configTOTAL_HEAP_SIZE is the linker's, twice what it has free. */
     ebisu_freertos_system_t greedy;
-    ebisu_freertos_system_init(&greedy,
-            (EBISU_FREERTOS_STACK_DEPTH_TYPE)(configTOTAL_HEAP_SIZE / sizeof(StackType_t)),
+#ifdef ESP_PLATFORM
+    const size_t greedy_depth = xPortGetFreeHeapSize() * 2u / sizeof(StackType_t);
+#else
+    const size_t greedy_depth = configTOTAL_HEAP_SIZE / sizeof(StackType_t);
+#endif
+    ebisu_freertos_system_init(&greedy, (EBISU_FREERTOS_STACK_DEPTH_TYPE)greedy_depth,
             SYSTEM_PRIORITY);
     seen.ran = false;
     const size_t heap = heap_free();
@@ -335,9 +383,9 @@ static void counter_task(void* arg)
         counter = value + 1;
         test_lock.base.ops->unlock(&test_lock.base);
     }
-    taskENTER_CRITICAL();
+    TEST_ENTER_CRITICAL();
     ++counters_done;
-    taskEXIT_CRITICAL();
+    TEST_EXIT_CRITICAL();
     vTaskDelete(NULL);
 }
 
@@ -503,9 +551,9 @@ static void runner(void* arg)
 {
     (void)arg;
     print("ebisu FreeRTOS port tests: FreeRTOS %s, ticks of %d bits at %d Hz, "
-            "static allocation %d, dynamic %d, INCLUDE_vTaskSuspend %d",
+            "static allocation %d, dynamic %d, INCLUDE_vTaskSuspend %d, %d core(s)",
             tskKERNEL_VERSION_NUMBER, TEST_TICK_BITS, TEST_TICK_RATE_HZ, TEST_STATIC,
-            TEST_DYNAMIC, TEST_SUSPEND);
+            TEST_DYNAMIC, TEST_SUSPEND, (int)TEST_CORES);
     /* The port takes FreeRTOS to allocate as the configuration has it: V8,
        which has no setting for it, from the heap alone. */
     CHECK_EQ(EBISU_FREERTOS_DYNAMIC_ALLOCATION, TEST_DYNAMIC);
@@ -539,6 +587,16 @@ static StaticTask_t runner_task;
 static StackType_t runner_stack[RUNNER_STACK];
 #endif
 
+#ifdef ESP_PLATFORM
+/* ESP-IDF has started the scheduler, and calls this from its main task, which
+   ends when it returns. */
+void app_main(void)
+{
+    board_init();
+    (void)xTaskCreateStaticPinnedToCore(runner, "runner", RUNNER_STACK, NULL, RUNNER_PRIORITY,
+            runner_stack, &runner_task, 0);
+}
+#else
 int main(void)
 {
     board_init();
@@ -553,11 +611,13 @@ int main(void)
     vTaskStartScheduler();
     board_fatal("failed to start the scheduler");
 }
+#endif
 
-#if EBISU_FREERTOS_STATIC_ALLOCATION && \
+#if EBISU_FREERTOS_STATIC_ALLOCATION && !defined(ESP_PLATFORM) && \
     (tskKERNEL_VERSION_MAJOR < 11 || (tskKERNEL_VERSION_MAJOR == 11 && tskKERNEL_VERSION_MINOR < 1))
 /* The idle task's memory, which a kernel before V11.1 asks the application
-   for, and later ones give with configKERNEL_PROVIDED_STATIC_MEMORY. */
+   for, and later ones give with configKERNEL_PROVIDED_STATIC_MEMORY, as
+   ESP-IDF's does. */
 void vApplicationGetIdleTaskMemory(StaticTask_t** task, StackType_t** stack, uint32_t* depth)
 {
     static StaticTask_t idle_task;
