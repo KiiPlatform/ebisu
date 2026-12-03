@@ -80,8 +80,8 @@ For more details, please refer to [./core/README.md](./core/README.md)
 system each: POSIX threads and OpenSSL on Linux and macOS, the Win32 API and
 Schannel on Windows, FreeRTOS's tasks and mutexes, plain TCP over
 FreeRTOS-Plus-TCP or lwIP, and mbedTLS, or PolarSSL, experimental, over
-another socket, as static libraries to link. It also has loggers, and a probe
-of the name servers.
+another socket, as static libraries to link, and on ESP-IDF a component of
+them. It also has loggers, and a probe of the name servers.
 
 For more details, please refer to [./platform/README.md](./platform/README.md)
 

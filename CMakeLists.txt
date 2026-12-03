@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.15)
 
+# In an ESP-IDF project, ebisu is one of its components, which
+# cmake/EbisuEspIdf.cmake registers for ESP-IDF to build: the rest of this file
+# is ebisu's own build.
+if(ESP_PLATFORM)
+    include(${CMAKE_CURRENT_LIST_DIR}/cmake/EbisuEspIdf.cmake)
+    return()
+endif()
+
 project(ebisu C)
 
 include(GNUInstallDirs)

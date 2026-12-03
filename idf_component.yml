@@ -1,0 +1,6 @@
+# ebisu as an ESP-IDF component: see cmake/EbisuEspIdf.cmake.
+description: Kii Cloud and Thing-IF client for devices, with ports to ESP-IDF's FreeRTOS, lwIP and mbedTLS
+url: https://github.com/KiiPlatform/ebisu
+license: Apache-2.0
+dependencies:
+  idf: ">=5.5"

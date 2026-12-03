@@ -7,16 +7,28 @@ CONFIG_EXAMPLE_CONNECT_IPV6=n
 # the main task's stack: more than the 3584 bytes ESP-IDF gives it by default.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=4608
 
+# For size: ESP-IDF builds for debugging otherwise, with -Og. Of the QEMU
+# build's 585 KB with ESP-IDF 5.5, -Os takes 72 KB, newlib's nano formatting,
+# without 64-bit integers and floating point, which neither ebisu nor the
+# sample prints, 22 KB, and lwIP without IPv6, which the sample doesn't use,
+# 24 KB. ebisu's own code is some 46 KB of the rest.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_NEWLIB_NANO_FORMAT=y
+CONFIG_LWIP_IPV6=n
+
 # ebisu, mbedTLS and the network stack need more than the default 1 MB app
 # partition leaves room for.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 
-# The server's certificate chains to one of the CA certificates ESP-IDF bundles,
-# and its validity period is checked, after the handshake, at the time a
-# ebisu_clock_t keeps: see sock_cb_esp32.c. That needs the certificates the
-# handshake received, and mbedTLS's own check of the dates off, which takes the
-# system's time, 1970 on a device that has not set it.
-CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
-CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y
-CONFIG_MBEDTLS_HAVE_TIME_DATE=n
+# The connections share a TLS configuration from more than one task, which
+# ebisu's mbedTLS port needs mbedTLS's threading for, over ESP-IDF's pthreads.
+# ESP-IDF 5 has the alternate implementation on unless told otherwise, and 6
+# makes the two a choice.
+CONFIG_MBEDTLS_THREADING_C=y
+CONFIG_MBEDTLS_THREADING_ALT=n
+CONFIG_MBEDTLS_THREADING_PTHREAD=y
+# The server's certificate is checked against the sample's CA certificates,
+# and at the clock's time by ebisu's mbedTLS port, so ESP-IDF's bundle of CA
+# certificates isn't needed.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n

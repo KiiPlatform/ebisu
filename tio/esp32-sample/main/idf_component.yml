@@ -1,0 +1,5 @@
+dependencies:
+  # ebisu's ESP-IDF component, from this checkout: see cmake/EbisuEspIdf.cmake.
+  # A project of its own takes it from ebisu's git repository instead.
+  ebisu:
+    path: ../../..
