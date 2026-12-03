@@ -7,8 +7,14 @@
 
 #include <ebisu_system.h>
 
+/* ESP-IDF has FreeRTOS's headers under freertos/ alone. */
+#ifdef ESP_PLATFORM
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#else
 #include <FreeRTOS.h>
 #include <semphr.h>
+#endif
 
 #include <stdbool.h>
 
@@ -95,9 +101,10 @@ typedef struct ebisu_freertos_system_t {
  *
  * \param [out] system The system.
  * \param [in] stack_depth The stack depth of each task it makes, as
- * xTaskCreate() takes it: in words of StackType_t. A task that makes TLS
- * connections needs the most, for the handshake: the FreeRTOS sample's tasks
- * have 3072 words, 12 KB, with mbedTLS.
+ * xTaskCreate() takes it: in words of StackType_t, which on ESP-IDF is a
+ * byte, so that there it is in bytes. A task that makes TLS connections needs
+ * the most, for the handshake: the FreeRTOS sample's tasks have 3072 words,
+ * 12 KB, with mbedTLS.
  * \param [in] priority The priority of each task it makes. Lower than the
  * TCP/IP stack's task, which its sockets wait for.
  */

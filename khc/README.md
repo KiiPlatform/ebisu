@@ -270,12 +270,11 @@ Implementations to start from:
 
 - [platform's OpenSSL port](https://github.com/KiiPlatform/ebisu/blob/master/platform/openssl/src/ebisu_openssl.c): BSD sockets and OpenSSL, which applications can link as it is.
 - [platform's Schannel port](https://github.com/KiiPlatform/ebisu/blob/master/platform/schannel/src/ebisu_schannel.c): Winsock and Schannel, which applications on Windows can link as it is.
-- [esp32-sample](https://github.com/KiiPlatform/ebisu/blob/master/tio/esp32-sample/main/sock_cb_esp32.c): ESP-IDF's esp-tls,
-  mbedTLS over lwIP.
 - [platform's mbedTLS port](https://github.com/KiiPlatform/ebisu/blob/master/platform/mbedtls/src/ebisu_mbedtls.c): mbedTLS over
   another socket of plain TCP, such as [platform's FreeRTOS-Plus-TCP
   socket](https://github.com/KiiPlatform/ebisu/blob/master/platform/freertos/src/ebisu_freertos_tcp.c), as the FreeRTOS sample
-  has it.
+  has it, or its [lwIP socket](https://github.com/KiiPlatform/ebisu/blob/master/platform/lwip/src/ebisu_lwip_tcp.c), as the ESP32
+  sample has it.
 
 ## Writing callbacks
 

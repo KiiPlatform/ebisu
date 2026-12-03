@@ -1,0 +1,50 @@
+# ebisu's options as an ESP-IDF component, which idf.py menuconfig shows under
+# "ebisu": those of ebisu's CMake build, see CMakeLists.txt, under the same
+# names.
+menu "ebisu"
+
+    config EBISU_LOG
+        bool "Compile in what ebisu logs"
+        default y
+        help
+            The ports' diagnostics, khc's requests, kii's MQTT events and
+            tio's failures, to the logger set on each, and nowhere without
+            one. Off leaves all of it out, messages and all, for a device
+            short of flash.
+
+    config EBISU_STRTOD
+        bool "Read doubles with the C library's strtod()"
+        default y
+        help
+            How jkii reads a JSON number with a fraction or an exponent: with
+            the C library's strtod(), correctly rounded, or, off, with code of
+            jkii's own, exact for the numbers a device exchanges and a few
+            units in the last place off for the longest or the most extreme.
+            Off leaves strtod() out of a program, with the locale support it
+            brings.
+
+    config EBISU_SESSION
+        bool "Compile in sessions, which renew a thing's tokens"
+        default y
+        help
+            kii_session_t: a thing's tokens shared by its kii_t, and renewed
+            before they expire and whenever the server refuses one. Off
+            leaves that out, some 3 KB of a thing's code.
+
+    config EBISU_TLS_RESUME
+        bool "Let the mbedTLS port resume TLS sessions"
+        default n
+        help
+            A socket keeps the session of its last connection, for the next
+            to the same host to resume, once asked to.
+
+    config EBISU_DATE_CEILING_YEARS
+        int "Years after the source past which a response's date is not taken"
+        default 15
+        range 0 1000
+        help
+            The latest date ebisu takes from a response's Date header, in
+            years after the library's source: a later one says the server's
+            clock is wrong, and is taken for none. 0 takes any.
+
+endmenu

@@ -273,8 +273,9 @@ of the application's own, as the
 The Linux sample uses the POSIX port and the platform's sockets, of the POSIX
 and OpenSSL ports there, the Windows sample the Win32 port and the same
 sockets, of the Win32 and Schannel ports there, and the FreeRTOS sample the
-FreeRTOS, FreeRTOS-Plus-TCP and mbedTLS ports. The ESP32 sample has
-implementations of its own, under `tio`.
+FreeRTOS, FreeRTOS-Plus-TCP and mbedTLS ports, and the ESP32 sample the
+FreeRTOS port and the platform's sockets, of the lwIP and mbedTLS ports,
+through [ebisu's ESP-IDF component](#esp_idf).
 
 On FreeRTOS, in the application's `CMakeLists.txt`, as the FreeRTOS sample's:
 
@@ -345,6 +346,38 @@ CI runs the lwIP socket's tests,
 on Linux, with lwIP in the test's own process, against lwIP 1.4.1, the oldest
 the socket supports, 2.0.2, 2.1.3 and 2.2.1, the latest, each configured two
 ways.
+
+<a name="esp_idf"></a>
+On ESP-IDF, from 5.5, ebisu's repository is an ESP-IDF component, which
+[cmake/EbisuEspIdf.cmake](https://github.com/KiiPlatform/ebisu/blob/master/cmake/EbisuEspIdf.cmake)
+registers: the libraries, the FreeRTOS port over ESP-IDF's FreeRTOS, the lwIP
+socket and the mbedTLS port over its lwIP and mbedTLS, the platform's sockets
+of those two, and the DNS probe, with `ebisu_lwip_dns()`. A project takes it
+as a directory of its components named `ebisu`, as a git submodule at
+`components/ebisu`, or from git with the component manager, in a component's
+`idf_component.yml`:
+
+```yaml
+dependencies:
+  ebisu:
+    git: https://github.com/KiiPlatform/ebisu.git
+    version: master
+```
+
+Taken from git so, it is a copy without git's history, whose
+`ebisu_version.h` says 0.0.0, as
+[version/EbisuVersion.cmake](https://github.com/KiiPlatform/ebisu/blob/master/version/EbisuVersion.cmake)
+has a copy without it: a submodule has the history. `idf.py menuconfig` has
+its options under "ebisu", those of its CMake build.
+ESP-IDF's FreeRTOS counts a task's stack in bytes. Sockets of one TLS
+configuration on more than one task need `CONFIG_MBEDTLS_THREADING_C`, with
+`CONFIG_MBEDTLS_THREADING_PTHREAD`, and ESP-IDF 5's
+`CONFIG_MBEDTLS_THREADING_ALT` off. ESP-IDF's bundle of CA certificates checks
+certificates in mbedTLS's verify callback, which the mbedTLS port takes for
+their dates, so the CA certificates are the application's: the [ESP32
+sample](https://github.com/KiiPlatform/ebisu/blob/master/tio/esp32-sample/README.md)
+embeds them. CI builds that sample with ESP-IDF 5.5 and 6.1, and runs it in
+Espressif's QEMU with each.
 
 With mbedTLS over the POSIX port's socket, and the CA certificates of the
 application's:

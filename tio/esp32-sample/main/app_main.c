@@ -5,6 +5,8 @@
 #include <kmqtt.h>
 #include <tio.h>
 #include <jkii.h>
+#include <ebisu_freertos.h>
+#include <ebisu_platform_socket.h>
 #include <ebisu_server_clock.h>
 
 #include <freertos/FreeRTOS.h>
@@ -16,9 +18,8 @@
 #include <nvs_flash.h>
 #include <protocol_examples_common.h>
 
+#include "sample_log.h"
 #include "sdkconfig.h"
-#include "sock_cb_esp32.h"
-#include "sys_cb_esp32.h"
 
 static const char* TAG = "ebisu_sample";
 
@@ -35,6 +36,13 @@ static const char* TAG = "ebisu_sample";
 
 #define TO_RECV_SEC 15
 #define TO_SEND_SEC 15
+/* The longest a TLS handshake may take. */
+#define HANDSHAKE_SEC 30
+
+/* The CA certificates the server's certificate has to chain to, PEM, with
+   the NUL that EMBED_TXTFILES ends it with: see CMakeLists.txt. */
+extern const char ca_pem_start[] asm("_binary_ca_pem_start");
+extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 
 /* Large, so not on app_main's stack. The handler and the updater run in tasks
    of their own, so each has its own. */
@@ -56,12 +64,19 @@ static khc_t handler_http;
 static kmqtt_t handler_mqtt;
 static khc_t updater_http;
 static kii_session_t session;
+/* ebisu's FreeRTOS port: the tasks it makes have CONFIG_EBISU_SAMPLE_TASK_STACK_SIZE
+   bytes of stack, ESP-IDF's FreeRTOS counting it in bytes. */
+static ebisu_freertos_system_t sample_system;
 static ebisu_server_clock_t device_clock;
-static esp32_lock_t clock_lock;
-static esp32_lock_t session_lock;
-static socket_context_t handler_http_ctx;
-static socket_context_t handler_mqtt_ctx;
-static socket_context_t updater_http_ctx;
+static ebisu_freertos_lock_t clock_lock;
+static ebisu_freertos_lock_t session_lock;
+/* Each connection: the platform's socket of TLS, ebisu's mbedTLS port over its
+   lwIP port, as ebisu's ESP-IDF component has them. The connections share a
+   TLS configuration, of the CA certificates. */
+static ebisu_platform_tls_t tls_config;
+static ebisu_platform_tls_socket_t handler_http_socket;
+static ebisu_platform_tls_socket_t handler_mqtt_socket;
+static ebisu_platform_tls_socket_t updater_http_socket;
 
 static const char state[] = CONFIG_EBISU_SAMPLE_STATE;
 static size_t state_read;
@@ -70,7 +85,9 @@ static void log_time(void)
 {
     int64_t now = 0;
     bool exact = ebisu_clock_get_time(&device_clock.base, &now);
-    ESP_LOGI(TAG, "the time: %lld, %s", (long long)now, exact ? "exact" : "a lower bound");
+    /* Unsigned long, of 32 bits, as newlib's nano formatting prints no
+       64-bit integers: seconds until 2106. */
+    ESP_LOGI(TAG, "the time: %lu, %s", (unsigned long)now, exact ? "exact" : "a lower bound");
 }
 
 static const char* or_null(const char* s)
@@ -162,11 +179,23 @@ static size_t state_read_cb(char* buffer, size_t size, void* userdata)
     return n;
 }
 
+/* A connection of the TLS configuration, with its timeouts, logging why it
+   fails. */
+static bool init_socket(ebisu_platform_tls_socket_t* sock)
+{
+    ebisu_socket_options_t options;
+    ebisu_socket_options_init(&options);
+    options.to_recv = TO_RECV_SEC;
+    options.to_send = TO_SEND_SEC;
+    options.logger = sample_logger();
+    return ebisu_platform_tls_socket_init(sock, &tls_config, &options) != NULL;
+}
+
 static void init_handler(void)
 {
     tio_handler_init(&handler);
     tio_handler_set_app(&handler, CONFIG_EBISU_SAMPLE_APP_ID, CONFIG_EBISU_SAMPLE_APP_HOST);
-    tio_handler_set_system(&handler, esp32_system());
+    tio_handler_set_system(&handler, &sample_system.base);
     tio_handler_set_cb_task_continue(&handler, handler_continue, NULL);
     tio_handler_set_cb_task_exit(&handler, task_exit, "handler");
     tio_handler_set_cb_err(&handler, task_error, "handler");
@@ -174,15 +203,15 @@ static void init_handler(void)
     /* khc sends the handler's requests on its socket, waiting with the
        system's delay for one that isn't ready. */
     khc_init(&handler_http);
-    khc_set_socket(&handler_http, &handler_http_ctx.base);
-    khc_set_system(&handler_http, esp32_system());
+    khc_set_socket(&handler_http, &handler_http_socket.tls.base);
+    khc_set_system(&handler_http, &sample_system.base);
     tio_handler_set_http(&handler, &handler_http.base);
     /* kmqtt connects to the broker on its socket, with its receive timeout,
        and reads each message into its buffer. */
     kmqtt_init(&handler_mqtt);
-    kmqtt_set_socket(&handler_mqtt, &handler_mqtt_ctx.base, TO_RECV_SEC);
+    kmqtt_set_socket(&handler_mqtt, &handler_mqtt_socket.tls.base, TO_RECV_SEC);
     kmqtt_set_buff(&handler_mqtt, handler_mqtt_buff, sizeof(handler_mqtt_buff));
-    kmqtt_set_system(&handler_mqtt, esp32_system());
+    kmqtt_set_system(&handler_mqtt, &sample_system.base);
     tio_handler_set_mqtt(&handler, &handler_mqtt.base);
 
     tio_handler_set_http_buff(&handler, handler_http_buff, sizeof(handler_http_buff));
@@ -200,7 +229,7 @@ static void init_updater(void)
 {
     tio_updater_init(&updater);
     tio_updater_set_app(&updater, CONFIG_EBISU_SAMPLE_APP_ID, CONFIG_EBISU_SAMPLE_APP_HOST);
-    tio_updater_set_system(&updater, esp32_system());
+    tio_updater_set_system(&updater, &sample_system.base);
     tio_updater_set_cb_task_continue(&updater, updater_continue, NULL);
     tio_updater_set_cb_task_exit(&updater, task_exit, "updater");
     tio_updater_set_cb_err(&updater, task_error, "updater");
@@ -208,8 +237,8 @@ static void init_updater(void)
     /* khc sends the updater's requests on its socket, waiting with the
        system's delay for one that isn't ready. */
     khc_init(&updater_http);
-    khc_set_socket(&updater_http, &updater_http_ctx.base);
-    khc_set_system(&updater_http, esp32_system());
+    khc_set_socket(&updater_http, &updater_http_socket.tls.base);
+    khc_set_system(&updater_http, &sample_system.base);
     tio_updater_set_http(&updater, &updater_http.base);
 
     tio_updater_set_http_buff(&updater, updater_http_buff, sizeof(updater_http_buff));
@@ -229,22 +258,46 @@ void app_main(void)
     /* Wi-Fi or Ethernet, as configured. */
     ESP_ERROR_CHECK(example_connect());
 
+    ebisu_freertos_system_init(&sample_system, CONFIG_EBISU_SAMPLE_TASK_STACK_SIZE,
+            tskIDLE_PRIORITY + 5);
+
     /* The time the server's certificate is checked at, which this sample takes
        from the server, the device having no real-time clock: until the first
        response, the clock has only a floor, a time it is known not to be
-       earlier than. The clock has a lock of its own: the socket callbacks use
-       it while kii may hold the session's. */
-    esp32_lock_init(&clock_lock);
-    ebisu_server_clock_init(&device_clock, esp32_system());
+       earlier than. The clock has a lock of its own: the sockets use it while
+       kii may hold the session's. The system gives it as its clock. */
+    if (!ebisu_freertos_lock_init(&clock_lock)) {
+        ESP_LOGE(TAG, "failed to create the clock's lock");
+        return;
+    }
+    ebisu_server_clock_init(&device_clock, &sample_system.base);
     ebisu_server_clock_set_lock(&device_clock, &clock_lock.base);
     if (CONFIG_EBISU_SAMPLE_CLOCK_FLOOR > 0) {
         ebisu_server_clock_set_floor(&device_clock, CONFIG_EBISU_SAMPLE_CLOCK_FLOOR);
     }
+    ebisu_freertos_system_set_clock(&sample_system, &device_clock.base);
     log_time();
 
-    sock_cb_init_context(&handler_http_ctx, TO_RECV_SEC, TO_SEND_SEC, &device_clock.base);
-    sock_cb_init_context(&handler_mqtt_ctx, TO_RECV_SEC, TO_SEND_SEC, &device_clock.base);
-    sock_cb_init_context(&updater_http_ctx, TO_RECV_SEC, TO_SEND_SEC, &device_clock.base);
+    /* The connections' TLS: the CA certificates, checked at the clock's time,
+       in a handshake timed by the system. */
+    ebisu_tls_options_t tls_options;
+    ebisu_tls_options_init(&tls_options);
+    tls_options.ca = (const unsigned char*)ca_pem_start;
+    tls_options.ca_size = (size_t)(ca_pem_end - ca_pem_start);
+    tls_options.clock = &device_clock.base;
+    tls_options.system = &sample_system.base;
+    tls_options.to_handshake = HANDSHAKE_SEC;
+    tls_options.logger = sample_logger();
+    long error = 0;
+    if (!ebisu_platform_tls_init(&tls_config, &tls_options, &error)) {
+        ESP_LOGE(TAG, "failed to set up TLS: -0x%04lx", (unsigned long)-error);
+        return;
+    }
+    if (!init_socket(&handler_http_socket) || !init_socket(&handler_mqtt_socket) ||
+            !init_socket(&updater_http_socket)) {
+        ESP_LOGE(TAG, "failed to set up the sockets");
+        return;
+    }
 
     init_handler();
     init_updater();
@@ -253,9 +306,12 @@ void app_main(void)
        which renews them as they expire, and each response's date sets the
        clock. */
     kii_session_init(&session);
-    esp32_lock_init(&session_lock);
+    if (!ebisu_freertos_lock_init(&session_lock)) {
+        ESP_LOGE(TAG, "failed to create the session's lock");
+        return;
+    }
     kii_session_set_lock(&session, &session_lock.base);
-    kii_session_set_system(&session, esp32_system());
+    kii_session_set_system(&session, &sample_system.base);
     kii_session_set_cb_author_updated(&session, author_updated, NULL);
     if (tio_handler_set_session(&handler, &session) != TIO_ERR_OK ||
             tio_updater_set_session(&updater, &session) != TIO_ERR_OK ||

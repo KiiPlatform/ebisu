@@ -834,17 +834,27 @@ jobs:
       - name: code size
         run: tests/samples/size_report.sh
 
-  # The ESP32 sample, built in Espressif's ESP-IDF image for a board's Wi-Fi and
-  # for the Ethernet QEMU emulates, and run in Espressif's QEMU, whose user-mode
-  # networking reaches the internet. Built with its clock's floor in 2040, it
-  # has to refuse Kii Cloud's certificate as expired. With the secrets, it runs
-  # against the live application: it onboards a thing of the run's own, its
-  # state reaches the thing's owner, and so do the results of a command the
-  # owner sends. See tests/samples/qemu_sample.py.
+  # The ESP32 sample, on ebisu's ESP-IDF component, built in Espressif's ESP-IDF
+  # image for a board's Wi-Fi and for the Ethernet QEMU emulates, and run in
+  # Espressif's QEMU, whose user-mode networking reaches the internet. Built
+  # with its clock's floor in 2040, it has to refuse Kii Cloud's certificate as
+  # expired. With the secrets, it runs against the live application: it
+  # onboards a thing of the run's own, its state reaches the thing's owner, and
+  # so do the results of a command the owner sends. See
+  # tests/samples/qemu_sample.py. With ESP-IDF 5.5, of mbedTLS 3.6, and 6.1, of
+  # mbedTLS 4.1, the oldest and the latest the component is for.
   esp32:
-    name: esp32 sample (ESP-IDF, QEMU)
+    name: esp32 sample (ESP-IDF ${{ matrix.idf }}, QEMU)
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.5.5@sha256:a9231d0697ab8f7517cc072e93b7c83e04907bfbfba80b6440d7dbbf90665cf2
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - idf: 5.5.5
+            image: espressif/idf:v5.5.5@sha256:a9231d0697ab8f7517cc072e93b7c83e04907bfbfba80b6440d7dbbf90665cf2
+          - idf: 6.1.1
+            image: espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    container: ${{ matrix.image }}
     timeout-minutes: 30
     # Whether the secrets are there, as a step's condition can't see them: a
     # fork's pushes run without them.

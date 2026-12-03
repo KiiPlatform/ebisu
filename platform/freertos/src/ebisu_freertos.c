@@ -4,9 +4,15 @@
 
 #include <limits.h>
 
+#ifdef ESP_PLATFORM
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
+#else
 #include <FreeRTOS.h>
 #include <semphr.h>
 #include <task.h>
+#endif
 
 #if configUSE_MUTEXES != 1
 #error "ebisu_freertos_lock_t is a FreeRTOS mutex: set configUSE_MUTEXES to 1."

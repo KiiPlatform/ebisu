@@ -6,3 +6,8 @@ CONFIG_EXAMPLE_CONNECT_WIFI=n
 CONFIG_EXAMPLE_CONNECT_ETHERNET=y
 CONFIG_EXAMPLE_USE_OPENETH=y
 CONFIG_ETH_USE_OPENETH=y
+# ESP-IDF 6's examples set the Ethernet up with the ethernet_init component,
+# which has the OpenCores MAC only in place of the chip's own: the options above
+# are ESP-IDF 5's.
+CONFIG_ETHERNET_INTERNAL_SUPPORT=n
+CONFIG_ETHERNET_OPENETH_SUPPORT=y
