@@ -2,10 +2,11 @@
 // certificates, described rather than written: what each does is one of the
 // ways below, so that they can be made anywhere OpenSSL is, in the test's own
 // process, as tls_test_server.cpp makes them, or in a program of their own on
-// another machine, for a test that runs where OpenSSL isn't.
+// another machine, for a test that runs where OpenSSL isn't, as
+// tls_test_remote.cpp asks tls_test_helper.cpp for them.
 //
-// Every server listens on the loopback, at a port of its own, and presents a
-// certificate of the servers' one key, issued by the test's CA, or
+// Every server listens on its machine's loopback, at a port of its own, and
+// presents a certificate of the servers' one key, issued by the test's CA, or
 // self-signed, as described. It serves each connection on a thread of its
 // own, once the handshake is done, or without TLS at all if plain, and waits
 // 10 seconds at the most for each connection it is told to take.
@@ -29,10 +30,15 @@ int64_t now();
 // The CA's certificate, PEM.
 const std::string& ca_pem();
 
+// The host this process reaches the servers at, in place of the one a test
+// connects to, for which TLS still checks the certificate: null where they
+// are this process's own, on its loopback.
+const char* servers_host();
+
 // For a certificate's alt_names: a subjectAltName with one name, a dNSName,
 // of the 4 bytes 127.0.0.1 is as an address, which no configuration string
 // says.
-extern const char LOOPBACK_AS_NAME[];
+const char LOOPBACK_AS_NAME[] = "a dNSName of 127.0.0.1's bytes";
 
 // A SHA-256, as a pin is.
 typedef std::array<unsigned char, 32> Pin;

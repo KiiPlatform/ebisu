@@ -1,9 +1,10 @@
-/* app_main() for the firmwares here that run a Catch suite without the
-   network, such as tests/small_test's: it calls the firmware's
-   esp32_suite_start(), reads the input, and runs the suite, in a task of its
-   own, its stack too large for the main task's, with Catch's arguments
-   --colour-mode none and those of EBISU_TEST_ARGS, separated by spaces, which
-   tests/esp32/run_test.py gives. */
+/* app_main() for the firmwares here that run a Catch suite, such as
+   tests/small_test's: it calls the firmware's esp32_suite_start(), reads the
+   input, giving the firmware's esp32_suite_input() all but EBISU_TEST_ARGS,
+   and runs the suite, in a task of its own, its stack too large for the main
+   task's, with Catch's arguments --colour-mode none and those of
+   EBISU_TEST_ARGS, separated by spaces, which tests/esp32/run_test.py
+   gives. */
 #include "catch_runner.h"
 
 #include <cstdio>
@@ -36,7 +37,16 @@ static void on_input(const char* name, const char* value, void* userdata)
                     (unsigned)sizeof(extra_args) - 1);
         }
         std::strcpy(extra_args, value);
+    } else {
+        esp32_suite_input(name, value);
     }
+}
+
+/* For a firmware without one of its own. */
+__attribute__((weak)) void esp32_suite_input(const char* name, const char* value)
+{
+    (void)name;
+    (void)value;
 }
 
 static void run_suite(void* arg)

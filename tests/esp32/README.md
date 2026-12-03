@@ -13,7 +13,9 @@ this checkout as the component ebisu, which has to be a directory named
   own, `build/esp32-<test>-<name>`, or, without such a file, the CMake variable
   `EBISU_TEST_CONFIG`, such as the suite to build, in the test's one build,
   `build/esp32-<test>`, which then builds again only what the configuration
-  changes.
+  changes. A test with a `helper` directory has a program of its own there, a
+  CMake project for the host, which `run.sh` builds too, in
+  `build/esp32-<test>-helper`, and `run_test.py` runs alongside the firmware.
 - [run_test.py](run_test.py) runs a flash image in QEMU, prints its console,
   and exits with the firmware's status, which the firmware ends with a line
   "ebisu-test-exit: " and the status to say: there is no semihosting in
@@ -23,13 +25,19 @@ this checkout as the component ebisu, which has to be a directory named
   line "ebisu-test-input:", is given `NAME=value` lines on the console's input:
   `TIME`, the host's time of day, and the environment variables its
   `run_test.args` names with `--env`, never printed, as they may be secrets.
+  A `--helper` program starts with a line "port " and the port it listens at
+  on the host's loopback, which the firmware is given as
+  `EBISU_TEST_HELPER=10.0.2.2:<port>`, the address QEMU's network gives the
+  host's loopback, and is stopped when the firmware ends.
 - [common/board_esp32.c](common/board_esp32.c) is the board of the FreeRTOS
   sample's [board.h](../../tio/freertos-sample/board/board.h), which the tests
   of [tests/freertos_common](../freertos_common) take: the console is ESP-IDF's
   stdout, the entropy the chip's random number generator, and the end of the
   program that line. [common/test_input.c](common/test_input.c) reads the
   input, and [common/catch_runner.cpp](common/catch_runner.cpp) runs a Catch
-  suite that needs no network, after the firmware's `esp32_suite_start()`.
+  suite, after the firmware's `esp32_suite_start()`, with Catch's arguments
+  of `EBISU_TEST_ARGS`, giving the rest of the input to the firmware's
+  `esp32_suite_input()`, if it has one.
 
 ## The FreeRTOS port's tests
 
@@ -108,6 +116,47 @@ servers take, and there are up to 16 sockets.
 tests/esp32/run.sh lwip socket_contract
 ```
 
+## The mbedTLS port's tests
+
+[mbedtls](mbedtls) builds the mbedTLS port's suite,
+[tests/small_test/tls_over_socket](../small_test/tls_over_socket/tls_over_socket_test.cpp)'s,
+on ESP-IDF's mbedTLS, 3.6.6 in ESP-IDF 5.5.5 and 4.1.1 in 6.1.1, over the lwIP
+port's socket, on the FreeRTOS port's system, as an application there has
+them. On the host, the suite makes its TLS servers with OpenSSL, in its own
+process; here, the host makes them:
+[tls_test_server.h](../small_test/tls_over_socket/tls_test_server.h)
+describes each, and the firmware asks
+[tls_test_helper](../small_test/tls_over_socket/tls_test_helper.cpp) for it,
+over a connection of its own, as
+[tls_test_remote.cpp](../small_test/tls_over_socket/tls_test_remote.cpp) does.
+`run.sh` builds the helper, in [mbedtls/helper](mbedtls/helper), and
+`run_test.py` runs it.
+
+- **The network** is the OpenCores Ethernet MAC QEMU emulates, as for the
+  large tests. The helper and its servers listen on the host's loopback,
+  which QEMU's network gives the firmware at 10.0.2.2: the suite's sockets
+  connect there, whatever host they are given, `localhost` or an address,
+  which TLS checks the certificate for, as on the host.
+- **Dates:** mbedTLS is built with `MBEDTLS_HAVE_TIME_DATE`, which ESP-IDF
+  leaves out by default, and the firmware sets the time of day to the host's
+  `TIME`. The suite gives some sockets no clock, and mbedTLS then checks the
+  certificates' dates at the system's time, as on the host: without it, the
+  port refuses them all.
+- **Memory:** mbedTLS takes its memory from PSRAM, as for the large tests. The
+  suite's threads, four connecting at once, have 16 KB of stack each, of which
+  they take some 4 KB: four of ESP-IDF's 32 KB don't fit in internal RAM.
+- **Files:** the file of CA certificates the suite reads is on a FAT
+  partition, written once for the run, as each write there takes seconds in
+  QEMU.
+
+The helper takes OpenSSL's headers, `libssl-dev`, which Espressif's images
+don't have.
+
+```sh
+tests/esp32/run.sh mbedtls
+EBISU_TEST_ARGS="-d yes" tests/esp32/run.sh mbedtls
+```
+
 ## The large tests
 
 [large](large) builds a suite of [tests/large_test](../large_test), khc, kii
@@ -156,6 +205,7 @@ tests/esp32/run.sh freertos
 tests/esp32/run.sh freertos hz100
 ```
 
-CI runs them with ESP-IDF 5.5.5 and 6.1.1, in Espressif's images, the large
-tests with the secrets, each suite once more if it fails, as the other large
-tests are.
+CI runs them with ESP-IDF 5.5.5 and 6.1.1, in Espressif's images, with
+OpenSSL's headers installed for the mbedTLS port's helper, the large tests
+with the secrets, each suite once more if it fails, as the other large tests
+are.

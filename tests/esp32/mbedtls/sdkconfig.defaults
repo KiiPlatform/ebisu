@@ -1,0 +1,47 @@
+# The network: the OpenCores Ethernet MAC QEMU emulates, as the ESP32 sample's
+# sdkconfig.qemu has it, with ESP-IDF 5's examples' options and 6's.
+CONFIG_EXAMPLE_CONNECT_WIFI=n
+CONFIG_EXAMPLE_CONNECT_IPV6=n
+CONFIG_EXAMPLE_CONNECT_ETHERNET=y
+CONFIG_EXAMPLE_USE_OPENETH=y
+CONFIG_ETH_USE_OPENETH=y
+CONFIG_ETHERNET_INTERNAL_SUPPORT=n
+CONFIG_ETHERNET_OPENETH_SUPPORT=y
+# The suite's connections at once, its servers', and the helper's.
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# TLS as the ESP32 sample has it: mbedTLS's threading, for the configuration
+# the sockets share, and no bundle of CA certificates; with session
+# resumption, as the suite's host builds have it. mbedTLS's memory is PSRAM's:
+# the suite's connections at once, with Catch and the tasks' stacks, leave
+# internal RAM short of what their handshakes take.
+CONFIG_MBEDTLS_THREADING_C=y
+CONFIG_MBEDTLS_THREADING_ALT=n
+CONFIG_MBEDTLS_THREADING_PTHREAD=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_EBISU_TLS_RESUME=y
+# The certificates' dates checked at the system's time of day, which the
+# firmware sets to the host's, where the suite gives a socket no clock, as
+# mbedTLS has it on the hosts: without, the port refuses every certificate
+# then, as it has nothing to check its dates at.
+CONFIG_MBEDTLS_HAVE_TIME_DATE=y
+
+# Catch, the tests' C++, and their threads, ESP-IDF's pthreads, with stacks
+# that make TLS connections, at the suite's priority, as the small tests' are;
+# PSRAM, which QEMU emulates, for the heap.
+CONFIG_COMPILER_CXX_EXCEPTIONS=y
+CONFIG_COMPILER_CXX_RTTI=y
+CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=16384
+CONFIG_PTHREAD_TASK_PRIO_DEFAULT=1
+CONFIG_SPIRAM=y
+CONFIG_FREERTOS_HZ=1000
+# The tests keep tasks busy, which would starve the idle tasks the task
+# watchdog waits for.
+CONFIG_ESP_TASK_WDT_EN=n
+
+# Catch and the suite take more than the partitions ESP-IDF has by default,
+# and the suite's file a partition of its own.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
