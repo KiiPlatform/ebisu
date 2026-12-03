@@ -2,41 +2,59 @@
 """Runs a test firmware for ESP-IDF in Espressif's QEMU and exits with its
 status.
 
-  run_test.py <flash image> [<seconds>]
+  run_test.py [--seconds <s>] [--env <NAME>]... <flash image>
 
 The image is the build merged into a flash image, as esptool's merge_bin
 makes it. The firmware ends with a line "ebisu-test-exit: <status>", as
 tests/esp32/common/board_esp32.c writes it, as nothing in Espressif's QEMU
 lets the firmware exit it: this stops QEMU there, and exits with the status.
 A crash, as ESP-IDF reports one, or no such line within the seconds, 300 by
-default, fails. The console is printed as it comes."""
+default, fails. The console is printed as it comes.
 
+A firmware that asks for input with a line "ebisu-test-input:", as
+tests/esp32/common/test_input.c does, is given NAME=value lines on the
+console's input, ended by an empty one: TIME, the host's time of day in
+seconds, and each --env variable this has in its environment, which may be a
+secret, and is never printed."""
+
+import argparse
+import os
 import re
 import subprocess
 import sys
 import threading
+import time
 
 CRASH = re.compile(r"Guru Meditation|abort\(\) was called|stack overflow|assert failed")
 EXIT = re.compile(r"^ebisu-test-exit: (\d+)")
+INPUT = "ebisu-test-input:"
 
 
-def main(argv):
-    if len(argv) not in (2, 3):
-        print(__doc__, file=sys.stderr)
-        return 2
-    image = argv[1]
-    seconds = float(argv[2]) if len(argv) == 3 else 300.0
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--seconds", type=float, default=300.0)
+    parser.add_argument("--env", action="append", default=[])
+    parser.add_argument("image")
+    args = parser.parse_args()
     qemu = subprocess.Popen(
         ["qemu-system-xtensa", "-nographic", "-machine", "esp32", "-m", "4M",
-         "-drive", f"file={image},if=mtd,format=raw", "-nic", "user,model=open_eth"],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    timer = threading.Timer(seconds, qemu.kill)
+         "-drive", f"file={args.image},if=mtd,format=raw", "-nic", "user,model=open_eth"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    timer = threading.Timer(args.seconds, qemu.kill)
     timer.start()
     status = None
     try:
         for raw in qemu.stdout:
             line = raw.decode("utf-8", "replace").rstrip("\r\n")
             print(line, flush=True)
+            if line == INPUT:
+                given = [f"TIME={int(time.time())}"]
+                given += [f"{name}={os.environ[name]}" for name in args.env
+                          if name in os.environ]
+                qemu.stdin.write(("\n".join(given) + "\n\n").encode())
+                qemu.stdin.flush()
+                continue
             match = EXIT.match(line)
             if match:
                 status = int(match.group(1))
@@ -50,10 +68,10 @@ def main(argv):
         qemu.kill()
         qemu.wait()
     if status is None:
-        print(f"run_test: no exit line within {seconds:g} seconds", flush=True)
+        print(f"run_test: no exit line within {args.seconds:g} seconds", flush=True)
         return 1
     return status
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

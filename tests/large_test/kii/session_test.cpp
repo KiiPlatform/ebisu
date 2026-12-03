@@ -30,6 +30,9 @@ struct OneTask {
             NULL,
             NULL,
             [](ebisu_system_t* self) { return ((SystemLink*)self)->owner->now_ms; },
+            NULL,
+            NULL,
+            NULL,
         };
         lock.base.ops = &lock_ops;
         system.base.ops = &system_ops;

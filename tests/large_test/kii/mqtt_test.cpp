@@ -240,7 +240,7 @@ void set_up_task(kii_t* kii, MqttTest& t, char* mqtt_buff, size_t mqtt_buff_size
     ebisu::ltest::init_platform_socket(&t.sock, TO_RECV, TO_SEND);
     REQUIRE( t.sock.socket != nullptr );
     static const ebisu_socket_ops_t socket_ops = {
-        cb_connect, cb_send, cb_recv, cb_close, cb_recv_timed_out
+        cb_connect, cb_send, cb_recv, cb_close, cb_recv_timed_out, NULL, NULL
     };
     t.socket.base.ops = &socket_ops;
     t.socket.t = &t;

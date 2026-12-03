@@ -7,18 +7,28 @@ is an ESP-IDF project of one firmware, whose `main/idf_component.yml` takes
 this checkout as the component ebisu, which has to be a directory named
 `ebisu`, as ESP-IDF names a component by its directory.
 
-- [run.sh](run.sh) builds one of them, in `build/esp32-<test>[-<configuration>]`,
-  merges the build into a flash image, and runs it.
+- [run.sh](run.sh) builds one of them, merges the build into a flash image,
+  and runs it. A configuration of a test is either a file of its directory,
+  `sdkconfig.<name>`, on top of its `sdkconfig.defaults`, in a build of its
+  own, `build/esp32-<test>-<name>`, or, without such a file, the CMake variable
+  `EBISU_TEST_CONFIG`, such as the suite to build, in the test's one build,
+  `build/esp32-<test>`, which then builds again only what the configuration
+  changes.
 - [run_test.py](run_test.py) runs a flash image in QEMU, prints its console,
   and exits with the firmware's status, which the firmware ends with a line
   "ebisu-test-exit: " and the status to say: there is no semihosting in
   Espressif's QEMU, for the firmware to exit it with, nor to read arguments and
-  files with. A crash fails, and so does no such line within 300 seconds.
+  files with. A crash fails, and so does no such line within 300 seconds, or
+  the `--seconds` a test's `run_test.args` gives. A firmware that asks, with a
+  line "ebisu-test-input:", is given `NAME=value` lines on the console's input:
+  `TIME`, the host's time of day, and the environment variables its
+  `run_test.args` names with `--env`, never printed, as they may be secrets.
 - [common/board_esp32.c](common/board_esp32.c) is the board of the FreeRTOS
   sample's [board.h](../../tio/freertos-sample/board/board.h), which the tests
   of [tests/freertos_common](../freertos_common) take: the console is ESP-IDF's
   stdout, the entropy the chip's random number generator, and the end of the
-  program that line.
+  program that line. [common/test_input.c](common/test_input.c) reads the
+  input.
 
 ## The FreeRTOS port's tests
 
@@ -41,6 +51,43 @@ ESP-IDF's FreeRTOS, V10.5.1 in ESP-IDF 5.5 and 6.1, with two cores, ticks of
 It is built at 1000 Hz, `sdkconfig.defaults`, and at 100 Hz, ESP-IDF's default,
 `sdkconfig.hz100`.
 
+## The large tests
+
+[large](large) builds a suite of [tests/large_test](../large_test), khc, kii
+or tio, the configuration `run.sh` gives it, `EBISU_TEST_CONFIG`, with Catch,
+against the live application, as tests/large_test does on a host: `APP_ID`
+and `DEFAULT_SITE` in the environment when the build is configured, and
+`CLIENT_ID` and `CLIENT_SECRET` when it runs, which `run_test.py` gives the
+firmware, with `CI`. Without the last two, the kii and tio suites stop rather
+than skip.
+
+- **The network** is the OpenCores Ethernet MAC QEMU emulates, brought up by
+  ESP-IDF's `protocol_examples_common`, as the [ESP32
+  sample](../../tio/esp32-sample/README.md) has it.
+- **TLS** is the platform's socket, mbedTLS over lwIP, with the CA
+  certificates of the [FreeRTOS sample's ca.pem](../../tio/freertos-sample/ca.pem),
+  and mbedTLS's threading over ESP-IDF's pthreads. mbedTLS takes its memory
+  from PSRAM, which QEMU emulates: from internal RAM, as ESP-IDF has it by
+  default, tio's suite ran out for its handshakes, with the device's three
+  connections and the test's own.
+- **The board** of [tests/large_test's
+  ltest_platform.h](../large_test/ltest_platform.h),
+  [large/main/ltest_board.h](large/main/ltest_board.h): threads, mutexes and
+  condition variables are the C++ library's, over ESP-IDF's pthreads, each
+  thread with 32 KB of stack; the monotonic clock is `esp_timer`'s; and the
+  time of day is the C library's, which the firmware sets to the host's
+  `TIME`, as the tests take it from `time()` too.
+- **The suite** runs in a task of its own, with 96 KB of stack, of which
+  tio's suite takes the most, some 50 KB, made first, while internal RAM has
+  the room in one piece, and the firmware says what it left, and the least RAM
+  free. Catch's test cases register themselves, so the component is linked
+  whole, `WHOLE_ARCHIVE`.
+- **The partitions** have an application of 8 MB, of a 16 MB flash, for Catch.
+
+```sh
+APP_ID=... DEFAULT_SITE=... CLIENT_ID=... CLIENT_SECRET=... tests/esp32/run.sh large kii
+```
+
 ## Running them
 
 With ESP-IDF 5.5 or 6.1 set up, its `export.sh` sourced, and QEMU installed with
@@ -52,4 +99,6 @@ tests/esp32/run.sh freertos
 tests/esp32/run.sh freertos hz100
 ```
 
-CI runs them with ESP-IDF 5.5.5 and 6.1.1, in Espressif's images.
+CI runs them with ESP-IDF 5.5.5 and 6.1.1, in Espressif's images, the large
+tests with the secrets, each suite once more if it fails, as the other large
+tests are.

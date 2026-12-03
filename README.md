@@ -186,6 +186,9 @@ its lwIP socket and mbedTLS 2.4.0, or PolarSSL 1.3.8, as Realtek's SDKs for
 AmebaZ and AmebaZ2 configure them, with `APP_ID`, `DEFAULT_SITE`, `CLIENT_ID` and
 `CLIENT_SECRET` in the environment: see
 [tests/freertos_large/README.md](tests/freertos_large/README.md).
+`tests/esp32/run.sh` builds the FreeRTOS port's tests and the large tests as
+firmware for the ESP32 that Espressif's QEMU emulates, on ebisu's ESP-IDF
+component, and runs them: see [tests/esp32/README.md](tests/esp32/README.md).
 
 Other useful targets and options:
 

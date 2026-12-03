@@ -225,8 +225,13 @@ std::string value_of(const tio_action_value_t& v)
             return v.param.bool_value == true ? "true" : "false";
         case TIO_TYPE_INTEGER:
             return std::to_string(v.param.long_value);
-        case TIO_TYPE_DOUBLE:
-            return std::to_string(v.param.double_value);
+        case TIO_TYPE_DOUBLE: {
+            // As printf's %f has it, as std::to_string() did before C++26,
+            // which gives the shortest form instead, as ESP-IDF 6's C++ has.
+            char text[64];
+            std::snprintf(text, sizeof(text), "%f", v.param.double_value);
+            return text;
+        }
         case TIO_TYPE_STRING:
         case TIO_TYPE_OBJECT:
         case TIO_TYPE_ARRAY:
@@ -475,9 +480,9 @@ TEST_CASE("tio against Kii Cloud")
         WARN( "CLIENT_ID or CLIENT_SECRET is not set, or empty: the tio suite is skipped" );
         return;
     }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(ESP_PLATFORM)
     // A write to a connection the peer has reset fails with EPIPE rather than
-    // ending the process, as in the samples.
+    // ending the process, as in the samples. ESP-IDF has no signals.
     signal(SIGPIPE, SIG_IGN);
 #endif
 
