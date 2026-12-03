@@ -10,6 +10,15 @@
 
 #include <ebisu_platform_socket.h>
 
+#if defined(EBISU_PLATFORM_TLS_OPENSSL)
+#include <openssl/crypto.h>
+#include <openssl/opensslv.h>
+#elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
+#include <mbedtls/version.h>
+#elif defined(EBISU_PLATFORM_TLS_POLARSSL)
+#include <polarssl/version.h>
+#endif
+
 #include <stdio.h>
 #include <string.h>
 
@@ -226,6 +235,49 @@ TEST_CASE( "The platform's TLS socket refuses what its ports refuse" ) {
 #ifndef EBISU_NO_LOG
     CHECK( logs.lines.size() == 1 );
 #endif
+}
+
+// What an application's --version prints, naming no TLS library: the TLS
+// port's, as the library's headers say it and as the library says it.
+TEST_CASE( "The platform's TLS library is the TLS port's, compiled and running" ) {
+    const char* compiled = ebisu_platform_tls_library_compiled();
+    const char* running = ebisu_platform_tls_library_running();
+    REQUIRE( compiled != nullptr );
+    REQUIRE( running != nullptr );
+#if defined(EBISU_PLATFORM_TLS_OPENSSL)
+    CHECK( std::string(compiled) == OPENSSL_VERSION_TEXT );
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+    CHECK( std::string(running) == OpenSSL_version(OPENSSL_VERSION) );
+#else
+    CHECK( std::string(running) == SSLeay_version(SSLEAY_VERSION) );
+#endif
+#elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
+    CHECK( std::string(compiled) == "Schannel" );
+    CHECK( std::string(running) == "Schannel" );
+#elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
+    CHECK( std::string(compiled) == MBEDTLS_VERSION_STRING_FULL );
+#if !defined(MBEDTLS_VERSION_C)
+    CHECK( std::string(running) == MBEDTLS_VERSION_STRING_FULL );
+#elif MBEDTLS_VERSION_MAJOR >= 4
+    CHECK( std::string(running) == mbedtls_version_get_string_full() );
+#else
+    char library[18];
+    mbedtls_version_get_string_full(library);
+    CHECK( std::string(running) == library );
+#endif
+#else
+    CHECK( std::string(compiled) == POLARSSL_VERSION_STRING_FULL );
+#if !defined(POLARSSL_VERSION_C)
+    CHECK( std::string(running) == POLARSSL_VERSION_STRING_FULL );
+#else
+    char library[18];
+    version_get_string_full(library);
+    CHECK( std::string(running) == library );
+#endif
+#endif
+    // Strings that last: the same at each call.
+    CHECK( ebisu_platform_tls_library_compiled() == compiled );
+    CHECK( ebisu_platform_tls_library_running() == running );
 }
 
 #endif

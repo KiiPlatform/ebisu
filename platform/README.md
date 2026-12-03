@@ -812,7 +812,11 @@ calls, and over mbedTLS and PolarSSL its `tcp` is the socket under it, set up
 from the same options, which calls the setup at `EBISU_SOCKET_STAGE_TCP`. Each
 init call returns the socket for ebisu, or `NULL` if a port refused an option.
 `ebisu_platform_tls_socket_get_protocol()` and `_get_cipher()` say what the
-connection negotiated. What the ports take of the options, macros say, for
+connection negotiated. `ebisu_platform_tls_library_compiled()` and
+`_running()` name the TLS library and its version, as its headers say it and
+as the library says it at run time, which differ where it is a shared object
+the system has updated: for an application's `--version`, without naming the
+library. What the ports take of the options, macros say, for
 code that asks only what they take:
 
 | Macro | 1 where |

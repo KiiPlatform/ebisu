@@ -176,6 +176,37 @@ typedef struct ebisu_platform_tls_socket_t {
 #endif
 
 /**
+ * \brief The TLS library the TLS port was compiled against, and its version,
+ * as the library's headers say it: OPENSSL_VERSION_TEXT, such as
+ * "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as
+ * "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as
+ * "PolarSSL 1.3.8". Schannel's is "Schannel".
+ *
+ * \return The library, a string that lasts.
+ */
+const char* ebisu_platform_tls_library_compiled(void);
+
+/**
+ * \brief The TLS library the TLS port runs with, and its version, as the
+ * library says it at run time.
+ *
+ * It differs from ebisu_platform_tls_library_compiled() where the library is
+ * a shared object of another version than the one compiled against, as where
+ * the system updates it. OpenSSL says it with OpenSSL_version(OPENSSL_VERSION),
+ * or SSLeay_version(SSLEAY_VERSION) before 1.1.0. mbedTLS built with
+ * MBEDTLS_VERSION_C says it with mbedtls_version_get_string_full(), and
+ * PolarSSL built with POLARSSL_VERSION_C with version_get_string_full():
+ * without them, it is the one compiled against. Schannel's is "Schannel".
+ *
+ * mbedTLS before 4 and PolarSSL write their version into a buffer. Where it
+ * isn't the one compiled against, the call writes it into one of its own, so
+ * it isn't then to be made from two tasks at once.
+ *
+ * \return The library, a string that lasts.
+ */
+const char* ebisu_platform_tls_library_running(void);
+
+/**
  * \brief Sets a TLS configuration up from the options, as the TLS port's
  * does, such as ebisu_openssl_tls_init_options().
  *
