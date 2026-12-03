@@ -867,6 +867,20 @@
       <arglist>(ebisu_platform_tcp_socket_t *sock, const ebisu_socket_options_t *options)</arglist>
     </member>
     <member kind="function">
+      <type>const char *</type>
+      <name>ebisu_platform_tls_library_compiled</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a48568339c9238ff9ebd1035a7d7bdd2b</anchor>
+      <arglist>(void)</arglist>
+    </member>
+    <member kind="function">
+      <type>const char *</type>
+      <name>ebisu_platform_tls_library_running</name>
+      <anchorfile>ebisu__platform__socket_8h.html</anchorfile>
+      <anchor>a84c781c08c25ea512622ae45acec7ed2</anchor>
+      <arglist>(void)</arglist>
+    </member>
+    <member kind="function">
       <type>bool</type>
       <name>ebisu_platform_tls_init</name>
       <anchorfile>ebisu__platform__socket_8h.html</anchorfile>

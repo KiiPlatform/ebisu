@@ -135,6 +135,10 @@ typedef <a class="el" href="structebisu__openssl__tls__t.html">ebisu_openssl_tls
 Functions</h2></td></tr>
 <tr class="memitem:a0270a0c8517abadee14afaf53f4dd576" id="r_a0270a0c8517abadee14afaf53f4dd576"><td class="memItemLeft" align="right" valign="top"><a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0270a0c8517abadee14afaf53f4dd576">ebisu_platform_tcp_socket_init</a> (<a class="el" href="#a0cb64f15f32b5877b7af44cefe90f4e9">ebisu_platform_tcp_socket_t</a> *sock, const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
 <tr class="memdesc:a0270a0c8517abadee14afaf53f4dd576"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the socket up from the options, as the TCP port's init_options call does, such as <a class="el" href="ebisu__posix_8h.html#ad62069e7923c7e5e7a2cc5746f538955" title="Clears the socket, sets it up with the options, and makes base a socket of it.">ebisu_posix_tcp_socket_init_options()</a>.  <br /></td></tr>
+<tr class="memitem:a48568339c9238ff9ebd1035a7d7bdd2b" id="r_a48568339c9238ff9ebd1035a7d7bdd2b"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a48568339c9238ff9ebd1035a7d7bdd2b">ebisu_platform_tls_library_compiled</a> (void)</td></tr>
+<tr class="memdesc:a48568339c9238ff9ebd1035a7d7bdd2b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The TLS library the TLS port was compiled against, and its version, as the library's headers say it: OPENSSL_VERSION_TEXT, such as "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as "PolarSSL 1.3.8". Schannel's is "Schannel".  <br /></td></tr>
+<tr class="memitem:a84c781c08c25ea512622ae45acec7ed2" id="r_a84c781c08c25ea512622ae45acec7ed2"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84c781c08c25ea512622ae45acec7ed2">ebisu_platform_tls_library_running</a> (void)</td></tr>
+<tr class="memdesc:a84c781c08c25ea512622ae45acec7ed2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The TLS library the TLS port runs with, and its version, as the library says it at run time.  <br /></td></tr>
 <tr class="memitem:ab9ed53d32ab8fea7bd4ee0cd8441ac82" id="r_ab9ed53d32ab8fea7bd4ee0cd8441ac82"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab9ed53d32ab8fea7bd4ee0cd8441ac82">ebisu_platform_tls_init</a> (<a class="el" href="#ae5fbf19ad0407f164b02f25ece33192c">ebisu_platform_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *options, long *out_error)</td></tr>
 <tr class="memdesc:ab9ed53d32ab8fea7bd4ee0cd8441ac82"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets a TLS configuration up from the options, as the TLS port's does, such as <a class="el" href="ebisu__openssl_8h.html#a8149927ca645bc81ee6995978b2f0079" title="Sets up a TLS configuration from options.">ebisu_openssl_tls_init_options()</a>.  <br /></td></tr>
 <tr class="memitem:a52edbfb68f5c4c09bf2235294726777a" id="r_a52edbfb68f5c4c09bf2235294726777a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a52edbfb68f5c4c09bf2235294726777a">ebisu_platform_tls_free</a> (<a class="el" href="#ae5fbf19ad0407f164b02f25ece33192c">ebisu_platform_tls_t</a> *tls)</td></tr>
@@ -258,6 +262,48 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether it did: if not, the configuration holds nothing to free, and a refused option is said to the options' logger. </dd></dl>
+
+</div>
+</div>
+<a id="a48568339c9238ff9ebd1035a7d7bdd2b" name="a48568339c9238ff9ebd1035a7d7bdd2b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a48568339c9238ff9ebd1035a7d7bdd2b">&#9670;&#160;</a></span>ebisu_platform_tls_library_compiled()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char * ebisu_platform_tls_library_compiled </td>
+          <td>(</td>
+          <td class="paramtype">void</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The TLS library the TLS port was compiled against, and its version, as the library's headers say it: OPENSSL_VERSION_TEXT, such as "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as "PolarSSL 1.3.8". Schannel's is "Schannel". </p>
+<dl class="section return"><dt>Returns</dt><dd>The library, a string that lasts. </dd></dl>
+
+</div>
+</div>
+<a id="a84c781c08c25ea512622ae45acec7ed2" name="a84c781c08c25ea512622ae45acec7ed2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84c781c08c25ea512622ae45acec7ed2">&#9670;&#160;</a></span>ebisu_platform_tls_library_running()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char * ebisu_platform_tls_library_running </td>
+          <td>(</td>
+          <td class="paramtype">void</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The TLS library the TLS port runs with, and its version, as the library says it at run time. </p>
+<p>It differs from <a class="el" href="#a48568339c9238ff9ebd1035a7d7bdd2b" title="The TLS library the TLS port was compiled against, and its version, as the library&#39;s headers say it: ...">ebisu_platform_tls_library_compiled()</a> where the library is a shared object of another version than the one compiled against, as where the system updates it. OpenSSL says it with OpenSSL_version(OPENSSL_VERSION), or SSLeay_version(SSLEAY_VERSION) before 1.1.0. mbedTLS built with MBEDTLS_VERSION_C says it with mbedtls_version_get_string_full(), and PolarSSL built with POLARSSL_VERSION_C with version_get_string_full(): without them, it is the one compiled against. Schannel's is "Schannel".</p>
+<p>mbedTLS before 4 and PolarSSL write their version into a buffer. Where it isn't the one compiled against, the call writes it into one of its own, so it isn't then to be made from two tasks at once.</p>
+<dl class="section return"><dt>Returns</dt><dd>The library, a string that lasts. </dd></dl>
 
 </div>
 </div>
