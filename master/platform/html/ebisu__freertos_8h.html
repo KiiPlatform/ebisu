@@ -255,7 +255,7 @@ Functions</h2></td></tr>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[out]</td><td class="paramname">system</td><td>The system. </td></tr>
-    <tr><td class="paramdir">[in]</td><td class="paramname">stack_depth</td><td>The stack depth of each task it makes, as xTaskCreate() takes it: in words of StackType_t. A task that makes TLS connections needs the most, for the handshake: the FreeRTOS sample's tasks have 3072 words, 12 KB, with mbedTLS. </td></tr>
+    <tr><td class="paramdir">[in]</td><td class="paramname">stack_depth</td><td>The stack depth of each task it makes, as xTaskCreate() takes it: in words of StackType_t, which on ESP-IDF is a byte, so that there it is in bytes. A task that makes TLS connections needs the most, for the handshake: the FreeRTOS sample's tasks have 3072 words, 12 KB, with mbedTLS. </td></tr>
     <tr><td class="paramdir">[in]</td><td class="paramname">priority</td><td>The priority of each task it makes. Lower than the TCP/IP stack's task, which its sockets wait for. </td></tr>
   </table>
   </dd>

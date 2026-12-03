@@ -1640,6 +1640,7 @@
     <title>platform</title>
     <filename>index.html</filename>
     <docanchor file="index.html" title="platform">platform_readme</docanchor>
+    <docanchor file="index.html">esp_idf</docanchor>
     <docanchor file="index.html">socket_on_its_own</docanchor>
     <docanchor file="index.html">platform_socket</docanchor>
   </compound>
