@@ -3,7 +3,10 @@
 // plain TCP, against TLS servers of the test's own on the loopback, made with
 // OpenSSL, and certificates issued by a CA of the test's own, as
 // tls_test_server.h describes them. CMakeLists.txt builds the suite for each,
-// with EBISU_TEST_TLS_MBEDTLS or EBISU_TEST_TLS_POLARSSL.
+// with EBISU_TEST_TLS_MBEDTLS or EBISU_TEST_TLS_POLARSSL; and
+// tests/esp32/mbedtls for the mbedTLS port on ESP-IDF, over the lwIP port's
+// socket, on the FreeRTOS port's system, against the servers
+// tls_test_helper.cpp makes on the host, as tls_test_remote.cpp asks for them.
 // They take the same tests, but for what is TLS 1.3's, which PolarSSL hasn't;
 // and PolarSSL, which has no configuration to keep the application's settings
 // in, has them in a setup of the application's that it calls for each
@@ -13,7 +16,12 @@
 #include "tls_test_server.h"
 
 #include <ebisu_server_clock.h>
+#if defined(ESP_PLATFORM)
+#include <ebisu_freertos.h>
+#include <ebisu_lwip.h>
+#else
 #include <ebisu_posix.h>
+#endif
 
 // The port the suite is built for: its functions, PORT(socket_init) for
 // ebisu_mbedtls_socket_init(); the library's, LIB(ssl_read) for
@@ -104,6 +112,117 @@
 namespace {
 
 using namespace tls_test;
+
+// The TCP socket the port's sockets are over, and the system they are given:
+// the POSIX port's, or, on ESP-IDF, the lwIP port's and the FreeRTOS port's,
+// as an application there has them.
+#if defined(ESP_PLATFORM)
+typedef ebisu_lwip_tcp_socket_t TcpSocket;
+
+void tcp_socket_make(TcpSocket* tcp, unsigned int to_recv, unsigned int to_send)
+{
+    ebisu_lwip_tcp_socket_init(tcp, to_recv, to_send);
+}
+
+bool tcp_socket_make_options(TcpSocket* tcp, const ebisu_socket_options_t* options)
+{
+    return ebisu_lwip_tcp_socket_init_options(tcp, options);
+}
+
+bool tcp_open(const TcpSocket* tcp)
+{
+    return tcp->_socket >= 0;
+}
+
+// The time of day, as the POSIX port's system clock gives it.
+bool time_of_day(ebisu_clock_t*, int64_t* out_now)
+{
+    return ebisu_clock_from_system_time((int64_t)time(nullptr), out_now);
+}
+
+// The system, whose tasks have the stack a TLS connection takes, at the
+// tests' priority, with the time of day for its clock.
+ebisu_system_t* test_system()
+{
+    static const ebisu_clock_ops_t clock_ops = { time_of_day, nullptr, nullptr };
+    static ebisu_clock_t clock = { &clock_ops };
+    static ebisu_freertos_system_t system;
+    static const bool made = [] {
+        ebisu_freertos_system_init(&system, 16384, 1);
+        ebisu_freertos_system_set_clock(&system, &clock);
+        return true;
+    }();
+    (void)made;
+    return &system.base;
+}
+#else
+typedef ebisu_posix_tcp_socket_t TcpSocket;
+
+void tcp_socket_make(TcpSocket* tcp, unsigned int to_recv, unsigned int to_send)
+{
+    ebisu_posix_tcp_socket_init(tcp, to_recv, to_send);
+}
+
+bool tcp_socket_make_options(TcpSocket* tcp, const ebisu_socket_options_t* options)
+{
+    return ebisu_posix_tcp_socket_init_options(tcp, options);
+}
+
+bool tcp_open(const TcpSocket* tcp)
+{
+    return tcp->socket >= 0;
+}
+
+ebisu_system_t* test_system()
+{
+    return ebisu_posix_system();
+}
+#endif
+
+// The TCP socket's ops, and the same with a connect to the servers' host,
+// whatever host it is given, for where the servers aren't this process's own:
+// TLS checks the certificate for the host given.
+struct Redirect {
+    const ebisu_socket_ops_t* direct;
+    ebisu_socket_ops_t redirected;
+
+    explicit Redirect(const ebisu_socket_ops_t* ops) : direct(ops), redirected(*ops) {
+        redirected.connect = connect;
+    }
+
+    static Redirect& of(const ebisu_socket_ops_t* ops) {
+        static Redirect redirect(ops);
+        return redirect;
+    }
+
+    static ebisu_sock_code_t connect(ebisu_socket_t* self, const char*, uint16_t port) {
+        return of(nullptr).direct->connect(self, servers_host(), port);
+    }
+};
+
+void redirect(TcpSocket* tcp)
+{
+    if (servers_host() != nullptr) {
+        tcp->base.ops = &Redirect::of(tcp->base.ops).redirected;
+    }
+}
+
+// A TCP socket with the timeouts, which reaches the servers.
+void tcp_socket_init(TcpSocket* tcp, unsigned int to_recv, unsigned int to_send)
+{
+    tcp_socket_make(tcp, to_recv, to_send);
+    redirect(tcp);
+}
+
+// The same from options.
+bool tcp_socket_init_options(TcpSocket* tcp, const ebisu_socket_options_t* options)
+{
+    if (!tcp_socket_make_options(tcp, options)) {
+        return false;
+    }
+    redirect(tcp);
+    return true;
+}
 
 #if !PORT_SETS_RNG
 // The application's random generator, which the library without a CTR_DRBG of
@@ -290,14 +409,14 @@ struct Captured {
 
 // The port's socket over the POSIX port's, with the given timeouts.
 struct Client {
-    ebisu_posix_tcp_socket_t tcp;
+    TcpSocket tcp;
     PORT(socket_t) tls;
     ebisu_socket_t* sock;
     Captured logger;
 
     explicit Client(PORT(tls_t)* config, unsigned int to_recv = 5,
             unsigned int to_send = 5) {
-        ebisu_posix_tcp_socket_init(&tcp, to_recv, to_send);
+        tcp_socket_init(&tcp, to_recv, to_send);
         PORT(socket_init)(&tls, &tcp.base, config);
         PORT(socket_set_logger)(&tls, &logger.base);
         sock = &tls.base;
@@ -308,7 +427,7 @@ struct Client {
     // test that keeps that short, for what it tests after, had its handshake
     // fail under valgrind on a busy machine.
     void handshake_within(unsigned int seconds) {
-        PORT(socket_set_handshake_timeout)(&tls, ebisu_posix_system(), seconds);
+        PORT(socket_set_handshake_timeout)(&tls, test_system(), seconds);
     }
 
     ~Client() {
@@ -525,7 +644,7 @@ TEST_CASE( "The " KIND " socket checks the certificates' dates at the clock's ti
     Config config;
     const time_t now = tls_test::now();
     ebisu_server_clock_t clock;
-    REQUIRE( ebisu_server_clock_init(&clock, ebisu_posix_system()) );
+    REQUIRE( ebisu_server_clock_init(&clock, test_system()) );
     auto expired = [now] { return Certificate("localhost", now - 60 * DAY, now - 30 * DAY); };
     auto not_yet = [now] { return Certificate("localhost", now + 30 * DAY, now + 60 * DAY); };
 
@@ -618,7 +737,7 @@ TEST_CASE( "The " KIND " socket checks the certificates' dates at the clock's ti
         CHECK( client.recv(64) == "clock" );
     }
     SECTION("one not valid yet, at the system's clock's time, is refused, and the clock keeps it") {
-        ebisu_clock_t* system_clock = ebisu_system_clock(ebisu_posix_system());
+        ebisu_clock_t* system_clock = ebisu_system_clock(test_system());
         TlsServer server(not_yet(), Serve::nothing);
         Client client(&config.tls);
         PORT(socket_set_clock)(&client.tls, system_clock);
@@ -851,8 +970,8 @@ TEST_CASE( "The " KIND " socket's recv returns what its recv_wait came to first"
 
 TEST_CASE( "The " KIND " socket over a socket without recv_wait has none" ) {
     Config config;
-    ebisu_posix_tcp_socket_t tcp;
-    ebisu_posix_tcp_socket_init(&tcp, 5, 5);
+    TcpSocket tcp;
+    tcp_socket_init(&tcp, 5, 5);
     ebisu_socket_ops_t without = *tcp.base.ops;
     without.recv_wait = nullptr;
     tcp.base.ops = &without;
@@ -887,9 +1006,9 @@ TEST_CASE( "The " KIND " sockets of a configuration connect on several threads a
     for (int t = 0; t < threads; ++t) {
         clients.emplace_back([&config, &server, &echoed, t] {
             for (int i = 0; i < each; ++i) {
-                ebisu_posix_tcp_socket_t tcp;
+                TcpSocket tcp;
                 PORT(socket_t) tls;
-                ebisu_posix_tcp_socket_init(&tcp, 10, 10);
+                tcp_socket_init(&tcp, 10, 10);
                 PORT(socket_init)(&tls, &tcp.base, &config.tls);
                 if (tls.base.ops->connect(&tls.base, "localhost", server.port()) != EBISU_SOCK_OK) {
                     continue;
@@ -1333,7 +1452,7 @@ TEST_CASE( "The " KIND " socket gives up a handshake at the time set for it" ) {
     SECTION("with a server that says nothing, and no receive timeout") {
         TlsServer server(plain(Serve::say_nothing));
         Client client(&config.tls, 0, 0);
-        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 1);
+        PORT(socket_set_handshake_timeout)(&client.tls, test_system(), 1);
         auto start = std::chrono::steady_clock::now();
         CHECK( client.connect(server.port()) == EBISU_SOCK_FAIL );
         CHECK( seconds_since(start) >= 0.9 );
@@ -1347,7 +1466,7 @@ TEST_CASE( "The " KIND " socket gives up a handshake at the time set for it" ) {
     SECTION("with a server that sends a byte at a time") {
         TlsServer server(plain(Serve::drip));
         Client client(&config.tls, 5, 5);
-        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 1);
+        PORT(socket_set_handshake_timeout)(&client.tls, test_system(), 1);
         auto start = std::chrono::steady_clock::now();
         CHECK( client.connect(server.port()) == EBISU_SOCK_FAIL );
         CHECK( seconds_since(start) >= 0.9 );
@@ -1357,14 +1476,14 @@ TEST_CASE( "The " KIND " socket gives up a handshake at the time set for it" ) {
 
     SECTION("over a socket without recv_wait, between its receives") {
         TlsServer server(plain(Serve::drip));
-        ebisu_posix_tcp_socket_t tcp;
-        ebisu_posix_tcp_socket_init(&tcp, 5, 5);
+        TcpSocket tcp;
+        tcp_socket_init(&tcp, 5, 5);
         ebisu_socket_ops_t ops = *tcp.base.ops;
         ops.recv_wait = nullptr;
         tcp.base.ops = &ops;
         PORT(socket_t) tls;
         PORT(socket_init)(&tls, &tcp.base, &config.tls);
-        PORT(socket_set_handshake_timeout)(&tls, ebisu_posix_system(), 1);
+        PORT(socket_set_handshake_timeout)(&tls, test_system(), 1);
         auto start = std::chrono::steady_clock::now();
         CHECK( tls.base.ops->connect(&tls.base, "localhost", server.port()) == EBISU_SOCK_FAIL );
         CHECK( seconds_since(start) >= 0.9 );
@@ -1378,7 +1497,7 @@ TEST_CASE( "The " KIND " socket gives up a handshake at the time set for it" ) {
         // "late", once the receive has timed out.
         TlsServer server(serving(Serve::write_when_released, "late"));
         Client client(&config.tls, 1);
-        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 5);
+        PORT(socket_set_handshake_timeout)(&client.tls, test_system(), 5);
         REQUIRE( client.connect(server.port()) == EBISU_SOCK_OK );
         auto start = std::chrono::steady_clock::now();
         ebisu_sock_code_t code;
@@ -1407,14 +1526,14 @@ TEST_CASE( "The " KIND " socket gives up a handshake at the time set for it" ) {
         Client client(&config.tls);
         PORT(socket_set_handshake_timeout)(&client.tls, nullptr, 3);
         CHECK( client.tls._handshake_ms == 0 );
-        ebisu_system_ops_t ops = *ebisu_posix_system()->ops;
+        ebisu_system_ops_t ops = *test_system()->ops;
         ops.monotonic_ms = nullptr;
         ebisu_system_t system = { &ops };
         PORT(socket_set_handshake_timeout)(&client.tls, &system, 3);
         CHECK( client.tls._handshake_ms == 0 );
-        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 0);
+        PORT(socket_set_handshake_timeout)(&client.tls, test_system(), 0);
         CHECK( client.tls._handshake_ms == 0 );
-        PORT(socket_set_handshake_timeout)(&client.tls, ebisu_posix_system(), 3);
+        PORT(socket_set_handshake_timeout)(&client.tls, test_system(), 3);
         CHECK( client.tls._handshake_ms == 3000 );
     }
 }
@@ -1661,12 +1780,12 @@ namespace {
 // The port's socket from options, over the POSIX port's socket set up with
 // the same options, as the platform's socket picked at build time has it.
 struct OptionsClient {
-    ebisu_posix_tcp_socket_t tcp;
+    TcpSocket tcp;
     PORT(socket_t) tls;
     ebisu_socket_t* sock;
 
     OptionsClient(PORT(tls_t)* config, const ebisu_socket_options_t& options) {
-        REQUIRE( ebisu_posix_tcp_socket_init_options(&tcp, &options) );
+        REQUIRE( tcp_socket_init_options(&tcp, &options) );
         REQUIRE( PORT(socket_init_options)(&tls, &tcp.base, config, &options) );
         sock = &tls.base;
     }
@@ -1710,20 +1829,37 @@ bool init_from(PORT(tls_t)* tls, const ebisu_tls_options_t& options, int* out_er
     return done;
 }
 
-// A file of the test's CA certificate, removed at the end.
+// A file of the test's CA certificate: of a name of its own in /tmp, removed
+// at the end, or, on ESP-IDF, in the firmware's directory for the tests'
+// files, EBISU_TEST_FILES_DIR, written once and kept for the run, as each
+// write and removal on its wear-levelled FAT partition takes seconds in QEMU.
 struct CaFile {
     char path[64];
     CaFile() {
+        const std::string& pem = ca_pem();
+#if defined(ESP_PLATFORM)
+        strcpy(path, EBISU_TEST_FILES_DIR "/ca.pem");
+        static bool written = false;
+        if (!written) {
+            FILE* file = fopen(path, "w");
+            REQUIRE( file != nullptr );
+            written = fwrite(pem.data(), 1, pem.size(), file) == pem.size();
+            REQUIRE( fclose(file) == 0 );
+            REQUIRE( written );
+        }
+#else
         strcpy(path, "/tmp/ebisu_ca_XXXXXX");
         int fd = mkstemp(path);
         REQUIRE( fd >= 0 );
-        const std::string& pem = ca_pem();
         REQUIRE( write(fd, pem.data(), pem.size()) == (ssize_t)pem.size() );
         close(fd);
+#endif
     }
+#if !defined(ESP_PLATFORM)
     ~CaFile() {
-        unlink(path);
+        remove(path);
     }
+#endif
 };
 
 } // namespace
@@ -1840,7 +1976,7 @@ TEST_CASE( "A " KIND " configuration refuses options it can't take" ) {
 #if !defined(EBISU_TLS_RESUME)
     SECTION("resumption, in a build without it") {
         options.resumption = EBISU_TLS_RESUMPTION_ON;
-        options.system = ebisu_posix_system();
+        options.system = test_system();
         refused = "resumption";
     }
 #endif
@@ -1903,13 +2039,13 @@ struct Setups {
     };
     std::vector<Call> calls;
     bool tls_answer = true;
-    const ebisu_posix_tcp_socket_t* tcp = nullptr;
+    const TcpSocket* tcp = nullptr;
 
     static bool setup(const ebisu_socket_setup_info_t* info, void* userdata) {
         Setups* setups = static_cast<Setups*>(userdata);
         Call call = {
             info->stage, info->host, info->port, info->native, info->address != nullptr,
-            setups->tcp != nullptr && setups->tcp->socket >= 0
+            setups->tcp != nullptr && tcp_open(setups->tcp)
         };
         setups->calls.push_back(call);
         return info->stage == EBISU_SOCKET_STAGE_TCP || setups->tls_answer;
@@ -1924,7 +2060,7 @@ struct Setups {
 TEST_CASE( "The " KIND " socket takes its options whole" ) {
     Captured logger;
     ebisu_server_clock_t server_clock;
-    REQUIRE( ebisu_server_clock_init(&server_clock, ebisu_posix_system()) );
+    REQUIRE( ebisu_server_clock_init(&server_clock, test_system()) );
     ebisu_tls_options_t tls_options;
     ebisu_tls_options_init(&tls_options);
     const std::string& pem = ca_pem();
@@ -1932,8 +2068,8 @@ TEST_CASE( "The " KIND " socket takes its options whole" ) {
     tls_options.ca_size = pem.size() + 1;
     ebisu_socket_options_t options;
     ebisu_socket_options_init(&options);
-    ebisu_posix_tcp_socket_t tcp;
-    ebisu_posix_tcp_socket_init(&tcp, 5, 5);
+    TcpSocket tcp;
+    tcp_socket_init(&tcp, 5, 5);
     int userdata = 0;
     PORT(tls_t) tls;
     PORT(socket_t) sock;
@@ -1948,7 +2084,7 @@ TEST_CASE( "The " KIND " socket takes its options whole" ) {
     }
     SECTION("each, as its setter has it") {
         tls_options.clock = &server_clock.base;
-        tls_options.system = ebisu_posix_system();
+        tls_options.system = test_system();
         tls_options.to_handshake = 9;
 #if defined(EBISU_TLS_RESUME)
         tls_options.resumption = EBISU_TLS_RESUMPTION_ON;
@@ -1966,9 +2102,9 @@ TEST_CASE( "The " KIND " socket takes its options whole" ) {
         PORT(socket_set_logger)(&set, &logger.base);
         PORT(socket_set_setup)(&set, other_setup, &userdata);
         PORT(socket_set_clock)(&set, &server_clock.base);
-        PORT(socket_set_handshake_timeout)(&set, ebisu_posix_system(), 9);
+        PORT(socket_set_handshake_timeout)(&set, test_system(), 9);
 #if defined(EBISU_TLS_RESUME)
-        PORT(socket_set_session_resume)(&set, ebisu_posix_system());
+        PORT(socket_set_session_resume)(&set, test_system());
         PORT(socket_set_session_lifetime)(&set, 7);
 #endif
         CHECK( memcmp(&sock, &set, sizeof(sock)) == 0 );
@@ -2018,7 +2154,7 @@ TEST_CASE( "The " KIND " socket's setup sets each connection up, or refuses it" 
         long detail = -1;
         CHECK( client.error(&detail) == EBISU_SOCK_ERROR_SETUP );
         CHECK( detail == 0 );
-        CHECK( client.tcp.socket == -1 );
+        CHECK_FALSE( tcp_open(&client.tcp) );
         CHECK( server.handshakes() == 0 );
 #ifdef EBISU_NO_LOG
         CHECK( logger.lines.empty() );

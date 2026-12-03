@@ -924,8 +924,10 @@ jobs:
   # Espressif's QEMU: the FreeRTOS port's tests, on ESP-IDF's FreeRTOS with two
   # cores, at 1000 Hz with the tick count overflowing under them, and at 100 Hz;
   # the small tests' suites every platform runs, each a firmware of one build;
-  # and the lwIP socket's and name servers' suites, with the contracts, on
-  # ESP-IDF's lwIP. See tests/esp32/README.md.
+  # the lwIP socket's and name servers' suites, with the contracts, on
+  # ESP-IDF's lwIP; and the mbedTLS port's suite, on ESP-IDF's mbedTLS, against
+  # TLS servers tls_test_helper makes on the runner. See
+  # tests/esp32/README.md.
   esp32-tests:
     name: esp32 tests (ESP-IDF ${{ matrix.idf }}, QEMU)
     runs-on: ubuntu-latest
@@ -1011,6 +1013,18 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           tests/esp32/run.sh lwip dns_contract
+      # tls_test_helper, which run.sh builds for the runner, takes OpenSSL's
+      # headers, which the image hasn't.
+      - name: OpenSSL's headers, for the mbedTLS port's helper
+        if: success() || failure()
+        run: |
+          apt-get -o Acquire::Retries=3 update -qq
+          apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends libssl-dev > /dev/null
+      - name: mbedTLS port
+        if: success() || failure()
+        run: |
+          . "$IDF_PATH/export.sh"
+          tests/esp32/run.sh mbedtls
 
   # The large tests, each suite of tests/large_test a firmware for the ESP32
   # Espressif's QEMU emulates, on ebisu's ESP-IDF component, against the live

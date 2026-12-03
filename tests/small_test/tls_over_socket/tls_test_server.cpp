@@ -28,8 +28,6 @@
 
 namespace tls_test {
 
-const char LOOPBACK_AS_NAME[] = "a dNSName of 127.0.0.1's bytes";
-
 namespace {
 
 void must(bool ok, const char* what)
@@ -194,6 +192,11 @@ int64_t now()
 const std::string& ca_pem()
 {
     return pki().ca_pem;
+}
+
+const char* servers_host()
+{
+    return nullptr;
 }
 
 struct Certificate::Impl {

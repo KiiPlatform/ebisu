@@ -7,7 +7,9 @@
 # EBISU_TEST_CONFIG, such as the suite to build, in the test's one build, which
 # then builds again only what the configuration changes. Its run_test.args,
 # if it has one, are run_test.py's arguments for it, such as the environment
-# variables it is given.
+# variables it is given. A test with a helper/ directory has a program of
+# its own there, a CMake project for this machine, whose executable, helper,
+# run_test.py runs alongside the firmware.
 #
 # Usage: run.sh <test> [<configuration>]
 # For instance: run.sh freertos hz100, or run.sh small khc
@@ -38,5 +40,11 @@ flash_size=$(sed -n 's/^CONFIG_ESPTOOLPY_FLASHSIZE="\(.*\)"$/\1/p' "$build/sdkco
 args=()
 if [ -f "$project/run_test.args" ]; then
     read -r -a args < "$project/run_test.args"
+fi
+if [ -f "$project/helper/CMakeLists.txt" ]; then
+    { cmake -S "$project/helper" -B "$build-helper" -G Ninja &&
+        cmake --build "$build-helper"; } > "$build-helper.log" 2>&1 ||
+        { tail -40 "$build-helper.log"; exit 1; }
+    args+=(--helper "$build-helper/helper")
 fi
 python "$here/run_test.py" "${args[@]}" "$build/flash.bin"
