@@ -127,10 +127,11 @@ void ebisu_freertos_system_init(
  *   instance, which may keep the time it is given in an ebisu_server_clock_t.
  *   The kii README's section on the time shows one.
  *
- * ebisu itself never asks the system for its clock: set the clock on the
- * sockets, and a clock that takes the time servers state on each kii_t, too.
- * Set it before tasks other than the caller's may ask for it: the system
- * doesn't guard it.
+ * ebisu uses the system's clock for nothing: set the clock on the sockets, and
+ * a clock that takes the time servers state on each kii_t, too. kii only looks
+ * at it, to warn of a kii_t no clock was set on while this one takes the time
+ * from servers, as kii_set_clock() says. Set it before tasks other than the
+ * caller's, kii's among them, may ask for it: the system doesn't guard it.
  *
  * \param [out] system The system.
  * \param [in] clock The clock, which has to outlive the system's use of it; or

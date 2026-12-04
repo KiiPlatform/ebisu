@@ -637,6 +637,14 @@ given the clock either.
     kii_set_clock(&kii, &clock.base);
 ```
 
+A `kii_t` gives no clock the time until `kii_set_clock()` sets one, not even
+the system's: only the application knows whether its socket checks the
+server's certificate. When the system's clock takes the time from servers, as
+an `ebisu_server_clock_t` set on the FreeRTOS system does, a `kii_t` with no
+clock set logs a warning at its first response over TLS: most likely the
+application meant to set the clock on it too. `kii_set_clock(&kii, NULL)` says
+no clock is meant, and silences the warning.
+
 A time from a source of the application's own, an NTP client for instance,
 `ebisu_server_clock_set_time()` takes as a server's: not if it is earlier than
 the floor. It is worth as much as the source. An NTP client that authenticates
