@@ -739,6 +739,12 @@ typedef struct kii_t {
      * session's token, which was then renewed without sending the request
      * again. */
     bool _session_refused;
+    /** \private Whether kii_set_clock() was called, NULL meaning no clock is
+     * meant. */
+    bool _clock_set;
+    /** \private Whether the warning of a kii_t given no clock, while the
+     * system's takes the time from servers, was logged. */
+    bool _clock_warned;
     /** \private Where in _rw_buff the response body is being written: past
      * the request's body while a 403 to a request carrying the session's
      * token is read, as it may refuse the token and have the request sent
@@ -1131,8 +1137,17 @@ kii_code_t kii_set_session(kii_t* kii, kii_session_t* session);
  * kii_enable_insecure_http() gives the clock none, and one whose socket does
  * not check the server's certificate should not be given the clock.
  *
+ * Until this is called, a kii_t gives no clock the time, not even the system's:
+ * only the application knows whether the socket checks the server's
+ * certificate, and so whether the time is good. When the system set with
+ * kii_set_system() gives a clock that takes the time from servers, one with
+ * stated, as an ebisu_server_clock_t set on the FreeRTOS system, the kii_t logs
+ * a warning, once, at its first response over TLS that states a time: most
+ * likely the application meant to set the clock here too. Called with NULL,
+ * this says no clock is meant, and there is no warning.
+ *
  * \param [out] kii kii_t instance.
- * \param [in] clock Clock to set, or NULL.
+ * \param [in] clock Clock to set, or NULL for none.
  * \return KII_ERR_FAIL if the clock has no now.
  */
 kii_code_t kii_set_clock(kii_t* kii, ebisu_clock_t* clock);

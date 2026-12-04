@@ -648,6 +648,104 @@ TEST_CASE( "Without a clock set, responses set none" ) {
     CHECK_FALSE( exact );
 }
 
+namespace {
+
+// How many WARNING lines a logger was given that name kii_set_clock().
+size_t clock_warnings(const test_callbacks::LoggerCtx& log) {
+    size_t n = 0;
+    for (const auto& l : log.lines) {
+        if (l.first == EBISU_LOG_WARNING && l.second.find("kii_set_clock()") != std::string::npos) {
+            ++n;
+        }
+    }
+    return n;
+}
+
+} // namespace
+
+TEST_CASE( "Set no clock, while the system's takes the time from servers, a kii_t warns once and gives it none" ) {
+    Platform p;
+    ebisu_server_clock_t clock;
+    ebisu_server_clock_init(&clock, p.system.system());
+    p.system.on_clock = [&clock] { return &clock.base; };
+    Client c(&clock.base);
+    kii_set_system(&c.kii, p.system.system());
+    test_callbacks::LoggerCtx log;
+    kii_set_logger(&c.kii, log.get());
+    c.responses = { response(date_header(SOON)), response(date_header(LATER)) };
+    bool exact = true;
+
+    SECTION( "none set" ) {
+        REQUIRE( c.get() == KII_ERR_OK );
+        REQUIRE( c.get() == KII_ERR_OK );
+        CHECK( time_of(&clock, &exact) == clock._floor );
+        CHECK_FALSE( exact );
+#ifndef EBISU_NO_LOG
+        CHECK( log.has(EBISU_LOG_WARNING, "no clock set with kii_set_clock(): the server's "
+                    "time isn't given to the system's clock (set NULL if that's meant)") );
+        CHECK( clock_warnings(log) == 1 );
+#endif
+    }
+    SECTION( "NULL set, no clock meant" ) {
+        REQUIRE( kii_set_clock(&c.kii, NULL) == KII_ERR_OK );
+        REQUIRE( c.get() == KII_ERR_OK );
+        CHECK( time_of(&clock, &exact) == clock._floor );
+        CHECK_FALSE( exact );
+        CHECK( clock_warnings(log) == 0 );
+    }
+    SECTION( "the clock set" ) {
+        REQUIRE( kii_set_clock(&c.kii, &clock.base) == KII_ERR_OK );
+        REQUIRE( c.get() == KII_ERR_OK );
+        CHECK( time_of(&clock, &exact) == SOON );
+        CHECK( exact );
+        CHECK( clock_warnings(log) == 0 );
+    }
+    SECTION( "not over plain HTTP, which gives no clock the time" ) {
+        kii_enable_insecure_http(&c.kii, true);
+        REQUIRE( c.get() == KII_ERR_OK );
+        CHECK( clock_warnings(log) == 0 );
+        kii_enable_insecure_http(&c.kii, false);
+        REQUIRE( c.get() == KII_ERR_OK );
+#ifndef EBISU_NO_LOG
+        CHECK( clock_warnings(log) == 1 );
+#endif
+    }
+    SECTION( "not at a response stating no time" ) {
+        c.responses = { response(""), response(date_header(SOON)) };
+        REQUIRE( c.get() == KII_ERR_OK );
+        CHECK( clock_warnings(log) == 0 );
+        REQUIRE( c.get() == KII_ERR_OK );
+#ifndef EBISU_NO_LOG
+        CHECK( clock_warnings(log) == 1 );
+#endif
+    }
+}
+
+TEST_CASE( "Set no clock, a kii_t doesn't warn when the system's clock takes no time from servers, or there is none" ) {
+    Platform p;
+    KeptClock kept = { { &kept_ops }, 0 };
+    Client c(&kept.base);
+    test_callbacks::LoggerCtx log;
+    kii_set_logger(&c.kii, log.get());
+    c.responses = { response(date_header(SOON)) };
+
+    SECTION( "no system" ) {
+    }
+    SECTION( "a system without the clock operation" ) {
+        p.system.ops.clock = nullptr;
+        kii_set_system(&c.kii, p.system.system());
+    }
+    SECTION( "a system giving no clock" ) {
+        kii_set_system(&c.kii, p.system.system());
+    }
+    SECTION( "a system whose clock keeps the time itself" ) {
+        p.system.on_clock = [&kept] { return &kept.base; };
+        kii_set_system(&c.kii, p.system.system());
+    }
+    REQUIRE( c.get() == KII_ERR_OK );
+    CHECK( clock_warnings(log) == 0 );
+}
+
 TEST_CASE( "A certificate renewed while the clock fell behind is refused once, then taken" ) {
     // The device's monotonic clock stopped while it slept for 10 days, during
     // which the server renewed its certificate: valid from SOON + 10 days.

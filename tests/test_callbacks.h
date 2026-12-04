@@ -124,14 +124,16 @@ struct MockSystem {
 ebisu_task_code_t mock_task_create(ebisu_system_t* self, const char* name, EBISU_TASK_ENTRY entry, void* entry_param);
 void mock_delay_ms(ebisu_system_t* self, uint32_t msec);
 uint64_t mock_monotonic_ms(ebisu_system_t* self);
+ebisu_clock_t* mock_clock(ebisu_system_t* self);
 
-// A system whose operations call these. Unset, delay_ms returns at once and
-// monotonic_ms gives 0; task_create throws. ops is the SystemCtx's own, so a
-// test may leave an operation out.
+// A system whose operations call these. Unset, delay_ms returns at once,
+// monotonic_ms gives 0 and clock none; task_create throws. ops is the
+// SystemCtx's own, so a test may leave an operation out.
 struct SystemCtx {
     std::function<ebisu_task_code_t(const char* name, EBISU_TASK_ENTRY entry, void* entry_param)> on_task_create;
     std::function<void(uint32_t msec)> on_delay_ms;
     std::function<uint64_t()> on_monotonic_ms;
+    std::function<ebisu_clock_t*()> on_clock;
     ebisu_system_ops_t ops;
     MockSystem sys;
 
@@ -141,6 +143,7 @@ struct SystemCtx {
         ops.monotonic_ms = mock_monotonic_ms;
         ops.lock_create = nullptr;
         ops.lock_destroy = nullptr;
+        ops.clock = mock_clock;
         sys.base.ops = &ops;
         sys.owner = this;
     }
@@ -194,6 +197,11 @@ inline void mock_delay_ms(ebisu_system_t* self, uint32_t msec) {
 inline uint64_t mock_monotonic_ms(ebisu_system_t* self) {
     SystemCtx* ctx = system_ctx_of(self);
     return ctx->on_monotonic_ms ? ctx->on_monotonic_ms() : 0;
+}
+
+inline ebisu_clock_t* mock_clock(ebisu_system_t* self) {
+    SystemCtx* ctx = system_ctx_of(self);
+    return ctx->on_clock ? ctx->on_clock() : nullptr;
 }
 
 // A system that only delays, at once, as the tests' delay callback used to.

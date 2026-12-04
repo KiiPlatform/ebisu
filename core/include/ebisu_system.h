@@ -128,7 +128,9 @@ typedef struct ebisu_system_ops_t {
      * the system, as the FreeRTOS system takes one: an ebisu_server_clock_t
      * on a device without a real-time clock, or a clock of the application's
      * own. The same clock each time, until the application sets another: a
-     * device has one time of day. ebisu itself never calls it.
+     * device has one time of day. ebisu uses it for nothing: kii only looks at
+     * it, to warn of a kii_t no clock was set on while this one takes the time
+     * from servers, as kii_set_clock() says.
      *
      * Optional: NULL in a system that has no clock to give, for which
      * ebisu_system_clock() gives NULL.
