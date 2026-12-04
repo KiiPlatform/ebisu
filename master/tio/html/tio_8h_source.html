@@ -287,101 +287,101 @@ $(function() {
 <div class="line"><a id="l00665" name="l00665"></a><span class="lineno">  665</span></div>
 <div class="line"><a id="l00684" name="l00684"></a><span class="lineno">  684</span>tio_code_t tio_handler_set_session(<a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler, <a class="code hl_structRef" href="../../kii/html/structkii__session__t.html">kii_session_t</a>* session);</div>
 <div class="line"><a id="l00685" name="l00685"></a><span class="lineno">  685</span></div>
-<div class="line"><a id="l00696" name="l00696"></a><span class="lineno">  696</span>tio_code_t tio_handler_set_clock(<a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler, <a class="code hl_structRef" href="../../core/html/structebisu__clock__t.html">ebisu_clock_t</a>* clock);</div>
-<div class="line"><a id="l00697" name="l00697"></a><span class="lineno">  697</span></div>
-<div class="line"><a id="l00709" name="l00709"></a><span class="lineno">  709</span><a class="code hl_enumerationRef" href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a> tio_handler_get_sock_error(<a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler, <span class="keywordtype">long</span>* out_detail);</div>
-<div class="line"><a id="l00710" name="l00710"></a><span class="lineno">  710</span></div>
-<div class="line"><a id="l00737" name="l00737"></a><span class="lineno">  737</span>tio_code_t tio_handler_start(</div>
-<div class="line"><a id="l00738" name="l00738"></a><span class="lineno">  738</span>        <a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler,</div>
-<div class="line"><a id="l00739" name="l00739"></a><span class="lineno">  739</span>        <span class="keyword">const</span> tio_author_t* author,</div>
-<div class="line"><a id="l00740" name="l00740"></a><span class="lineno">  740</span>        TIO_CB_ACTION cb_action,</div>
-<div class="line"><a id="l00741" name="l00741"></a><span class="lineno">  741</span>        <span class="keywordtype">void</span>* userdata);</div>
-<div class="line"><a id="l00742" name="l00742"></a><span class="lineno">  742</span></div>
-<div class="line"><a id="l00765" name="l00765"></a><span class="lineno">  765</span><span class="keywordtype">void</span> tio_handler_set_http_lock(<a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler, <a class="code hl_structRef" href="../../core/html/structebisu__lock__t.html">ebisu_lock_t</a>* lock);</div>
-<div class="line"><a id="l00766" name="l00766"></a><span class="lineno">  766</span></div>
-<div class="line"><a id="l00803" name="l00803"></a><span class="lineno">  803</span>tio_code_t tio_handler_handle_command(</div>
-<div class="line"><a id="l00804" name="l00804"></a><span class="lineno">  804</span>        <a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler,</div>
-<div class="line"><a id="l00805" name="l00805"></a><span class="lineno">  805</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* command,</div>
-<div class="line"><a id="l00806" name="l00806"></a><span class="lineno">  806</span>        <span class="keywordtype">size_t</span> command_length,</div>
-<div class="line"><a id="l00807" name="l00807"></a><span class="lineno">  807</span>        TIO_CB_ACTION cb_action,</div>
-<div class="line"><a id="l00808" name="l00808"></a><span class="lineno">  808</span>        <span class="keywordtype">void</span>* userdata);</div>
-<div class="line"><a id="l00809" name="l00809"></a><span class="lineno">  809</span></div>
-<div class="line"><a id="l00820" name="l00820"></a><span class="lineno">  820</span><span class="keyword">typedef</span> void (*TIO_CB_PARSED_ACTION)(<span class="keywordtype">char</span>* command_id, <a class="code hl_struct" href="structtio__action__t.html">tio_action_t</a>* action, <span class="keywordtype">void</span>* userdata);</div>
-<div class="line"><a id="l00821" name="l00821"></a><span class="lineno">  821</span></div>
-<div class="line"><a id="l00839" name="l00839"></a><span class="lineno">  839</span>tio_code_t tio_handler_parse_command(</div>
-<div class="line"><a id="l00840" name="l00840"></a><span class="lineno">  840</span>        <a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler,</div>
-<div class="line"><a id="l00841" name="l00841"></a><span class="lineno">  841</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* command,</div>
-<div class="line"><a id="l00842" name="l00842"></a><span class="lineno">  842</span>        <span class="keywordtype">size_t</span> command_length,</div>
-<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span>        TIO_CB_PARSED_ACTION cb_parsed_action,</div>
-<div class="line"><a id="l00844" name="l00844"></a><span class="lineno">  844</span>        <span class="keywordtype">void</span>* userdata);</div>
-<div class="line"><a id="l00845" name="l00845"></a><span class="lineno">  845</span></div>
-<div class="line"><a id="l00853" name="l00853"></a><span class="lineno">  853</span><span class="keywordtype">void</span> tio_updater_init(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater);</div>
-<div class="line"><a id="l00854" name="l00854"></a><span class="lineno">  854</span></div>
-<div class="line"><a id="l00863" name="l00863"></a><span class="lineno">  863</span><span class="keywordtype">void</span> tio_updater_set_http(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a>* http);</div>
-<div class="line"><a id="l00872" name="l00872"></a><span class="lineno">  872</span><span class="keywordtype">void</span> tio_updater_set_system(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__system__t.html">ebisu_system_t</a>* system);</div>
-<div class="line"><a id="l00873" name="l00873"></a><span class="lineno">  873</span></div>
-<div class="line"><a id="l00886" name="l00886"></a><span class="lineno">  886</span>tio_code_t tio_updater_set_request_timeout(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, uint32_t timeout_sec);</div>
-<div class="line"><a id="l00887" name="l00887"></a><span class="lineno">  887</span></div>
-<div class="line"><a id="l00906" name="l00906"></a><span class="lineno">  906</span><span class="keywordtype">void</span> tio_updater_set_cb_task_continue(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_typedefRef" href="../../kii/html/kii__task__callback_8h.html#ad160d0af530d336062646f36cbad22f3">KII_CB_TASK_CONTINUE</a> cb_continue, <span class="keywordtype">void</span>* userdata);</div>
-<div class="line"><a id="l00907" name="l00907"></a><span class="lineno">  907</span></div>
-<div class="line"><a id="l00931" name="l00931"></a><span class="lineno">  931</span><span class="keywordtype">void</span> tio_updater_set_cb_task_exit(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_typedefRef" href="../../kii/html/kii__task__callback_8h.html#aa498370678fa8bb2e7aef2d18bc315b5">KII_CB_TASK_EXIT</a> cb_exit, <span class="keywordtype">void</span>* userdata);</div>
-<div class="line"><a id="l00940" name="l00940"></a><span class="lineno">  940</span><span class="keywordtype">void</span> tio_updater_set_cb_err(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, TIO_CB_ERR cb_err, <span class="keywordtype">void</span>* userdata);</div>
-<div class="line"><a id="l00941" name="l00941"></a><span class="lineno">  941</span></div>
-<div class="line"><a id="l00954" name="l00954"></a><span class="lineno">  954</span><span class="keywordtype">void</span> tio_updater_set_logger(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__logger__t.html">ebisu_logger_t</a>* logger);</div>
-<div class="line"><a id="l00955" name="l00955"></a><span class="lineno">  955</span></div>
-<div class="line"><a id="l00974" name="l00974"></a><span class="lineno">  974</span><span class="keywordtype">void</span> tio_updater_set_http_buff(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keywordtype">char</span>* buff, <span class="keywordtype">size_t</span> buff_size);</div>
-<div class="line"><a id="l00975" name="l00975"></a><span class="lineno">  975</span></div>
-<div class="line"><a id="l00983" name="l00983"></a><span class="lineno">  983</span><span class="keywordtype">void</span> tio_updater_set_app(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keyword">const</span> <span class="keywordtype">char</span>* app_id, <span class="keyword">const</span> <span class="keywordtype">char</span>* host);</div>
-<div class="line"><a id="l00993" name="l00993"></a><span class="lineno">  993</span><span class="keywordtype">void</span> tio_updater_set_interval(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, uint32_t update_interval_sec);</div>
-<div class="line"><a id="l00994" name="l00994"></a><span class="lineno">  994</span></div>
-<div class="line"><a id="l01008" name="l01008"></a><span class="lineno"> 1008</span><span class="keywordtype">void</span> tio_updater_set_req_header_buff(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keywordtype">char</span>* buff, <span class="keywordtype">size_t</span> buff_size);</div>
-<div class="line"><a id="l01009" name="l01009"></a><span class="lineno"> 1009</span></div>
-<div class="line"><a id="l01018" name="l01018"></a><span class="lineno"> 1018</span><span class="keywordtype">void</span> tio_updater_set_http_port(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, uint16_t port);</div>
-<div class="line"><a id="l01019" name="l01019"></a><span class="lineno"> 1019</span></div>
-<div class="line"><a id="l01029" name="l01029"></a><span class="lineno"> 1029</span><span class="keywordtype">void</span> tio_updater_enable_insecure_http(</div>
-<div class="line"><a id="l01030" name="l01030"></a><span class="lineno"> 1030</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater,</div>
-<div class="line"><a id="l01031" name="l01031"></a><span class="lineno"> 1031</span>        <span class="keywordtype">bool</span> enable_insecure_http</div>
-<div class="line"><a id="l01032" name="l01032"></a><span class="lineno"> 1032</span>);</div>
-<div class="line"><a id="l01033" name="l01033"></a><span class="lineno"> 1033</span></div>
-<div class="line"><a id="l01053" name="l01053"></a><span class="lineno"> 1053</span>tio_code_t tio_updater_onboard(</div>
-<div class="line"><a id="l01054" name="l01054"></a><span class="lineno"> 1054</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater,</div>
-<div class="line"><a id="l01055" name="l01055"></a><span class="lineno"> 1055</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* vendor_thing_id,</div>
-<div class="line"><a id="l01056" name="l01056"></a><span class="lineno"> 1056</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* password,</div>
-<div class="line"><a id="l01057" name="l01057"></a><span class="lineno"> 1057</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* thing_type,</div>
-<div class="line"><a id="l01058" name="l01058"></a><span class="lineno"> 1058</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* firmware_version,</div>
-<div class="line"><a id="l01059" name="l01059"></a><span class="lineno"> 1059</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* layout_position,</div>
-<div class="line"><a id="l01060" name="l01060"></a><span class="lineno"> 1060</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* thing_properties</div>
-<div class="line"><a id="l01061" name="l01061"></a><span class="lineno"> 1061</span>);</div>
-<div class="line"><a id="l01062" name="l01062"></a><span class="lineno"> 1062</span></div>
-<div class="line"><a id="l01077" name="l01077"></a><span class="lineno"> 1077</span><span class="keyword">const</span> tio_author_t* tio_updater_get_author(</div>
-<div class="line"><a id="l01078" name="l01078"></a><span class="lineno"> 1078</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater</div>
-<div class="line"><a id="l01079" name="l01079"></a><span class="lineno"> 1079</span>);</div>
-<div class="line"><a id="l01080" name="l01080"></a><span class="lineno"> 1080</span></div>
-<div class="line"><a id="l01095" name="l01095"></a><span class="lineno"> 1095</span><span class="keywordtype">void</span> tio_updater_copy_author(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, tio_author_t* out_author);</div>
-<div class="line"><a id="l01096" name="l01096"></a><span class="lineno"> 1096</span></div>
-<div class="line"><a id="l01115" name="l01115"></a><span class="lineno"> 1115</span>tio_code_t tio_updater_set_session(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../kii/html/structkii__session__t.html">kii_session_t</a>* session);</div>
-<div class="line"><a id="l01116" name="l01116"></a><span class="lineno"> 1116</span></div>
-<div class="line"><a id="l01126" name="l01126"></a><span class="lineno"> 1126</span>tio_code_t tio_updater_set_clock(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__clock__t.html">ebisu_clock_t</a>* clock);</div>
-<div class="line"><a id="l01127" name="l01127"></a><span class="lineno"> 1127</span></div>
-<div class="line"><a id="l01138" name="l01138"></a><span class="lineno"> 1138</span><a class="code hl_enumerationRef" href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a> tio_updater_get_sock_error(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keywordtype">long</span>* out_detail);</div>
-<div class="line"><a id="l01139" name="l01139"></a><span class="lineno"> 1139</span></div>
-<div class="line"><a id="l01164" name="l01164"></a><span class="lineno"> 1164</span>tio_code_t tio_updater_start(</div>
-<div class="line"><a id="l01165" name="l01165"></a><span class="lineno"> 1165</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater,</div>
-<div class="line"><a id="l01166" name="l01166"></a><span class="lineno"> 1166</span>        <span class="keyword">const</span> tio_author_t* author,</div>
-<div class="line"><a id="l01167" name="l01167"></a><span class="lineno"> 1167</span>        TIO_CB_SIZE cb_state_size,</div>
-<div class="line"><a id="l01168" name="l01168"></a><span class="lineno"> 1168</span>        <span class="keywordtype">void</span>* state_size_data,</div>
-<div class="line"><a id="l01169" name="l01169"></a><span class="lineno"> 1169</span>        TIO_CB_READ cb_read_state,</div>
-<div class="line"><a id="l01170" name="l01170"></a><span class="lineno"> 1170</span>        <span class="keywordtype">void</span>* read_state_data);</div>
-<div class="line"><a id="l01171" name="l01171"></a><span class="lineno"> 1171</span> </div>
-<div class="line"><a id="l01172" name="l01172"></a><span class="lineno"> 1172</span><span class="preprocessor">#if defined(__GNUC__) || defined(__clang__)</span></div>
-<div class="line"><a id="l01173" name="l01173"></a><span class="lineno"> 1173</span><span class="preprocessor">#pragma GCC visibility pop</span></div>
-<div class="line"><a id="l01174" name="l01174"></a><span class="lineno"> 1174</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l01175" name="l01175"></a><span class="lineno"> 1175</span> </div>
-<div class="line"><a id="l01176" name="l01176"></a><span class="lineno"> 1176</span><span class="preprocessor">#ifdef __cplusplus</span></div>
-<div class="line"><a id="l01177" name="l01177"></a><span class="lineno"> 1177</span>}</div>
-<div class="line"><a id="l01178" name="l01178"></a><span class="lineno"> 1178</span><span class="preprocessor">#endif</span></div>
-<div class="line"><a id="l01179" name="l01179"></a><span class="lineno"> 1179</span> </div>
-<div class="line"><a id="l01180" name="l01180"></a><span class="lineno"> 1180</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00697" name="l00697"></a><span class="lineno">  697</span>tio_code_t tio_handler_set_clock(<a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler, <a class="code hl_structRef" href="../../core/html/structebisu__clock__t.html">ebisu_clock_t</a>* clock);</div>
+<div class="line"><a id="l00698" name="l00698"></a><span class="lineno">  698</span></div>
+<div class="line"><a id="l00710" name="l00710"></a><span class="lineno">  710</span><a class="code hl_enumerationRef" href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a> tio_handler_get_sock_error(<a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler, <span class="keywordtype">long</span>* out_detail);</div>
+<div class="line"><a id="l00711" name="l00711"></a><span class="lineno">  711</span></div>
+<div class="line"><a id="l00738" name="l00738"></a><span class="lineno">  738</span>tio_code_t tio_handler_start(</div>
+<div class="line"><a id="l00739" name="l00739"></a><span class="lineno">  739</span>        <a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler,</div>
+<div class="line"><a id="l00740" name="l00740"></a><span class="lineno">  740</span>        <span class="keyword">const</span> tio_author_t* author,</div>
+<div class="line"><a id="l00741" name="l00741"></a><span class="lineno">  741</span>        TIO_CB_ACTION cb_action,</div>
+<div class="line"><a id="l00742" name="l00742"></a><span class="lineno">  742</span>        <span class="keywordtype">void</span>* userdata);</div>
+<div class="line"><a id="l00743" name="l00743"></a><span class="lineno">  743</span></div>
+<div class="line"><a id="l00766" name="l00766"></a><span class="lineno">  766</span><span class="keywordtype">void</span> tio_handler_set_http_lock(<a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler, <a class="code hl_structRef" href="../../core/html/structebisu__lock__t.html">ebisu_lock_t</a>* lock);</div>
+<div class="line"><a id="l00767" name="l00767"></a><span class="lineno">  767</span></div>
+<div class="line"><a id="l00804" name="l00804"></a><span class="lineno">  804</span>tio_code_t tio_handler_handle_command(</div>
+<div class="line"><a id="l00805" name="l00805"></a><span class="lineno">  805</span>        <a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler,</div>
+<div class="line"><a id="l00806" name="l00806"></a><span class="lineno">  806</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* command,</div>
+<div class="line"><a id="l00807" name="l00807"></a><span class="lineno">  807</span>        <span class="keywordtype">size_t</span> command_length,</div>
+<div class="line"><a id="l00808" name="l00808"></a><span class="lineno">  808</span>        TIO_CB_ACTION cb_action,</div>
+<div class="line"><a id="l00809" name="l00809"></a><span class="lineno">  809</span>        <span class="keywordtype">void</span>* userdata);</div>
+<div class="line"><a id="l00810" name="l00810"></a><span class="lineno">  810</span></div>
+<div class="line"><a id="l00821" name="l00821"></a><span class="lineno">  821</span><span class="keyword">typedef</span> void (*TIO_CB_PARSED_ACTION)(<span class="keywordtype">char</span>* command_id, <a class="code hl_struct" href="structtio__action__t.html">tio_action_t</a>* action, <span class="keywordtype">void</span>* userdata);</div>
+<div class="line"><a id="l00822" name="l00822"></a><span class="lineno">  822</span></div>
+<div class="line"><a id="l00840" name="l00840"></a><span class="lineno">  840</span>tio_code_t tio_handler_parse_command(</div>
+<div class="line"><a id="l00841" name="l00841"></a><span class="lineno">  841</span>        <a class="code hl_struct" href="structtio__handler__t.html">tio_handler_t</a>* handler,</div>
+<div class="line"><a id="l00842" name="l00842"></a><span class="lineno">  842</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* command,</div>
+<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span>        <span class="keywordtype">size_t</span> command_length,</div>
+<div class="line"><a id="l00844" name="l00844"></a><span class="lineno">  844</span>        TIO_CB_PARSED_ACTION cb_parsed_action,</div>
+<div class="line"><a id="l00845" name="l00845"></a><span class="lineno">  845</span>        <span class="keywordtype">void</span>* userdata);</div>
+<div class="line"><a id="l00846" name="l00846"></a><span class="lineno">  846</span></div>
+<div class="line"><a id="l00854" name="l00854"></a><span class="lineno">  854</span><span class="keywordtype">void</span> tio_updater_init(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater);</div>
+<div class="line"><a id="l00855" name="l00855"></a><span class="lineno">  855</span></div>
+<div class="line"><a id="l00864" name="l00864"></a><span class="lineno">  864</span><span class="keywordtype">void</span> tio_updater_set_http(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__http__t.html">ebisu_http_t</a>* http);</div>
+<div class="line"><a id="l00873" name="l00873"></a><span class="lineno">  873</span><span class="keywordtype">void</span> tio_updater_set_system(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__system__t.html">ebisu_system_t</a>* system);</div>
+<div class="line"><a id="l00874" name="l00874"></a><span class="lineno">  874</span></div>
+<div class="line"><a id="l00887" name="l00887"></a><span class="lineno">  887</span>tio_code_t tio_updater_set_request_timeout(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, uint32_t timeout_sec);</div>
+<div class="line"><a id="l00888" name="l00888"></a><span class="lineno">  888</span></div>
+<div class="line"><a id="l00907" name="l00907"></a><span class="lineno">  907</span><span class="keywordtype">void</span> tio_updater_set_cb_task_continue(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_typedefRef" href="../../kii/html/kii__task__callback_8h.html#ad160d0af530d336062646f36cbad22f3">KII_CB_TASK_CONTINUE</a> cb_continue, <span class="keywordtype">void</span>* userdata);</div>
+<div class="line"><a id="l00908" name="l00908"></a><span class="lineno">  908</span></div>
+<div class="line"><a id="l00932" name="l00932"></a><span class="lineno">  932</span><span class="keywordtype">void</span> tio_updater_set_cb_task_exit(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_typedefRef" href="../../kii/html/kii__task__callback_8h.html#aa498370678fa8bb2e7aef2d18bc315b5">KII_CB_TASK_EXIT</a> cb_exit, <span class="keywordtype">void</span>* userdata);</div>
+<div class="line"><a id="l00941" name="l00941"></a><span class="lineno">  941</span><span class="keywordtype">void</span> tio_updater_set_cb_err(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, TIO_CB_ERR cb_err, <span class="keywordtype">void</span>* userdata);</div>
+<div class="line"><a id="l00942" name="l00942"></a><span class="lineno">  942</span></div>
+<div class="line"><a id="l00955" name="l00955"></a><span class="lineno">  955</span><span class="keywordtype">void</span> tio_updater_set_logger(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__logger__t.html">ebisu_logger_t</a>* logger);</div>
+<div class="line"><a id="l00956" name="l00956"></a><span class="lineno">  956</span></div>
+<div class="line"><a id="l00975" name="l00975"></a><span class="lineno">  975</span><span class="keywordtype">void</span> tio_updater_set_http_buff(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keywordtype">char</span>* buff, <span class="keywordtype">size_t</span> buff_size);</div>
+<div class="line"><a id="l00976" name="l00976"></a><span class="lineno">  976</span></div>
+<div class="line"><a id="l00984" name="l00984"></a><span class="lineno">  984</span><span class="keywordtype">void</span> tio_updater_set_app(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keyword">const</span> <span class="keywordtype">char</span>* app_id, <span class="keyword">const</span> <span class="keywordtype">char</span>* host);</div>
+<div class="line"><a id="l00994" name="l00994"></a><span class="lineno">  994</span><span class="keywordtype">void</span> tio_updater_set_interval(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, uint32_t update_interval_sec);</div>
+<div class="line"><a id="l00995" name="l00995"></a><span class="lineno">  995</span></div>
+<div class="line"><a id="l01009" name="l01009"></a><span class="lineno"> 1009</span><span class="keywordtype">void</span> tio_updater_set_req_header_buff(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keywordtype">char</span>* buff, <span class="keywordtype">size_t</span> buff_size);</div>
+<div class="line"><a id="l01010" name="l01010"></a><span class="lineno"> 1010</span></div>
+<div class="line"><a id="l01019" name="l01019"></a><span class="lineno"> 1019</span><span class="keywordtype">void</span> tio_updater_set_http_port(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, uint16_t port);</div>
+<div class="line"><a id="l01020" name="l01020"></a><span class="lineno"> 1020</span></div>
+<div class="line"><a id="l01030" name="l01030"></a><span class="lineno"> 1030</span><span class="keywordtype">void</span> tio_updater_enable_insecure_http(</div>
+<div class="line"><a id="l01031" name="l01031"></a><span class="lineno"> 1031</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater,</div>
+<div class="line"><a id="l01032" name="l01032"></a><span class="lineno"> 1032</span>        <span class="keywordtype">bool</span> enable_insecure_http</div>
+<div class="line"><a id="l01033" name="l01033"></a><span class="lineno"> 1033</span>);</div>
+<div class="line"><a id="l01034" name="l01034"></a><span class="lineno"> 1034</span></div>
+<div class="line"><a id="l01054" name="l01054"></a><span class="lineno"> 1054</span>tio_code_t tio_updater_onboard(</div>
+<div class="line"><a id="l01055" name="l01055"></a><span class="lineno"> 1055</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater,</div>
+<div class="line"><a id="l01056" name="l01056"></a><span class="lineno"> 1056</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* vendor_thing_id,</div>
+<div class="line"><a id="l01057" name="l01057"></a><span class="lineno"> 1057</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* password,</div>
+<div class="line"><a id="l01058" name="l01058"></a><span class="lineno"> 1058</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* thing_type,</div>
+<div class="line"><a id="l01059" name="l01059"></a><span class="lineno"> 1059</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* firmware_version,</div>
+<div class="line"><a id="l01060" name="l01060"></a><span class="lineno"> 1060</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* layout_position,</div>
+<div class="line"><a id="l01061" name="l01061"></a><span class="lineno"> 1061</span>        <span class="keyword">const</span> <span class="keywordtype">char</span>* thing_properties</div>
+<div class="line"><a id="l01062" name="l01062"></a><span class="lineno"> 1062</span>);</div>
+<div class="line"><a id="l01063" name="l01063"></a><span class="lineno"> 1063</span></div>
+<div class="line"><a id="l01078" name="l01078"></a><span class="lineno"> 1078</span><span class="keyword">const</span> tio_author_t* tio_updater_get_author(</div>
+<div class="line"><a id="l01079" name="l01079"></a><span class="lineno"> 1079</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater</div>
+<div class="line"><a id="l01080" name="l01080"></a><span class="lineno"> 1080</span>);</div>
+<div class="line"><a id="l01081" name="l01081"></a><span class="lineno"> 1081</span></div>
+<div class="line"><a id="l01096" name="l01096"></a><span class="lineno"> 1096</span><span class="keywordtype">void</span> tio_updater_copy_author(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, tio_author_t* out_author);</div>
+<div class="line"><a id="l01097" name="l01097"></a><span class="lineno"> 1097</span></div>
+<div class="line"><a id="l01116" name="l01116"></a><span class="lineno"> 1116</span>tio_code_t tio_updater_set_session(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../kii/html/structkii__session__t.html">kii_session_t</a>* session);</div>
+<div class="line"><a id="l01117" name="l01117"></a><span class="lineno"> 1117</span></div>
+<div class="line"><a id="l01127" name="l01127"></a><span class="lineno"> 1127</span>tio_code_t tio_updater_set_clock(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <a class="code hl_structRef" href="../../core/html/structebisu__clock__t.html">ebisu_clock_t</a>* clock);</div>
+<div class="line"><a id="l01128" name="l01128"></a><span class="lineno"> 1128</span></div>
+<div class="line"><a id="l01139" name="l01139"></a><span class="lineno"> 1139</span><a class="code hl_enumerationRef" href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a> tio_updater_get_sock_error(<a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater, <span class="keywordtype">long</span>* out_detail);</div>
+<div class="line"><a id="l01140" name="l01140"></a><span class="lineno"> 1140</span></div>
+<div class="line"><a id="l01165" name="l01165"></a><span class="lineno"> 1165</span>tio_code_t tio_updater_start(</div>
+<div class="line"><a id="l01166" name="l01166"></a><span class="lineno"> 1166</span>        <a class="code hl_struct" href="structtio__updater__t.html">tio_updater_t</a>* updater,</div>
+<div class="line"><a id="l01167" name="l01167"></a><span class="lineno"> 1167</span>        <span class="keyword">const</span> tio_author_t* author,</div>
+<div class="line"><a id="l01168" name="l01168"></a><span class="lineno"> 1168</span>        TIO_CB_SIZE cb_state_size,</div>
+<div class="line"><a id="l01169" name="l01169"></a><span class="lineno"> 1169</span>        <span class="keywordtype">void</span>* state_size_data,</div>
+<div class="line"><a id="l01170" name="l01170"></a><span class="lineno"> 1170</span>        TIO_CB_READ cb_read_state,</div>
+<div class="line"><a id="l01171" name="l01171"></a><span class="lineno"> 1171</span>        <span class="keywordtype">void</span>* read_state_data);</div>
+<div class="line"><a id="l01172" name="l01172"></a><span class="lineno"> 1172</span> </div>
+<div class="line"><a id="l01173" name="l01173"></a><span class="lineno"> 1173</span><span class="preprocessor">#if defined(__GNUC__) || defined(__clang__)</span></div>
+<div class="line"><a id="l01174" name="l01174"></a><span class="lineno"> 1174</span><span class="preprocessor">#pragma GCC visibility pop</span></div>
+<div class="line"><a id="l01175" name="l01175"></a><span class="lineno"> 1175</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l01176" name="l01176"></a><span class="lineno"> 1176</span> </div>
+<div class="line"><a id="l01177" name="l01177"></a><span class="lineno"> 1177</span><span class="preprocessor">#ifdef __cplusplus</span></div>
+<div class="line"><a id="l01178" name="l01178"></a><span class="lineno"> 1178</span>}</div>
+<div class="line"><a id="l01179" name="l01179"></a><span class="lineno"> 1179</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l01180" name="l01180"></a><span class="lineno"> 1180</span> </div>
+<div class="line"><a id="l01181" name="l01181"></a><span class="lineno"> 1181</span><span class="preprocessor">#endif</span></div>
 <div class="ttc" id="aebisu__socket_8h_html_a19f16391089f04ceb79936a6ecc26963"><div class="ttname"><a href="../../core/html/ebisu__socket_8h.html#a19f16391089f04ceb79936a6ecc26963">ebisu_sock_error_t</a></div><div class="ttdeci">ebisu_sock_error_t</div></div>
 <div class="ttc" id="ajkii_8h_html"><div class="ttname"><a href="../../jkii/html/jkii_8h.html">jkii.h</a></div></div>
 <div class="ttc" id="akii_8h_html"><div class="ttname"><a href="../../kii/html/kii_8h.html">kii.h</a></div></div>
