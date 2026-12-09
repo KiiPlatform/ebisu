@@ -130,7 +130,8 @@ endforeach()
 option(EBISU_WERROR "Treat compiler warnings as errors" ON)
 
 # For devices short of flash. The libraries are compiled for size, -Os, with
-# each function and each object in a section of its own, so that a link with
+# each function and each object in a section of its own (each function only,
+# with GCC for Windows: see ebisu_configure_target), so that a link with
 # --gc-sections leaves out whatever nothing uses. The shared libraries are
 # linked so here; a program linking the static ones has to pass it to its own
 # link. The static libraries are also built without position-independent code,
@@ -194,7 +195,16 @@ function(ebisu_configure_target tgt)
     # After the build type's flags, so that -Os is the optimization that
     # counts whatever the build type.
     target_compile_options(${tgt} PRIVATE
-      "$<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-Os;-ffunction-sections;-fdata-sections>")
+      "$<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-Os;-ffunction-sections>")
+    # Each object in a section of its own too, but not with GCC for Windows
+    # (mingw-w64). There it names the section of a zero-initialized object
+    # .data$<name>, not .bss$<name> as Clang does, and the linker puts it in
+    # .data: its zeros are then stored in the executable, rather than
+    # allocated when it loads.
+    if(NOT (MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU"))
+      target_compile_options(${tgt} PRIVATE
+        "$<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-fdata-sections>")
+    endif()
     get_target_property(type ${tgt} TYPE)
     if(type STREQUAL "SHARED_LIBRARY")
       if(APPLE)
