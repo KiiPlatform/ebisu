@@ -298,7 +298,10 @@ installed copy, as CI does.
 
 For a device short of flash, `-DEBISU_MIN_SIZE=ON` compiles the libraries with
 `-Os`, and each function and object in a section of its own, so that a link with
-`--gc-sections` leaves out what nothing uses. The shared libraries are linked so.
+`--gc-sections` leaves out what nothing uses. With GCC for Windows (mingw-w64),
+each function only: there a zero-initialized object in a section of its own
+goes to `.data`, its zeros stored in the executable, where `.bss` allocates them
+when it loads. The shared libraries are linked so.
 A program linking the static libraries has to pass it to its own link, as most
 embedded builds already do. The static libraries are also built without
 position-independent code, unless `-DCMAKE_POSITION_INDEPENDENT_CODE=ON` asks
