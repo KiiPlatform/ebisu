@@ -9,6 +9,8 @@
 #include <mbedtls/version.h>
 #elif defined(EBISU_PLATFORM_TLS_POLARSSL)
 #include <polarssl/version.h>
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR) && defined(CONFIG_MBEDTLS)
+#include <mbedtls/version.h>
 #endif
 
 ebisu_socket_t* ebisu_platform_tcp_socket_init(ebisu_platform_tcp_socket_t* sock,
@@ -20,6 +22,8 @@ ebisu_socket_t* ebisu_platform_tcp_socket_init(ebisu_platform_tcp_socket_t* sock
     bool taken = ebisu_win32_tcp_socket_init_options(sock, options);
 #elif defined(EBISU_PLATFORM_TCP_LWIP)
     bool taken = ebisu_lwip_tcp_socket_init_options(sock, options);
+#elif defined(EBISU_PLATFORM_TCP_ZEPHYR)
+    bool taken = ebisu_zephyr_tcp_socket_init_options(sock, options);
 #else
     bool taken = ebisu_freertos_tcp_socket_init_options(sock, options);
 #endif
@@ -40,6 +44,9 @@ bool ebisu_platform_tls_init(ebisu_platform_tls_t* tls, const ebisu_tls_options_
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
     int error = 0;
     bool done = ebisu_mbedtls_tls_init_options(tls, options, &error);
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+    int error = 0;
+    bool done = ebisu_zephyr_tls_init_options(tls, options, &error);
 #else
     int error = 0;
     bool done = ebisu_polarssl_tls_init_options(tls, options, &error);
@@ -59,6 +66,8 @@ void ebisu_platform_tls_free(ebisu_platform_tls_t* tls)
     (void)tls;
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
     ebisu_mbedtls_tls_free(tls);
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+    ebisu_zephyr_tls_free(tls);
 #else
     ebisu_polarssl_tls_free(tls);
 #endif
@@ -71,6 +80,8 @@ ebisu_socket_t* ebisu_platform_tls_socket_init(ebisu_platform_tls_socket_t* sock
     bool taken = ebisu_openssl_socket_init_options(&sock->tls, tls, options);
 #elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
     bool taken = ebisu_schannel_socket_init_options(&sock->tls, tls, options);
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+    bool taken = ebisu_zephyr_tls_socket_init_options(&sock->tls, tls, options);
 #else
     /* The socket under it takes the timeouts, the TCP options and the TCP
        stage of the setup; the TLS socket, the logger and the TLS stage. */
@@ -94,6 +105,8 @@ const char* ebisu_platform_tls_socket_get_protocol(const ebisu_platform_tls_sock
     return ebisu_schannel_socket_get_protocol(&sock->tls);
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
     return ebisu_mbedtls_socket_get_protocol(&sock->tls);
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+    return ebisu_zephyr_tls_socket_get_protocol(&sock->tls);
 #else
     return ebisu_polarssl_socket_get_protocol(&sock->tls);
 #endif
@@ -107,6 +120,8 @@ const char* ebisu_platform_tls_socket_get_cipher(const ebisu_platform_tls_socket
     return ebisu_schannel_socket_get_cipher(&sock->tls);
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
     return ebisu_mbedtls_socket_get_cipher(&sock->tls);
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+    return ebisu_zephyr_tls_socket_get_cipher(&sock->tls);
 #else
     return ebisu_polarssl_socket_get_cipher(&sock->tls);
 #endif
@@ -120,6 +135,12 @@ const char* ebisu_platform_tls_library_compiled(void)
     return "Schannel";
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
     return MBEDTLS_VERSION_STRING_FULL;
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+#if defined(CONFIG_MBEDTLS)
+    return "Zephyr TLS sockets, " MBEDTLS_VERSION_STRING_FULL;
+#else
+    return "Zephyr TLS sockets";
+#endif
 #else
     return POLARSSL_VERSION_STRING_FULL;
 #endif
@@ -135,6 +156,9 @@ const char* ebisu_platform_tls_library_running(void)
 #endif
 #elif defined(EBISU_PLATFORM_TLS_SCHANNEL)
     return "Schannel";
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+    /* Built with Zephyr: the one compiled against. */
+    return ebisu_platform_tls_library_compiled();
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
 #if !defined(MBEDTLS_VERSION_C)
     return MBEDTLS_VERSION_STRING_FULL;

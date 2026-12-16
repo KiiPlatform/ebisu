@@ -1161,6 +1161,214 @@ jobs:
           DEFAULT_SITE: ${{ secrets.DEFAULT_SITE }}
         run: python3 ../../tests/samples/qemu_sample.py freertos live build-live/ebisu_freertos_sample.elf "$RUNNER_TEMP/live.json"
 
+  # The Zephyr sample, on ebisu's Zephyr module: Zephyr's TLS sockets, HTTP
+  # client and MQTT library, over its mbedTLS, built for the qemu_x86 board, an
+  # x86 with an e1000 Ethernet controller, with Zephyr 3.7, the oldest the
+  # module is for; 4.2, the first whose TLS sockets take a verify callback;
+  # 4.3, the last with mbedTLS 3.6; and 4.5, the latest; each with the SDK it
+  # wants, and its warnings errors, and run in QEMU, whose user-mode networking reaches the
+  # internet: with the secrets, against the live application, as the ESP32
+  # sample; and the port's MQTT client against a Mosquitto broker of the run's
+  # own, as the broker job's. From 4.2 on, the sample, built with its clock's
+  # floor in 2040, has to refuse Kii Cloud's certificate as expired; Zephyr
+  # 3.7's TLS sockets can't hand ebisu the certificate to check at the clock's
+  # time, so its sample takes the time of day from SNTP, and, without, has to
+  # be refused every connection. Up to 4.4, Zephyr runs in the QEMU of SDK 0.16, 7.0: its e1000
+  # driver takes a frame received only for the receiver's overrun, up to 4.2,
+  # and has broadcast frames refused, up to 4.4, and gets no address from DHCP
+  # in later QEMUs, Ubuntu's or SDK 0.17's. See tio/zephyr-sample/README.md,
+  # tests/zephyr_broker_test and tests/samples/qemu_sample.py.
+  zephyr:
+    name: zephyr sample (Zephyr ${{ matrix.zephyr }}, QEMU)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Zephyr at its tag's commit, and the SDK's archives, each checked
+        # against the SHA-256 of the release's sha256.sum. The modules are
+        # at the commits Zephyr's west.yml names. qemu, where there is one,
+        # is the SDK whose host tools' QEMU runs it, and Ubuntu's otherwise.
+        include:
+          - zephyr: 3.7.2
+            commit: bbbf8b30094dacd0d6830946ba206bcec8af6b0c
+            sdk: 0.16.9
+            sdk_sha256: b433f19b334cd15f4d7696a958dda214a7737cf41432900d076adce4253782a5
+            toolchain: toolchain_linux-x86_64_x86_64-zephyr-elf.tar.xz
+            toolchain_sha256: b6b12aaf7c9c406f187e664ede02299501ebe9159341a039c54b48dca7c817ad
+            qemu: 0.16.9
+            qemu_sha256: a8a13370b0d9dc19f5f6e9bf4df77539e46c358ad323d72072fae4e2b2de3d02
+            refused: false
+            sntp: true
+          - zephyr: 4.2.2
+            commit: dbb536326e611dc8e97cc6a322d379ba9cac1ab7
+            sdk: 0.17.4
+            sdk_sha256: a7258bf50c892c4669712b2aacdfcd5e303245bcf36cb458a296039a664594f5
+            toolchain: toolchain_linux-x86_64_x86_64-zephyr-elf.tar.xz
+            toolchain_sha256: 035f99f3f2f635fe2ea01ec133f550d7f7ea47409547a9013cc6750aa765eb37
+            qemu: 0.16.9
+            qemu_sha256: a8a13370b0d9dc19f5f6e9bf4df77539e46c358ad323d72072fae4e2b2de3d02
+            refused: true
+          - zephyr: 4.3.2
+            commit: 28af05ca658cbacf745fd5b099566311c58ccb1d
+            sdk: 0.17.4
+            sdk_sha256: a7258bf50c892c4669712b2aacdfcd5e303245bcf36cb458a296039a664594f5
+            toolchain: toolchain_linux-x86_64_x86_64-zephyr-elf.tar.xz
+            toolchain_sha256: 035f99f3f2f635fe2ea01ec133f550d7f7ea47409547a9013cc6750aa765eb37
+            qemu: 0.16.9
+            qemu_sha256: a8a13370b0d9dc19f5f6e9bf4df77539e46c358ad323d72072fae4e2b2de3d02
+            refused: true
+          - zephyr: 4.5.0
+            commit: 41d10b59730406bbab4ca9f1fbbe9e96aafb4966
+            sdk: 1.0.1
+            sdk_sha256: ca9bc0ff66fafca1dac9d592a36d953cf16d096a9d09b1c0357f021cf9f6a7eb
+            toolchain: toolchain_gnu_linux-x86_64_x86_64-zephyr-elf.tar.xz
+            toolchain_sha256: 960fd8d8690ce130b141736e494a7bae7da1f96956f8da405de66429670b62e9
+            refused: true
+    timeout-minutes: 40
+    # As in the esp32 job.
+    env:
+      LIVE: ${{ secrets.CLIENT_ID != '' }}
+      ZEPHYR_TOOLCHAIN_VARIANT: zephyr
+      SAMPLE: ${{ github.workspace }}/tio/zephyr-sample
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # For git describe, which ebisu_version.h takes the version from.
+          fetch-depth: 0
+      - name: Setup build env
+        uses: ./.github/actions/apt-install
+        with:
+          packages: cmake ninja-build gperf device-tree-compiler python3-venv xz-utils file qemu-system-x86
+          options: --no-install-recommends
+      - name: Keep Zephyr and its SDK in the home directory
+        run: |
+          echo "ZEPHYR_WS=$HOME/zephyr-${{ matrix.zephyr }}" >> "$GITHUB_ENV"
+          echo "ZEPHYR_SDK_INSTALL_DIR=$HOME/zephyr-sdk-${{ matrix.sdk }}" >> "$GITHUB_ENV"
+      # Zephyr, with the only modules the sample takes, mbedTLS's, the SDK's
+      # toolchain for x86, and the QEMU it runs in, kept from an earlier run.
+      - name: Restore Zephyr and its SDK
+        id: zephyr-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.ZEPHYR_WS }}
+            ${{ env.ZEPHYR_SDK_INSTALL_DIR }}
+          key: zephyr-${{ matrix.zephyr }}-${{ matrix.commit }}-sdk-${{ matrix.sdk }}-qemu-${{ matrix.qemu || 'ubuntu' }}
+      - name: Install west
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install -q west==1.5.0
+      - name: Fetch Zephyr and its SDK
+        if: steps.zephyr-cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$ZEPHYR_WS/zephyr"
+          git -C "$ZEPHYR_WS/zephyr" fetch -q --depth 1 https://github.com/zephyrproject-rtos/zephyr "${{ matrix.commit }}"
+          git -C "$ZEPHYR_WS/zephyr" checkout -q FETCH_HEAD
+          cd "$ZEPHYR_WS"
+          west init -l zephyr
+          west config manifest.project-filter -- '-.*,+mbedtls,+tf-psa-crypto,+tf-psa-crypto-drivers'
+          west update --narrow -o=--depth=1
+          fetch() { # <SDK version> <archive> <SHA-256>
+            wget -q "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v$1/$2"
+            echo "$3  $2" | sha256sum -c --quiet -
+          }
+          cd "$RUNNER_TEMP"
+          fetch "${{ matrix.sdk }}" "zephyr-sdk-${{ matrix.sdk }}_linux-x86_64_minimal.tar.xz" "${{ matrix.sdk_sha256 }}"
+          tar xf "zephyr-sdk-${{ matrix.sdk }}_linux-x86_64_minimal.tar.xz" -C "$HOME"
+          cd "$ZEPHYR_SDK_INSTALL_DIR"
+          fetch "${{ matrix.sdk }}" "${{ matrix.toolchain }}" "${{ matrix.toolchain_sha256 }}"
+          tar xf "${{ matrix.toolchain }}" && rm "${{ matrix.toolchain }}"
+          # SDK 1.0 looks for its GNU toolchains under gnu/, and 0.x where they are.
+          case "${{ matrix.sdk }}" in
+            0.*) ;;
+            *) mkdir -p gnu && mv x86_64-zephyr-elf gnu/ ;;
+          esac
+          if [ -n "${{ matrix.qemu }}" ]; then
+            cd "$RUNNER_TEMP"
+            fetch "${{ matrix.qemu }}" hosttools_linux-x86_64.tar.xz "${{ matrix.qemu_sha256 }}"
+            tar xf hosttools_linux-x86_64.tar.xz && rm hosttools_linux-x86_64.tar.xz
+            installer=$(ls zephyr-sdk-x86_64-hosttools-standalone-*.sh)
+            "./$installer" -y -d "$ZEPHYR_WS/hosttools"
+            rm "$installer"
+          fi
+      - name: Run the SDK's QEMU
+        if: matrix.qemu
+        run: echo "$ZEPHYR_WS/hosttools/sysroots/x86_64-pokysdk-linux/usr/bin" >> "$GITHUB_PATH"
+      - name: Install Zephyr's Python packages
+        run: |
+          pip install -q -r "$ZEPHYR_WS/zephyr/scripts/requirements-base.txt"
+          echo "ZEPHYR_BASE=$ZEPHYR_WS/zephyr" >> "$GITHUB_ENV"
+      - name: build
+        working-directory: ${{ env.ZEPHYR_WS }}
+        run: west build -b qemu_x86 -d "$SAMPLE/build" "$SAMPLE" -- -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+      # The port's MQTT client against the broker job's Mosquitto broker, over
+      # TLS and plain TCP, in QEMU, built under with_broker.py, which says where the broker
+      # is: see tests/zephyr_broker_test. It needs no secrets.
+      - name: broker test (QEMU, Mosquitto 2.1)
+        working-directory: ${{ env.ZEPHYR_WS }}
+        run: |
+          "$GITHUB_WORKSPACE/tests/broker_test/with_broker.py" "$GITHUB_WORKSPACE/tests/zephyr_broker_test/run.sh" \
+              "$RUNNER_TEMP/broker-test" -DCONFIG_COMPILER_WARNINGS_AS_ERRORS=y
+      # Zephyr 3.7's sample takes the time of day from SNTP, at which its
+      # mbedTLS checks the certificates' dates: without, the port has to
+      # refuse to connect, the dates being uncheckable; and a time earlier
+      # than the clock's floor, which could make an expired certificate valid
+      # again, has to be ignored.
+      - name: build without a time of day
+        if: matrix.sntp
+        working-directory: ${{ env.ZEPHYR_WS }}
+        run: |
+          echo "CONFIG_EBISU_SAMPLE_SNTP=n" > "$RUNNER_TEMP/unchecked.conf"
+          west build -b qemu_x86 -d "$SAMPLE/build-unchecked" "$SAMPLE" -- -DEXTRA_CONF_FILE="$RUNNER_TEMP/unchecked.conf"
+      - name: dates uncheckable, refused (QEMU)
+        if: matrix.sntp
+        run: python3 tests/samples/qemu_sample.py zephyr unchecked "$SAMPLE/build-unchecked/zephyr/zephyr.elf"
+      - name: build with the clock's floor in 2040, after SNTP's time
+        if: matrix.sntp
+        working-directory: ${{ env.ZEPHYR_WS }}
+        run: |
+          echo "CONFIG_EBISU_SAMPLE_CLOCK_FLOOR=2208988800" > "$RUNNER_TEMP/early.conf"
+          west build -b qemu_x86 -d "$SAMPLE/build-early" "$SAMPLE" -- -DEXTRA_CONF_FILE="$RUNNER_TEMP/early.conf"
+      - name: SNTP's time before the floor, ignored (QEMU)
+        if: matrix.sntp
+        run: python3 tests/samples/qemu_sample.py zephyr early-time "$SAMPLE/build-early/zephyr/zephyr.elf"
+      - name: build with the clock's floor in 2040
+        if: matrix.refused
+        working-directory: ${{ env.ZEPHYR_WS }}
+        run: |
+          echo "CONFIG_EBISU_SAMPLE_CLOCK_FLOOR=2208988800" > "$RUNNER_TEMP/refused.conf"
+          west build -b qemu_x86 -d "$SAMPLE/build-refused" "$SAMPLE" -- -DEXTRA_CONF_FILE="$RUNNER_TEMP/refused.conf"
+      - name: certificate refused (QEMU)
+        if: matrix.refused
+        run: python3 tests/samples/qemu_sample.py zephyr refused "$SAMPLE/build-refused/zephyr/zephyr.elf"
+      # The thing's settings, its password included, go into the runner's
+      # temporary directory, and the firmware into the build tree, neither of
+      # which is uploaded.
+      - name: build against the live application
+        if: env.LIVE == 'true'
+        working-directory: ${{ env.ZEPHYR_WS }}
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          DEFAULT_SITE: ${{ secrets.DEFAULT_SITE }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/tests/samples/qemu_sample.py" zephyr live-config "$RUNNER_TEMP/live.conf" "$RUNNER_TEMP/live.json"
+          west build -b qemu_x86 -d "$SAMPLE/build-live" "$SAMPLE" -- -DEXTRA_CONF_FILE="$RUNNER_TEMP/live.conf"
+      - name: live (QEMU)
+        if: env.LIVE == 'true'
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          DEFAULT_SITE: ${{ secrets.DEFAULT_SITE }}
+        run: python3 tests/samples/qemu_sample.py zephyr live "$SAMPLE/build-live/zephyr/zephyr.elf" "$RUNNER_TEMP/live.json"
+
   # The AmebaZ2 sample, built into a firmware image with Realtek's AmebaZ2 SDK,
   # at a commit of its own, as the SDK builds its example: with its toolchain,
   # FreeRTOS, lwIP and mbedTLS, which ebisu's ports take as the SDK configures

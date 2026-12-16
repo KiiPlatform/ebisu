@@ -1,0 +1,116 @@
+# ebisu as a Zephyr module: see zephyr/CMakeLists.txt. The options shared with
+# ebisu's ESP-IDF component are the root Kconfig's, under the same names.
+
+config EBISU
+	bool "ebisu, Kii Cloud's SDK for things"
+	depends on NETWORKING && NET_SOCKETS
+	imply NET_CONTEXT_RCVTIMEO
+	imply NET_CONTEXT_SNDTIMEO
+	help
+	  core, jkii, kii and tio, and ebisu's ports to Zephyr: the system,
+	  locks, a logger, sockets of plain TCP and of Zephyr's TLS sockets,
+	  and the name servers, in ebisu_zephyr.h; and, as picked below, khc
+	  and kmqtt, ebisu's HTTP and MQTT clients, the HTTP and MQTT clients
+	  over Zephyr's, and the mbedTLS port over Zephyr's mbedTLS.
+
+if EBISU
+
+config EBISU_KHC
+	bool "khc, ebisu's HTTP client"
+	default y
+	help
+	  kii and tio send their requests through an ebisu_http_t: khc's, over
+	  a socket of the platform's, or ebisu_zephyr_http_t, over Zephyr's
+	  HTTP client.
+
+config EBISU_KMQTT
+	bool "kmqtt, ebisu's MQTT client"
+	default y
+	help
+	  kii's push task connects to the broker through an ebisu_mqtt_t:
+	  kmqtt's, over a socket of the platform's, or ebisu_zephyr_mqtt_t,
+	  over Zephyr's MQTT library.
+
+config EBISU_ZEPHYR_HTTP
+	bool "An HTTP client over Zephyr's, ebisu_zephyr_http.h"
+	default y if HTTP_CLIENT
+	depends on HTTP_CLIENT
+	help
+	  ebisu_zephyr_http_t, an ebisu_http_t over Zephyr's HTTP client, over
+	  Zephyr's sockets, TLS ones for HTTPS.
+
+config EBISU_ZEPHYR_MQTT
+	bool "An MQTT client over Zephyr's MQTT library, ebisu_zephyr_mqtt.h"
+	default y if MQTT_LIB
+	depends on MQTT_LIB
+	select MQTT_LIB_CUSTOM_TRANSPORT
+	help
+	  ebisu_zephyr_mqtt_t, an ebisu_mqtt_t over Zephyr's MQTT library, over
+	  the port's connections, plain or of Zephyr's TLS sockets. It is the
+	  MQTT library's custom transport, which an application then has no
+	  other of.
+
+config EBISU_MBEDTLS
+	bool "The mbedTLS port, over Zephyr's mbedTLS"
+	depends on MBEDTLS
+	help
+	  ebisu_mbedtls.h's socket, TLS over another socket of the platform's,
+	  ebisu_zephyr_tcp_socket_t, in place of Zephyr's TLS sockets, for khc
+	  and kmqtt: with the mbedTLS port's own checks of the server's
+	  certificate at a clock's time, its pins and its session resumption,
+	  on any Zephyr, which Zephyr's TLS sockets have only from 4.2 on.
+
+config EBISU_ZEPHYR_TLS_OFFLOAD_CHECKS_DATES
+	bool "Offloaded TLS checks the certificates' dates"
+	depends on NET_SOCKETS_OFFLOAD
+	help
+	  Says that the TLS a modem does, offloaded, checks the server's
+	  certificate's dates itself. Without a clock or
+	  CONFIG_MBEDTLS_HAVE_TIME_DATE, ebisu's port refuses a connection that
+	  checks the certificate, its dates being uncheckable; with this, it
+	  connects. It is the build's: Zephyr's own TLS sockets, if the build
+	  has them too, are taken to check the dates as well. Set it only if
+	  the modem's TLS does.
+
+choice EBISU_PLATFORM_TLS
+	prompt "The TLS of the platform's sockets, ebisu_platform_socket.h"
+	default EBISU_PLATFORM_TLS_ZEPHYR if NET_SOCKETS_SOCKOPT_TLS
+	default EBISU_PLATFORM_TLS_MBEDTLS if EBISU_MBEDTLS
+	default EBISU_PLATFORM_TLS_NONE
+
+config EBISU_PLATFORM_TLS_ZEPHYR
+	bool "Zephyr's TLS sockets"
+	depends on NET_SOCKETS_SOCKOPT_TLS
+
+config EBISU_PLATFORM_TLS_MBEDTLS
+	bool "The mbedTLS port"
+	depends on EBISU_MBEDTLS
+
+config EBISU_PLATFORM_TLS_NONE
+	bool "None: plain TCP only"
+
+endchoice
+
+config EBISU_ZEPHYR_TLS_SEC_TAG
+	int "The first security tag of the CA certificates the TLS options add"
+	default 1162760533
+	help
+	  ebisu_zephyr_tls_init_options() adds the CA certificates it is given
+	  to Zephyr's credentials, under the first security tag from this one
+	  on that has none. The default spells "EBSU".
+
+config EBISU_ZEPHYR_LOG_LINE
+	int "The longest message ebisu_zephyr_logger() logs, in bytes"
+	default 160
+	range 32 1024
+	help
+	  A message is formatted on the stack of the thread that logs it, and
+	  cut to this length.
+
+module = EBISU
+module-str = ebisu
+source "subsys/logging/Kconfig.template.log_config"
+
+rsource "../Kconfig"
+
+endif # EBISU

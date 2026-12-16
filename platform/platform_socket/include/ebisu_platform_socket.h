@@ -9,7 +9,8 @@
  * here is the port's, or holds it, and its storage is the caller's. Macros say
  * what the ports take of the options, for code that asks only that: with
  * lwIP, they read its options, from its headers, which the build gives this
- * header's users as lwIP's own targets take them.
+ * header's users as lwIP's own targets take them, and with Zephyr, its
+ * Kconfig's.
  */
 #ifndef EBISU_PLATFORM_SOCKET_H
 #define EBISU_PLATFORM_SOCKET_H
@@ -31,6 +32,8 @@
 #include <lwip/opt.h>
 #elif defined(EBISU_PLATFORM_TCP_FREERTOS_TCP)
 #include <ebisu_freertos_tcp.h>
+#elif defined(EBISU_PLATFORM_TCP_ZEPHYR)
+#include <ebisu_zephyr.h>
 #else
 #error "ebisu_platform_socket_ports.h names no TCP port."
 #endif
@@ -43,6 +46,8 @@
 #include <ebisu_mbedtls.h>
 #elif defined(EBISU_PLATFORM_TLS_POLARSSL)
 #include <ebisu_polarssl.h>
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+#include <ebisu_zephyr.h>
 #elif !defined(EBISU_PLATFORM_TLS_NONE)
 #error "ebisu_platform_socket_ports.h names no TLS port, nor none."
 #endif
@@ -64,6 +69,8 @@ typedef ebisu_posix_tcp_socket_t ebisu_platform_tcp_socket_t;
 typedef ebisu_win32_tcp_socket_t ebisu_platform_tcp_socket_t;
 #elif defined(EBISU_PLATFORM_TCP_LWIP)
 typedef ebisu_lwip_tcp_socket_t ebisu_platform_tcp_socket_t;
+#elif defined(EBISU_PLATFORM_TCP_ZEPHYR)
+typedef ebisu_zephyr_tcp_socket_t ebisu_platform_tcp_socket_t;
 #else
 typedef ebisu_freertos_tcp_socket_t ebisu_platform_tcp_socket_t;
 #endif
@@ -71,8 +78,8 @@ typedef ebisu_freertos_tcp_socket_t ebisu_platform_tcp_socket_t;
 /**
  * \brief Whether the TCP port takes keepalive's options: 1, or 0 where its
  * init call refuses them, as FreeRTOS-Plus-TCP's, whose keepalive is
- * FreeRTOSIPConfig.h's, lwIP's without LWIP_TCP_KEEPALIVE, and a system's
- * without TCP_KEEPIDLE.
+ * FreeRTOSIPConfig.h's, lwIP's without LWIP_TCP_KEEPALIVE, Zephyr's own stack
+ * without CONFIG_NET_TCP_KEEPALIVE, and a system's without TCP_KEEPIDLE.
  */
 #if defined(EBISU_PLATFORM_TCP_POSIX)
 #if defined(TCP_KEEPIDLE) || defined(TCP_KEEPALIVE)
@@ -84,6 +91,12 @@ typedef ebisu_freertos_tcp_socket_t ebisu_platform_tcp_socket_t;
 #define EBISU_PLATFORM_TCP_KEEPALIVE 1
 #elif defined(EBISU_PLATFORM_TCP_LWIP)
 #define EBISU_PLATFORM_TCP_KEEPALIVE LWIP_TCP_KEEPALIVE
+#elif defined(EBISU_PLATFORM_TCP_ZEPHYR)
+#if defined(CONFIG_NET_NATIVE_TCP) && !defined(CONFIG_NET_TCP_KEEPALIVE)
+#define EBISU_PLATFORM_TCP_KEEPALIVE 0
+#else
+#define EBISU_PLATFORM_TCP_KEEPALIVE 1
+#endif
 #else
 #define EBISU_PLATFORM_TCP_KEEPALIVE 0
 #endif
@@ -110,6 +123,8 @@ typedef ebisu_openssl_tls_t ebisu_platform_tls_t;
 typedef ebisu_schannel_tls_t ebisu_platform_tls_t;
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
 typedef ebisu_mbedtls_tls_t ebisu_platform_tls_t;
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+typedef ebisu_zephyr_tls_t ebisu_platform_tls_t;
 #else
 typedef ebisu_polarssl_tls_t ebisu_platform_tls_t;
 #endif
@@ -119,7 +134,8 @@ typedef ebisu_polarssl_tls_t ebisu_platform_tls_t;
  *
  * tls is the TLS port's socket, for its calls of its own, such as
  * ebisu_openssl_socket_get_cipher(). Over the mbedTLS and PolarSSL ports,
- * which go over another socket, tcp is that socket, the TCP port's.
+ * which go over another socket, tcp is that socket, the TCP port's. Zephyr's
+ * TLS sockets are TLS and TCP in one.
  */
 typedef struct ebisu_platform_tls_socket_t {
 #if defined(EBISU_PLATFORM_TLS_OPENSSL)
@@ -129,6 +145,8 @@ typedef struct ebisu_platform_tls_socket_t {
 #elif defined(EBISU_PLATFORM_TLS_MBEDTLS)
     ebisu_mbedtls_socket_t tls; /**< \brief The TLS port's socket. */
     ebisu_platform_tcp_socket_t tcp; /**< \brief The socket under it. */
+#elif defined(EBISU_PLATFORM_TLS_ZEPHYR)
+    ebisu_zephyr_tls_socket_t tls; /**< \brief The TLS port's socket. */
 #else
     ebisu_polarssl_socket_t tls; /**< \brief The TLS port's socket. */
     ebisu_platform_tcp_socket_t tcp; /**< \brief The socket under it. */
@@ -138,7 +156,7 @@ typedef struct ebisu_platform_tls_socket_t {
 /**
  * \brief Whether the TLS port has the system's CA certificates, which a
  * configuration whose options give none checks against: OpenSSL's and
- * Schannel's, 1; mbedTLS's and PolarSSL's, 0.
+ * Schannel's, 1; mbedTLS's, PolarSSL's and Zephyr's, 0.
  */
 #if defined(EBISU_PLATFORM_TLS_OPENSSL) || defined(EBISU_PLATFORM_TLS_SCHANNEL)
 #define EBISU_PLATFORM_TLS_CA_SYSTEM 1
@@ -156,7 +174,7 @@ typedef struct ebisu_platform_tls_socket_t {
 
 /** \brief Whether the TLS port takes a file of CA certificates, the options'
  * ca_file: OpenSSL's, and mbedTLS's and PolarSSL's built with their FS_IO, 1;
- * Schannel's, 0. */
+ * Schannel's and Zephyr's, 0. */
 #if defined(EBISU_PLATFORM_TLS_OPENSSL) || \
     (defined(EBISU_PLATFORM_TLS_MBEDTLS) && defined(MBEDTLS_FS_IO)) || \
     (defined(EBISU_PLATFORM_TLS_POLARSSL) && defined(POLARSSL_FS_IO))
@@ -166,9 +184,9 @@ typedef struct ebisu_platform_tls_socket_t {
 #endif
 
 /** \brief Whether the TLS port takes the options' resumption other than the
- * default: OpenSSL's, and mbedTLS's and PolarSSL's built with
+ * default: OpenSSL's, Zephyr's, and mbedTLS's and PolarSSL's built with
  * EBISU_TLS_RESUME, 1; Schannel's, whose session cache is Windows', 0. */
-#if defined(EBISU_PLATFORM_TLS_OPENSSL) || \
+#if defined(EBISU_PLATFORM_TLS_OPENSSL) || defined(EBISU_PLATFORM_TLS_ZEPHYR) || \
     (!defined(EBISU_PLATFORM_TLS_SCHANNEL) && defined(EBISU_TLS_RESUME))
 #define EBISU_PLATFORM_TLS_RESUMPTION 1
 #else
@@ -180,7 +198,8 @@ typedef struct ebisu_platform_tls_socket_t {
  * as the library's headers say it: OPENSSL_VERSION_TEXT, such as
  * "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as
  * "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as
- * "PolarSSL 1.3.8". Schannel's is "Schannel".
+ * "PolarSSL 1.3.8". Schannel's is "Schannel"; Zephyr's TLS sockets', "Zephyr
+ * TLS sockets", and the mbedTLS under them, if any.
  *
  * \return The library, a string that lasts.
  */

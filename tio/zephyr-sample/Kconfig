@@ -1,0 +1,104 @@
+# The sample's options, as the ESP32 sample's: see
+# ../esp32-sample/main/Kconfig.projbuild.
+menu "ebisu sample"
+
+config EBISU_SAMPLE_APP_ID
+	string "Kii application ID"
+	default "fj9xy2fsp0ld"
+	help
+	  The ID of the Kii application the thing belongs to.
+
+config EBISU_SAMPLE_APP_HOST
+	string "Kii Cloud host"
+	default "api-jp.kii.com"
+	help
+	  The application's site: api-jp.kii.com, api.kii.com,
+	  api-sg.kii.com or api-cn3.kii.com.
+
+config EBISU_SAMPLE_VENDOR_THING_ID
+	string "Vendor thing ID"
+	default ""
+	help
+	  The thing onboards with this vendor thing ID and the password
+	  below, and is created if it does not exist.
+
+config EBISU_SAMPLE_THING_PASSWORD
+	string "Thing password"
+	default ""
+
+config EBISU_SAMPLE_THING_TYPE
+	string "Thing type"
+	default ""
+	help
+	  Given when onboarding, unless empty.
+
+config EBISU_SAMPLE_FIRMWARE_VERSION
+	string "Firmware version"
+	default ""
+	help
+	  Given when onboarding, unless empty.
+
+config EBISU_SAMPLE_STATE
+	string "State"
+	default "{\"AirconAlias\":{\"PresetTemperature\":20,\"RoomTemperature\":24}}"
+	help
+	  The state the thing uploads, as JSON: its traits' states by alias.
+
+config EBISU_SAMPLE_UPDATE_PERIOD
+	int "Seconds between state uploads"
+	default 60
+
+config EBISU_SAMPLE_CLOCK_FLOOR
+	int "Earliest time, in seconds since the epoch"
+	default 0
+	help
+	  A time the time is known not to be earlier than, if later than
+	  when ebisu's source was committed: a device would save the time
+	  now and then, and set it as the floor when it starts again. 0 for
+	  none. Until a server states the time, a certificate is checked
+	  against the floor, and refused only if it expired before it, from
+	  Zephyr 4.2 on: see src/main.c.
+
+config EBISU_SAMPLE_TASK_STACK_SIZE
+	int "Stack size of ebisu's tasks, in bytes"
+	default 16384
+	help
+	  Each task makes TLS connections, whose handshake, in the task's
+	  thread, takes most of this.
+
+config EBISU_SAMPLE_SNTP
+	bool "Take the time of day from SNTP"
+	depends on $(KERNELVERSION) < 0x4020000
+	default y
+	help
+	  Before Zephyr 4.2, the TLS sockets take no clock: mbedTLS checks
+	  the certificates' dates at the system's time, which the sample
+	  sets from an SNTP server as it starts, and without which ebisu's
+	  port refuses to connect. See src/main.c.
+
+config EBISU_SAMPLE_SNTP_SERVER
+	string "SNTP server"
+	depends on EBISU_SAMPLE_SNTP
+	default "pool.ntp.org"
+	help
+	  A device would take one of its vendor's, as the NTP Pool asks.
+
+endmenu
+
+# What EBISU_SAMPLE_SNTP takes: Zephyr's SNTP client, the POSIX clock it sets,
+# and mbedTLS's dates at that clock's time.
+config SNTP
+	bool
+	default y if EBISU_SAMPLE_SNTP
+
+config POSIX_TIMERS
+	bool
+	default y if EBISU_SAMPLE_SNTP
+
+config MBEDTLS_HAVE_TIME_DATE
+	bool
+	default y if EBISU_SAMPLE_SNTP
+
+rsource "Kconfig.tls"
+
+source "Kconfig.zephyr"
