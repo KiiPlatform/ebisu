@@ -1,0 +1,6 @@
+# ebisu as a Zephyr module: see zephyr/CMakeLists.txt and zephyr/Kconfig, and
+# platform/README.md for how an application takes it.
+name: ebisu
+build:
+  cmake: zephyr
+  kconfig: zephyr/Kconfig

@@ -184,6 +184,43 @@ of the application's own, as the
   `configUSE_NEWLIB_REENTRANT`, but for lwIP 1.4 built without `ERRNO` and
   lwIP 2.0 built with `LWIP_SOCKET_SET_ERRNO` at 0, which set no `errno`: there
   the socket reads each socket's own error, with `SO_ERROR`.
+- **Zephyr** (`ebisu_zephyr.h`, `ebisu_zephyr_http.h`, `ebisu_zephyr_mqtt.h`,
+  in [ebisu's Zephyr module](#zephyr)): `ebisu_zephyr_system_t`, whose tasks
+  are Zephyr threads of the stack size and priority it is initialized with,
+  their stacks from `k_thread_stack_alloc()`, with `CONFIG_DYNAMIC_THREAD`,
+  whose delays are `k_msleep()`, whose monotonic clock is `k_uptime_get()`
+  and whose clock is the one the application sets with
+  `ebisu_zephyr_system_set_clock()`; `ebisu_zephyr_lock_t`, a `k_mutex`;
+  `ebisu_zephyr_logger()`, which writes to Zephyr's logging, as the module
+  `ebisu`; and sockets over Zephyr's: `ebisu_zephyr_tcp_socket_t`, plain TCP,
+  and `ebisu_zephyr_tls_socket_t`, Zephyr's TLS sockets, over its mbedTLS or
+  offloaded to a modem, of the CA certificates an `ebisu_zephyr_tls_t` adds to
+  Zephyr's credentials. Each looks the host up with `zsock_getaddrinfo()` and
+  tries each of its addresses within its connect timeout. From Zephyr 4.2 on,
+  with `CONFIG_NET_SOCKETS_TLS_CERT_VERIFY_CALLBACK`, the TLS sockets hand the
+  port the server's certificate in mbedTLS's verify callback, where it checks
+  the dates at an `ebisu_clock_t`'s time, as the mbedTLS port does, and pins
+  and the verification the options set; without it, they check the chain and
+  the name, and the dates only at the system's time, with
+  `CONFIG_MBEDTLS_HAVE_TIME_DATE`. With neither a clock nor that, a
+  connection that checks the certificate is refused, as the mbedTLS port
+  refuses it, rather than made with the dates unchecked, unless
+  `CONFIG_EBISU_ZEPHYR_TLS_OFFLOAD_CHECKS_DATES` says a modem's offloaded TLS
+  checks them, for the whole build. Their `last_error` says why an operation
+  failed, a certificate refused as the mbedTLS port's does, which also goes to
+  the logger set, if any. `ebisu_zephyr_http_t` is an HTTP client of
+  `ebisu_http_t`, Zephyr's HTTP client, and `ebisu_zephyr_mqtt_t` an MQTT
+  client of `ebisu_mqtt_t`, Zephyr's MQTT library, over the port's sockets,
+  with `CONFIG_MQTT_LIB_CUSTOM_TRANSPORT`, for tio's handler and updater to use
+  in place of khc and kmqtt. `ebisu_zephyr_dns()` has the name servers of
+  Zephyr's resolver for the DNS probe, below. The platform's socket takes the
+  sockets as `EBISU_PLATFORM_TCP` `ZEPHYR` and `EBISU_PLATFORM_TLS` `ZEPHYR`.
+  Needs Zephyr 3.7 or later, with `CONFIG_NET_SOCKETS`,
+  `CONFIG_NET_CONTEXT_RCVTIMEO` and `CONFIG_NET_CONTEXT_SNDTIMEO`.
+  Known limitation on 3.7: a connection the peer refuses can now and then
+  fail as a timeout, after the connect timeout, rather than as refused at
+  once. Zephyr's TCP takes the RST, but `poll()` isn't woken for it. Seen in
+  QEMU, not on 4.2 or later.
 
 - **mbedTLS** (`ebisu_mbedtls.h`, library `ebisu_mbedtls`):
   `ebisu_mbedtls_socket_t`, TLS 1.2 or later, 1.3 where mbedTLS has it, with
@@ -275,7 +312,9 @@ and OpenSSL ports there, the Windows sample the Win32 port and the same
 sockets, of the Win32 and Schannel ports there, and the FreeRTOS sample the
 FreeRTOS, FreeRTOS-Plus-TCP and mbedTLS ports, and the ESP32 sample the
 FreeRTOS port and the platform's sockets, of the lwIP and mbedTLS ports,
-through [ebisu's ESP-IDF component](#esp_idf).
+through [ebisu's ESP-IDF component](#esp_idf), and the Zephyr sample the
+Zephyr port, its HTTP and MQTT clients, through [ebisu's Zephyr
+module](#zephyr).
 
 On FreeRTOS, in the application's `CMakeLists.txt`, as the FreeRTOS sample's:
 
@@ -381,6 +420,29 @@ their dates, so the CA certificates are the application's: the [ESP32
 sample](https://github.com/KiiPlatform/ebisu/blob/master/tio/esp32-sample/README.md)
 embeds them. CI builds that sample with ESP-IDF 5.5 and 6.1, and runs it in
 Espressif's QEMU with each.
+
+<a name="zephyr"></a>
+On Zephyr, from 3.7, ebisu's repository is a Zephyr module,
+[zephyr/module.yml](https://github.com/KiiPlatform/ebisu/blob/master/zephyr/module.yml):
+the libraries, the Zephyr port, and the DNS probe, with `ebisu_zephyr_dns()`,
+built into a Zephyr library with `CONFIG_EBISU`, which needs
+`CONFIG_NETWORKING` and `CONFIG_NET_SOCKETS`. A west manifest takes it as a
+project, or an application's `CMakeLists.txt` adds its directory to
+`ZEPHYR_EXTRA_MODULES` before `find_package(Zephyr)`, as the [Zephyr
+sample](https://github.com/KiiPlatform/ebisu/blob/master/tio/zephyr-sample/README.md)
+does. Its options are under "ebisu" in `west build -t menuconfig`:
+`CONFIG_EBISU_ZEPHYR_HTTP` and `CONFIG_EBISU_ZEPHYR_MQTT`, with Zephyr's HTTP
+client and MQTT library, `CONFIG_EBISU_KHC` and `CONFIG_EBISU_KMQTT` for
+ebisu's own, the platform's socket's TLS, Zephyr's TLS sockets, the mbedTLS
+port over Zephyr's mbedTLS, or none, and its log level. Its threads need
+`CONFIG_DYNAMIC_THREAD` and `CONFIG_DYNAMIC_THREAD_ALLOC`, and a heap for
+them. The sample's Kconfig.tls sets Zephyr's mbedTLS up as Kii Cloud's
+servers need it, under the options' names in mbedTLS 3.6, Zephyr's up to 4.3,
+and in mbedTLS 4, from 4.4 on. CI builds that sample with Zephyr 3.7, 4.2, 4.3
+and 4.5, and runs it in QEMU with each,
+and `ebisu_zephyr_mqtt_t` against the broker tests' Mosquitto broker with
+each, over TLS and plain TCP, in QEMU too: see
+[tests/zephyr_broker_test](https://github.com/KiiPlatform/ebisu/blob/master/tests/zephyr_broker_test/run.sh).
 
 With mbedTLS over the POSIX port's socket, and the CA certificates of the
 application's:

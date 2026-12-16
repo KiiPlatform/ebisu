@@ -15,7 +15,7 @@ The module provides following functionalities
 
 For more details, please refer to [./tio/README.md](./tio/README.md)
 
-Its samples, on Linux, Windows, FreeRTOS in QEMU and several boards, are in
+Its samples, on Linux, Windows, FreeRTOS and Zephyr in QEMU and several boards, are in
 [tio's README](./tio/README.md#samples).
 
 ## kii
@@ -80,8 +80,9 @@ For more details, please refer to [./core/README.md](./core/README.md)
 system each: POSIX threads and OpenSSL on Linux and macOS, the Win32 API and
 Schannel on Windows, FreeRTOS's tasks and mutexes, plain TCP over
 FreeRTOS-Plus-TCP or lwIP, and mbedTLS, or PolarSSL, experimental, over
-another socket, as static libraries to link, and on ESP-IDF a component of
-them. It also has loggers, and a probe of the name servers.
+another socket, as static libraries to link, on ESP-IDF a component of
+them, and on Zephyr a module, with Zephyr's threads, sockets, TLS, HTTP
+client, MQTT library and logging. It also has loggers, and a probe of the name servers.
 
 For more details, please refer to [./platform/README.md](./platform/README.md)
 
@@ -156,6 +157,18 @@ remove it when they end. On Windows itself they won't, and run with
 Mosquitto from its Windows installation, and adds the CA to the machine's root
 store until it ends. That is for a machine of the run's own, and an
 administrator, as CI's msvc job has.
+
+The Zephyr port's MQTT client runs against the same broker, over TLS and over
+the plain TCP listener the broker also has, from Zephyr built for `qemu_x86`
+and run in QEMU, whose user networking reaches the broker at
+10.0.2.2, which its certificate is for too. In a west workspace, with
+`ZEPHYR_BASE` set, and up to Zephyr 4.4 QEMU 7.0 first in `PATH`, as the
+[Zephyr sample's README](tio/zephyr-sample/README.md) says:
+
+```
+cd <west workspace>
+<ebisu>/tests/broker_test/with_broker.py <ebisu>/tests/zephyr_broker_test/run.sh <build dir>
+```
 
 For 32-bit ARM Linux, armv7-a with hardware floating point, the toolchain file
 is `cmake/arm-linux-gnueabihf.cmake`, and the small tests run under qemu-arm.

@@ -6,6 +6,21 @@
       sample has to refuse the certificate as expired, and so never onboard,
       and its socket's last_error has to say so.
 
+  qemu_sample.py <sample> unchecked <image>
+      Built with neither a clock its TLS can take nor a time of day, the
+      sample has to be refused every connection, the certificates' dates
+      being uncheckable, and so never onboard: for zephyr, before 4.2.
+
+  qemu_sample.py <sample> early-time <image>
+      Built with its clock's floor after the time of day SNTP gives, the
+      sample has to ignore that time, which could make an expired certificate
+      valid again, and so have none, and never onboard: for zephyr, before 4.2.
+
+  qemu_sample.py <sample> tests <image>
+      Not the sample, but tests built for its board, which say "TEST FAILED"
+      of each check that fails, and "TESTS PASSED" once all pass: for zephyr,
+      tests/zephyr_broker_test, under tests/broker_test/with_broker.py.
+
   qemu_sample.py <sample> live-config <settings> <run file>
       Writes the settings of a build for the live run: the application's, from
       APP_ID and DEFAULT_SITE, and a thing of the run's own. The run file keeps
@@ -25,6 +40,10 @@ The samples:
             sdkconfig fragment.
   freertos  tio/freertos-sample, in QEMU's MPS2 AN385. The image is the ELF
             file; the settings a CMake script for -C.
+  zephyr    tio/zephyr-sample, built for qemu_x86, in QEMU's q35 with an e1000,
+            as Zephyr's run target has it: for Zephyr 3.7, the QEMU of its
+            SDK, first in PATH. The image is the ELF file; the settings a
+            Kconfig fragment, for EXTRA_CONF_FILE.
 
 The device's console is printed as it comes.
 
@@ -48,7 +67,8 @@ import urllib.request
 TOKEN_LIFETIME_MS = 20 * 60 * 1000
 
 # What the device's console shows when it has crashed.
-CRASH = re.compile(r"Guru Meditation|abort\(\) was called|Backtrace:|stack overflow|assert failed|FATAL:")
+CRASH = re.compile(r"Guru Meditation|abort\(\) was called|Backtrace:|stack overflow|assert failed|FATAL:"
+        r"|ZEPHYR FATAL ERROR")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -68,6 +88,15 @@ def freertos_qemu(image):
             "-kernel", image]
 
 
+def zephyr_qemu(image):
+    # As the run target of qemu_x86 has it, without its monitor.
+    return ["qemu-system-i386", "-m", "32", "-cpu", "qemu32,+nx,+pae", "-machine", "q35",
+            "-machine", "acpi=off", "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
+            "-display", "none", "-no-reboot", "-monitor", "none", "-serial", "stdio",
+            "-netdev", "user,id=n1", "-device", "e1000,netdev=n1",
+            "-kernel", image]
+
+
 def sdkconfig_setting(name, value):
     if isinstance(value, str):
         value = '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -82,6 +111,7 @@ def cmake_setting(name, value):
 SAMPLES = {
     "esp32": (esp32_qemu, sdkconfig_setting),
     "freertos": (freertos_qemu, cmake_setting),
+    "zephyr": (zephyr_qemu, sdkconfig_setting),
 }
 
 
@@ -165,6 +195,46 @@ def refused(sample, image):
         line = device.wait_for(r"failed to onboard: -?\d+, socket error verify, detail 1\b", 30,
                 refuse=r"onboarded|author updated")
         step(f"and the sample is told why: {line}")
+    finally:
+        device.stop()
+
+
+def unchecked(sample, image):
+    device = Device(sample, image)
+    try:
+        # Without a clock or a time of day, the certificates' dates can't be
+        # checked, and the port refuses to connect, as ebisu's mbedTLS port
+        # does, before it reaches the server.
+        line = device.wait_for(r"no clock to check the certificate of \S+ at, and no time of the system's", 180,
+                refuse=r"onboarded|author updated|socket error none")
+        step(f"refused as it should be: {line}")
+        line = device.wait_for(r"failed to onboard: -?\d+, socket error tls\b", 30,
+                refuse=r"onboarded|author updated|socket error none")
+        step(f"and the sample is told why: {line}")
+    finally:
+        device.stop()
+
+
+def early_time(sample, image):
+    device = Device(sample, image)
+    try:
+        line = device.wait_for(r"ignored the time of day from \S+, \d+: earlier than \d+", 180,
+                refuse=r"onboarded|author updated|the time of day, from")
+        step(f"ignored as it should be: {line}")
+        # Without a time, mbedTLS takes it for 1970, and refuses the
+        # certificate, which Zephyr 3.7's TLS sockets say as a handshake that
+        # failed; or the connection times out first, with its e1000 in QEMU.
+        line = device.wait_for(r"failed to onboard: -?\d+, socket error (tls|timeout)\b", 60,
+                refuse=r"onboarded|author updated|socket error none")
+        step(f"and the sample can't connect: {line}")
+    finally:
+        device.stop()
+
+
+def tests(sample, image):
+    device = Device(sample, image)
+    try:
+        device.wait_for(r"\bTESTS PASSED\b", 300, refuse=r"\bTEST FAILED\b")
     finally:
         device.stop()
 
@@ -382,6 +452,12 @@ def main(argv):
     sample = Sample(argv[1]) if len(argv) > 1 and argv[1] in SAMPLES else None
     if sample is not None and len(argv) == 4 and argv[2] == "refused":
         refused(sample, argv[3])
+    elif sample is not None and len(argv) == 4 and argv[2] == "unchecked":
+        unchecked(sample, argv[3])
+    elif sample is not None and len(argv) == 4 and argv[2] == "early-time":
+        early_time(sample, argv[3])
+    elif sample is not None and len(argv) == 4 and argv[2] == "tests":
+        tests(sample, argv[3])
     elif sample is not None and len(argv) == 5 and argv[2] == "live-config":
         live_config(sample, argv[3], argv[4])
     elif sample is not None and len(argv) == 5 and argv[2] == "live":

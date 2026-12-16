@@ -3,18 +3,22 @@
 
 The broker runs in a container, configured by mosquitto.conf, on a port
 of 127.0.0.1 that the container tool picks. It speaks TLS only: its certificate,
-for localhost, is issued by a CA the script makes with the openssl command, and
-its one user's password is made for the run. The broker's dynamic security
+for localhost, and for 10.0.2.2, which QEMU's user networking makes the host's
+127.0.0.1, is issued by a CA the script makes with the openssl command, and
+its one user's password is made for the run. It listens for plain TCP too, on
+a port of its own, for the ports that connect without TLS. The broker's dynamic security
 plugin lets the user publish, receive and subscribe under ebisu/, except that
 it refuses subscriptions under ebisu/+/refused, and lets it administer the
 plugin through $CONTROL/dynamic-security, so that a test can grant those. The
 command finds the broker in its environment:
 
-    EBISU_BROKER_HOST      localhost
-    EBISU_BROKER_PORT      the port
-    EBISU_BROKER_CA        the CA's certificate, a PEM file
-    EBISU_BROKER_USERNAME  the user
-    EBISU_BROKER_PASSWORD  its password
+    EBISU_BROKER_HOST        localhost
+    EBISU_BROKER_PORT        the port
+    EBISU_BROKER_PLAIN_PORT  plain TCP's port
+    EBISU_BROKER_CA          the CA's certificate, a PEM file
+    EBISU_BROKER_USERNAME    the user
+    EBISU_BROKER_PASSWORD    its password
+    EBISU_BROKER_PIN         the SHA-256 of the broker's certificate, DER, in hex
 
 If the command fails, the broker's log is printed. Then the container is
 removed, and the temporary directory the files were made in.
@@ -96,12 +100,14 @@ def openssl(cwd, *args):
 
 
 def make_certificates(d):
-    """A CA, and the broker's certificate for localhost, issued by it."""
+    """A CA, and the broker's certificate for localhost, issued by it. For
+    10.0.2.2 too, the host as QEMU's user networking has it, which the Zephyr
+    port's test, tests/zephyr_broker_test, connects to from QEMU."""
     with open(os.path.join(d, 'server.ext'), 'w') as f:
         f.write('basicConstraints = critical, CA:FALSE\n'
                 'keyUsage = critical, digitalSignature, keyEncipherment\n'
                 'extendedKeyUsage = serverAuth\n'
-                'subjectAltName = DNS:localhost, IP:127.0.0.1\n')
+                'subjectAltName = DNS:localhost, IP:127.0.0.1, IP:10.0.2.2\n')
     openssl(d, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem',
             '-days', '2', '-subj', '/CN=ebisu broker test CA',
             '-addext', 'basicConstraints=critical,CA:TRUE',
@@ -117,7 +123,8 @@ def docker(*args, **kwargs):
 
 
 def start_broker(d, name, password):
-    """Starts the container, and returns the port it listens on."""
+    """Starts the container, and returns the ports it listens on, TLS's and
+    plain TCP's."""
     # The files are copied out of the directory they are mounted from, and
     # made the broker's own, as the plugin writes to its file, which holds the
     # password's hash.
@@ -132,11 +139,14 @@ def start_broker(d, name, password):
     # The password goes in the container's environment from this one, rather
     # than on a command line.
     docker('run', '-d', '--name', name, *shlex.split(os.environ.get('DOCKER_OPTS', '')),
-           '-p', '127.0.0.1::8883', '-v', d + ':/work:ro',
+           '-p', '127.0.0.1::8883', '-p', '127.0.0.1::1883', '-v', d + ':/work:ro',
            '-e', 'BROKER_USERNAME', '-e', 'BROKER_PASSWORD',
            IMAGE, 'sh', '-c', script, env=env, check=True, stdout=subprocess.DEVNULL)
-    out = docker('port', name, '8883/tcp', check=True, capture_output=True, text=True).stdout
-    return int(out.split()[0].rsplit(':', 1)[1])
+    ports = []
+    for inside in ('8883/tcp', '1883/tcp'):
+        out = docker('port', name, inside, check=True, capture_output=True, text=True).stdout
+        ports.append(int(out.split()[0].rsplit(':', 1)[1]))
+    return ports
 
 
 def wait_for_broker(port, ca, running, print_log):
@@ -177,9 +187,10 @@ def in_container(d, password, command, env):
         docker('logs', name)
 
     try:
-        port = start_broker(d, name, password)
+        port, plain_port = start_broker(d, name, password)
         wait_for_broker(port, env['EBISU_BROKER_CA'], running, print_log)
-        return run(command, dict(env, EBISU_BROKER_PORT=str(port)), print_log)
+        return run(command, dict(env, EBISU_BROKER_PORT=str(port),
+                                 EBISU_BROKER_PLAIN_PORT=str(plain_port)), print_log)
     finally:
         docker('rm', '-f', name, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -191,16 +202,18 @@ def free_port():
         return s.getsockname()[1]
 
 
-def windows_config(d, home, port):
+def windows_config(d, home, port, plain_port):
     """mosquitto.conf for the broker on this machine: the plugin is the
-    installation's, the files are in d, and the listener is on port, of every
-    address, as Windows looks localhost up as ::1 first."""
+    installation's, the files are in d, and the listeners are on port and
+    plain_port, of every address, as Windows looks localhost up as ::1
+    first."""
     with open(os.path.join(HERE, 'mosquitto.conf')) as f:
         conf = f.read()
     for old, new in [
             ('plugin /usr/lib/mosquitto_dynamic_security.so\n',
              'plugin %s\n' % os.path.join(home, 'mosquitto_dynamic_security.dll')),
-            ('listener 8883\n', 'listener %d\n' % port)]:
+            ('listener 8883\n', 'listener %d\n' % port),
+            ('listener 1883\n', 'listener %d\n' % plain_port)]:
         if conf.count(old) != 1:
             sys.exit('mosquitto.conf has no line %r' % old.strip())
         conf = conf.replace(old, new)
@@ -231,11 +244,15 @@ def on_windows(d, password, command, env):
                             'dynsec', 'setClientPassword', USERNAME, password],
                            check=True, stdout=subprocess.DEVNULL)
             port = free_port()
-            windows_config(d, home, port)
+            plain_port = free_port()
+            while plain_port == port:
+                plain_port = free_port()
+            windows_config(d, home, port, plain_port)
             broker = subprocess.Popen([os.path.join(home, 'mosquitto.exe'), '-c', os.path.join(d, 'mosquitto.conf')],
                                       stdout=log, stderr=subprocess.STDOUT)
             wait_for_broker(port, ca, lambda: broker.poll() is None, print_log)
-            return run(command, dict(env, EBISU_BROKER_PORT=str(port), EBISU_BROKER_CA_TRUSTED='1'), print_log)
+            return run(command, dict(env, EBISU_BROKER_PORT=str(port), EBISU_BROKER_PLAIN_PORT=str(plain_port),
+                                     EBISU_BROKER_CA_TRUSTED='1'), print_log)
         finally:
             # Before the directory is removed, which Windows refuses while the
             # broker has its files open.
@@ -257,11 +274,14 @@ def main():
         make_certificates(d)
         with open(os.path.join(d, 'dynsec.json'), 'w') as f:
             json.dump(DYNSEC, f)
+        with open(os.path.join(d, 'server.pem')) as f:
+            pin = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
         env = dict(os.environ,
                    EBISU_BROKER_HOST='localhost',
                    EBISU_BROKER_CA=os.path.join(d, 'ca.pem'),
                    EBISU_BROKER_USERNAME=USERNAME,
-                   EBISU_BROKER_PASSWORD=password)
+                   EBISU_BROKER_PASSWORD=password,
+                   EBISU_BROKER_PIN=pin)
         if windows:
             return on_windows(d, password, command, env)
         return in_container(d, password, command, env)

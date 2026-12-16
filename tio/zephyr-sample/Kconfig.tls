@@ -1,0 +1,108 @@
+# The sample's TLS: what ../../tests/zephyr_broker_test takes too, for its
+# broker's certificate.
+#
+# Zephyr's mbedTLS, as Kii Cloud's servers need it: records of 16 KB, TLS 1.2
+# with ECDHE and AES-GCM, and the CA certificates of ../freertos-sample/ca.pem,
+# in PEM, of RSA keys and of ECDSA keys on P-256 and P-384, signed with SHA-256
+# and SHA-384, each of which Zephyr's TLS sockets have to read, or they take
+# none. The options of mbedTLS 3.6, Zephyr's up to 4.3, then those of
+# mbedTLS 4, from Zephyr 4.4 on, which takes the crypto of its TF-PSA-Crypto
+# module, by whether that module is there: on the other, each is the
+# sample's own, and does nothing.
+
+if !ZEPHYR_TF_PSA_CRYPTO_MODULE
+
+config MBEDTLS_SSL_MAX_CONTENT_LEN
+	int
+	default 16384
+
+config MBEDTLS_PEM_CERTIFICATE_FORMAT
+	bool
+	default y
+
+# Which Kii Cloud's servers want.
+config MBEDTLS_SERVER_NAME_INDICATION
+	bool
+	default y
+
+config MBEDTLS_ECP_C
+	bool
+	default y
+
+config MBEDTLS_ECDH_C
+	bool
+	default y
+
+config MBEDTLS_ECDSA_C
+	bool
+	default y
+
+config MBEDTLS_ECP_DP_SECP256R1_ENABLED
+	bool
+	default y
+
+config MBEDTLS_ECP_DP_SECP384R1_ENABLED
+	bool
+	default y
+
+config MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED
+	bool
+	default y
+
+config MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED
+	bool
+	default y
+
+config MBEDTLS_CIPHER_GCM_ENABLED
+	bool
+	default y
+
+config MBEDTLS_SHA384
+	bool
+	default y
+
+config MBEDTLS_SHA512
+	bool
+	default y
+
+endif # !ZEPHYR_TF_PSA_CRYPTO_MODULE
+
+if ZEPHYR_TF_PSA_CRYPTO_MODULE
+
+# The largest record each way, a request being small.
+config MBEDTLS_SSL_IN_CONTENT_LEN
+	int
+	default 16384
+
+config MBEDTLS_SSL_OUT_CONTENT_LEN
+	int
+	default 4096
+
+config MBEDTLS_PEM_PARSE_C
+	bool
+	default y
+
+config PSA_WANT_ALG_SHA_384
+	bool
+	default y
+
+config PSA_WANT_ECC_SECP_R1_384
+	bool
+	default y
+
+# Which turn TLS 1.2 on, and ECDHE, RSA and ECDSA with it.
+config MBEDTLS_CIPHERSUITE_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+	bool
+	default y
+
+config MBEDTLS_CIPHERSUITE_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+	bool
+	default y
+
+endif # ZEPHYR_TF_PSA_CRYPTO_MODULE
+
+# Zephyr 4.2's on: the TLS sockets hand ebisu the server's certificate, which
+# it checks at the sample's clock's time.
+config NET_SOCKETS_TLS_CERT_VERIFY_CALLBACK
+	bool
+	default y

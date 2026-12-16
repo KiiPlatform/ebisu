@@ -1,0 +1,23 @@
+# The Zephyr sample's TLS, which takes the broker's certificate too: of an RSA
+# key, signed with SHA-256, for ECDHE_RSA with AES-128-GCM.
+rsource "../../tio/zephyr-sample/Kconfig.tls"
+
+# The time the certificates' dates are checked at. From Zephyr 4.2 on, the TLS
+# sockets take a clock, which src/main.c gives the configurations, and the
+# test is built without a time of day, as the port refuses to connect with
+# neither. Before, they take none, and mbedTLS checks the dates at the
+# system's time, which src/main.c sets once it has seen a certificate refused
+# with none set.
+config BROKER_TEST_TIME_OF_DAY
+	bool
+	default y if $(KERNELVERSION) < 0x4020000
+
+config MBEDTLS_HAVE_TIME_DATE
+	bool
+	default y if BROKER_TEST_TIME_OF_DAY
+
+config POSIX_TIMERS
+	bool
+	default y if BROKER_TEST_TIME_OF_DAY
+
+source "Kconfig.zephyr"
