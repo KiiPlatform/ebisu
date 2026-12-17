@@ -99,21 +99,41 @@ def openssl(cwd, *args):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+# The configuration req is given, rather than the openssl command's own, whose
+# defaults vary from one installation to another: OpenSSL 1.1.1's adds CA
+# extensions of its own to those asked for, Basic Constraints twice, which
+# OpenSSL 3 then refuses the certificate for, and LibreSSL may have none to
+# read. The CA's extensions are its section's.
+REQ_CONFIG = ('[req]\n'
+              'distinguished_name = subject\n'
+              '[subject]\n'
+              '[ca_extensions]\n'
+              'basicConstraints = critical, CA:TRUE\n'
+              'keyUsage = critical, keyCertSign, cRLSign\n'
+              'subjectKeyIdentifier = hash\n')
+
+
 def make_certificates(d):
     """A CA, and the broker's certificate for localhost, issued by it. For
     10.0.2.2 too, the host as QEMU's user networking has it, which the Zephyr
     port's test, tests/zephyr_broker_test, connects to from QEMU."""
+    with open(os.path.join(d, 'req.cnf'), 'w') as f:
+        f.write(REQ_CONFIG)
+    # With the key identifiers, the CA's and the broker's, which Python's
+    # default context requires from 3.13 on, given rather than left to the
+    # openssl command, which adds them only from OpenSSL 3.0 on.
     with open(os.path.join(d, 'server.ext'), 'w') as f:
-        f.write('basicConstraints = critical, CA:FALSE\n'
+        f.write('subjectKeyIdentifier = hash\n'
+                'authorityKeyIdentifier = keyid:always\n'
+                'basicConstraints = critical, CA:FALSE\n'
                 'keyUsage = critical, digitalSignature, keyEncipherment\n'
                 'extendedKeyUsage = serverAuth\n'
                 'subjectAltName = DNS:localhost, IP:127.0.0.1, IP:10.0.2.2\n')
-    openssl(d, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem',
-            '-days', '2', '-subj', '/CN=ebisu broker test CA',
-            '-addext', 'basicConstraints=critical,CA:TRUE',
-            '-addext', 'keyUsage=critical,keyCertSign,cRLSign')
-    openssl(d, 'req', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'server.key', '-out', 'server.csr',
-            '-subj', '/CN=localhost')
+    openssl(d, 'req', '-config', 'req.cnf', '-x509', '-extensions', 'ca_extensions',
+            '-newkey', 'rsa:2048', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem',
+            '-days', '2', '-subj', '/CN=ebisu broker test CA')
+    openssl(d, 'req', '-config', 'req.cnf', '-newkey', 'rsa:2048', '-nodes',
+            '-keyout', 'server.key', '-out', 'server.csr', '-subj', '/CN=localhost')
     openssl(d, 'x509', '-req', '-in', 'server.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key',
             '-CAcreateserial', '-days', '2', '-sha256', '-extfile', 'server.ext', '-out', 'server.pem')
 
