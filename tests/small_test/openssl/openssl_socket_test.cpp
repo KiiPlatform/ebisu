@@ -1174,7 +1174,8 @@ TEST_CASE( "The OpenSSL socket says why it failed" ) {
     long detail = -1;
 
     SECTION("a host that doesn't resolve, with the resolver's error") {
-        for (unsigned int timeout : { 5u, 0u }) {
+        // Looked up in a thread of its own, bounded, and in the caller's.
+        for (unsigned int timeout : { test_sockets::lookup_timeout, 0u }) {
             INFO( "connect timeout " << timeout );
             ebisu_openssl_socket_set_connect_timeout(&sock, timeout);
             REQUIRE( sock.base.ops->connect(&sock.base, "ebisu-test.invalid", 443) == EBISU_SOCK_FAIL );
@@ -1467,7 +1468,7 @@ bool has(const std::string& s, const std::string& part)
 // only to a logger, as the rest of ebisu does.
 TEST_CASE( "The OpenSSL socket says why it failed to its logger, and nowhere without one" ) {
     SECTION("a host that doesn't resolve") {
-        for (unsigned int timeout : { 5u, 0u }) {
+        for (unsigned int timeout : { test_sockets::lookup_timeout, 0u }) {
             INFO( "connect timeout " << timeout );
             test_callbacks::LoggerCtx log;
             ebisu_openssl_socket_t sock;
@@ -1482,12 +1483,9 @@ TEST_CASE( "The OpenSSL socket says why it failed to its logger, and nowhere wit
             CHECK_FALSE( has(err, "failed to") );
             REQUIRE( log.lines.size() == 1 );
             CHECK( log.lines[0].first == EBISU_LOG_ERROR );
-            // With the resolver's reason, or, where its answer took longer
-            // than the connect timeout, as on a runner whose name server is
-            // slow to say there is no such name, without one.
-            const std::string& message = log.lines[0].second;
-            CHECK( (starts_with(message, "failed to look up ebisu-test.invalid: ") ||
-                    (timeout > 0 && message == "failed to look up ebisu-test.invalid in time.")) );
+            // With the resolver's reason, which it gives within the timeout:
+            // see test_sockets::lookup_timeout.
+            CHECK( starts_with(log.lines[0].second, "failed to look up ebisu-test.invalid: ") );
             CHECK( log.lines[0].second.find('\n') == std::string::npos );
         }
     }

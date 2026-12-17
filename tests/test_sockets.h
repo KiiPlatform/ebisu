@@ -1063,6 +1063,15 @@ inline uint16_t unused_datagram_port()
     return port;
 }
 
+// The connect timeout, in seconds, of a socket that looks up a name that
+// doesn't exist, ebisu-test.invalid, and has to fail for the resolver's
+// answer, not for the time. The system's resolver answers within it even
+// after it lost a query or two: glibc's asks again 5 seconds after, and gives
+// up, with an error of its own, after its second attempt, for each name it
+// tries, a runner's search domain too. 5 seconds failed as TIMEOUT on a
+// runner whose name server lost one query.
+const unsigned int lookup_timeout = 30;
+
 } // namespace test_sockets
 
 #endif // EBISU_TEST_SOCKETS_H

@@ -372,7 +372,7 @@ TEST_CASE( "The plain TCP socket says why it failed to connect" ) {
     long detail = -1;
 
     SECTION("a host that doesn't resolve, with the resolver's error") {
-        for (unsigned int timeout : { 5u, 0u }) {
+        for (unsigned int timeout : { test_sockets::lookup_timeout, 0u }) {
             INFO( "connect timeout " << timeout );
             set_connect_timeout(&sock, timeout);
             REQUIRE( ops->connect(&sock.base, "ebisu-test.invalid", 1883) == EBISU_SOCK_FAIL );
