@@ -48,6 +48,10 @@ runs:
     # once had no Ubuntu archive among apt's sources, only the image's other
     # repositories, so that no package of Ubuntu's could be found: where no
     # list has base-files, the job adds Ubuntu's archive, and updates again.
+    # The image's repository at packages.microsoft.com, which no job installs
+    # from, has answered some runners 403, and apt-get update then fails, and
+    # the job with it, for lists the job doesn't need: the update leaves that
+    # repository out.
     - name: Install the packages
       id: install
       shell: bash
@@ -64,6 +68,12 @@ runs:
              -o Acquire::http::Timeout=30
              -o Acquire::https::Timeout=30)
         if [ "$UPDATE" = true ]; then
+          for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if grep -q -s -F packages.microsoft.com "$f"; then
+              echo "Leaving out $f, of packages.microsoft.com"
+              sudo mv "$f" "$f.disabled"
+            fi
+          done
           "${apt[@]}" update
           if [ -z "$(apt-cache madison base-files)" ]; then
             echo "::warning::apt's sources have no Ubuntu archive: adding it"
