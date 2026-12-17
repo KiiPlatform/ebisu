@@ -106,19 +106,19 @@ Data Structures</h2></td></tr>
 Macros</h2></td></tr>
 <tr class="memitem:a0646fef498d1e10f3a157ca0975ae8b7" id="r_a0646fef498d1e10f3a157ca0975ae8b7"><td class="memItemLeft" align="right" valign="top"><a id="a0646fef498d1e10f3a157ca0975ae8b7" name="a0646fef498d1e10f3a157ca0975ae8b7"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>EBISU_PLATFORM_TCP_KEEPALIVE</b>&#160;&#160;&#160;0</td></tr>
-<tr class="memdesc:a0646fef498d1e10f3a157ca0975ae8b7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TCP port takes keepalive's options: 1, or 0 where its init call refuses them, as FreeRTOS-Plus-TCP's, whose keepalive is FreeRTOSIPConfig.h's, lwIP's without LWIP_TCP_KEEPALIVE, and a system's without TCP_KEEPIDLE. <br /></td></tr>
+<tr class="memdesc:a0646fef498d1e10f3a157ca0975ae8b7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TCP port takes keepalive's options: 1, or 0 where its init call refuses them, as FreeRTOS-Plus-TCP's, whose keepalive is FreeRTOSIPConfig.h's, lwIP's without LWIP_TCP_KEEPALIVE, Zephyr's own stack without CONFIG_NET_TCP_KEEPALIVE, and a system's without TCP_KEEPIDLE. <br /></td></tr>
 <tr class="memitem:ad779672c0f377e29bc260bac2edafb88" id="r_ad779672c0f377e29bc260bac2edafb88"><td class="memItemLeft" align="right" valign="top"><a id="ad779672c0f377e29bc260bac2edafb88" name="ad779672c0f377e29bc260bac2edafb88"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>EBISU_PLATFORM_TLS_CA_SYSTEM</b>&#160;&#160;&#160;1</td></tr>
-<tr class="memdesc:ad779672c0f377e29bc260bac2edafb88"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TLS port has the system's CA certificates, which a configuration whose options give none checks against: OpenSSL's and Schannel's, 1; mbedTLS's and PolarSSL's, 0. <br /></td></tr>
+<tr class="memdesc:ad779672c0f377e29bc260bac2edafb88"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TLS port has the system's CA certificates, which a configuration whose options give none checks against: OpenSSL's and Schannel's, 1; mbedTLS's, PolarSSL's and Zephyr's, 0. <br /></td></tr>
 <tr class="memitem:aeadbd045e1b93f79275394e6022eb7d7" id="r_aeadbd045e1b93f79275394e6022eb7d7"><td class="memItemLeft" align="right" valign="top"><a id="aeadbd045e1b93f79275394e6022eb7d7" name="aeadbd045e1b93f79275394e6022eb7d7"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>EBISU_PLATFORM_TLS_CA_MEMORY</b>&#160;&#160;&#160;1</td></tr>
 <tr class="memdesc:aeadbd045e1b93f79275394e6022eb7d7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TLS port takes CA certificates in memory, the options' ca: 1, but Schannel's, 0. <br /></td></tr>
 <tr class="memitem:a6f16b0a85f12c33b8b5ef0ed9e043eee" id="r_a6f16b0a85f12c33b8b5ef0ed9e043eee"><td class="memItemLeft" align="right" valign="top"><a id="a6f16b0a85f12c33b8b5ef0ed9e043eee" name="a6f16b0a85f12c33b8b5ef0ed9e043eee"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>EBISU_PLATFORM_TLS_CA_FILE</b>&#160;&#160;&#160;1</td></tr>
-<tr class="memdesc:a6f16b0a85f12c33b8b5ef0ed9e043eee"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TLS port takes a file of CA certificates, the options' ca_file: OpenSSL's, and mbedTLS's and PolarSSL's built with their FS_IO, 1; Schannel's, 0. <br /></td></tr>
+<tr class="memdesc:a6f16b0a85f12c33b8b5ef0ed9e043eee"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TLS port takes a file of CA certificates, the options' ca_file: OpenSSL's, and mbedTLS's and PolarSSL's built with their FS_IO, 1; Schannel's and Zephyr's, 0. <br /></td></tr>
 <tr class="memitem:a0c077b2f77994b173b1467fe3b85f08b" id="r_a0c077b2f77994b173b1467fe3b85f08b"><td class="memItemLeft" align="right" valign="top"><a id="a0c077b2f77994b173b1467fe3b85f08b" name="a0c077b2f77994b173b1467fe3b85f08b"></a>
 #define&#160;</td><td class="memItemRight" valign="bottom"><b>EBISU_PLATFORM_TLS_RESUMPTION</b>&#160;&#160;&#160;1</td></tr>
-<tr class="memdesc:a0c077b2f77994b173b1467fe3b85f08b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TLS port takes the options' resumption other than the default: OpenSSL's, and mbedTLS's and PolarSSL's built with EBISU_TLS_RESUME, 1; Schannel's, whose session cache is Windows', 0. <br /></td></tr>
+<tr class="memdesc:a0c077b2f77994b173b1467fe3b85f08b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the TLS port takes the options' resumption other than the default: OpenSSL's, Zephyr's, and mbedTLS's and PolarSSL's built with EBISU_TLS_RESUME, 1; Schannel's, whose session cache is Windows', 0. <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -136,7 +136,8 @@ Functions</h2></td></tr>
 <tr class="memitem:a0270a0c8517abadee14afaf53f4dd576" id="r_a0270a0c8517abadee14afaf53f4dd576"><td class="memItemLeft" align="right" valign="top"><a class="elRef" href="../../core/html/structebisu__socket__t.html">ebisu_socket_t</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0270a0c8517abadee14afaf53f4dd576">ebisu_platform_tcp_socket_init</a> (<a class="el" href="#a0cb64f15f32b5877b7af44cefe90f4e9">ebisu_platform_tcp_socket_t</a> *sock, const <a class="elRef" href="../../core/html/structebisu__socket__options__t.html">ebisu_socket_options_t</a> *options)</td></tr>
 <tr class="memdesc:a0270a0c8517abadee14afaf53f4dd576"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the socket up from the options, as the TCP port's init_options call does, such as <a class="el" href="ebisu__posix_8h.html#ad62069e7923c7e5e7a2cc5746f538955" title="Clears the socket, sets it up with the options, and makes base a socket of it.">ebisu_posix_tcp_socket_init_options()</a>.  <br /></td></tr>
 <tr class="memitem:a48568339c9238ff9ebd1035a7d7bdd2b" id="r_a48568339c9238ff9ebd1035a7d7bdd2b"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a48568339c9238ff9ebd1035a7d7bdd2b">ebisu_platform_tls_library_compiled</a> (void)</td></tr>
-<tr class="memdesc:a48568339c9238ff9ebd1035a7d7bdd2b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The TLS library the TLS port was compiled against, and its version, as the library's headers say it: OPENSSL_VERSION_TEXT, such as "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as "PolarSSL 1.3.8". Schannel's is "Schannel".  <br /></td></tr>
+<tr class="memdesc:a48568339c9238ff9ebd1035a7d7bdd2b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The TLS library the TLS port was compiled against, and its version, as the library's headers say it: OPENSSL_VERSION_TEXT, such as "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as "PolarSSL 1.3.8". Schannel's is "Schannel"; Zephyr's TLS sockets', "Zephyr
+TLS sockets", and the mbedTLS under them, if any.  <br /></td></tr>
 <tr class="memitem:a84c781c08c25ea512622ae45acec7ed2" id="r_a84c781c08c25ea512622ae45acec7ed2"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84c781c08c25ea512622ae45acec7ed2">ebisu_platform_tls_library_running</a> (void)</td></tr>
 <tr class="memdesc:a84c781c08c25ea512622ae45acec7ed2"><td class="mdescLeft">&#160;</td><td class="mdescRight">The TLS library the TLS port runs with, and its version, as the library says it at run time.  <br /></td></tr>
 <tr class="memitem:ab9ed53d32ab8fea7bd4ee0cd8441ac82" id="r_ab9ed53d32ab8fea7bd4ee0cd8441ac82"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab9ed53d32ab8fea7bd4ee0cd8441ac82">ebisu_platform_tls_init</a> (<a class="el" href="#ae5fbf19ad0407f164b02f25ece33192c">ebisu_platform_tls_t</a> *tls, const <a class="elRef" href="../../core/html/structebisu__tls__options__t.html">ebisu_tls_options_t</a> *options, long *out_error)</td></tr>
@@ -152,7 +153,7 @@ Functions</h2></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The platform's sockets, plain TCP and TLS, of the ports picked at build time, set up from options. </p>
-<p>Code that sets its sockets up through this names no port: the TCP port and the TLS port are CMake's choice, EBISU_PLATFORM_TCP and EBISU_PLATFORM_TLS, which ebisu_platform_socket_ports.h, written by the build, says. Each type here is the port's, or holds it, and its storage is the caller's. Macros say what the ports take of the options, for code that asks only that: with lwIP, they read its options, from its headers, which the build gives this header's users as lwIP's own targets take them. </p>
+<p>Code that sets its sockets up through this names no port: the TCP port and the TLS port are CMake's choice, EBISU_PLATFORM_TCP and EBISU_PLATFORM_TLS, which ebisu_platform_socket_ports.h, written by the build, says. Each type here is the port's, or holds it, and its storage is the caller's. Macros say what the ports take of the options, for code that asks only that: with lwIP, they read its options, from its headers, which the build gives this header's users as lwIP's own targets take them, and with Zephyr, its Kconfig's. </p>
 </div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="a447990eb60bad607a012c2321ec68c0b" name="a447990eb60bad607a012c2321ec68c0b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a447990eb60bad607a012c2321ec68c0b">&#9670;&#160;</a></span>ebisu_platform_tls_socket_t</h2>
@@ -167,7 +168,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>The platform's socket of TLS. </p>
-<p>tls is the TLS port's socket, for its calls of its own, such as <a class="el" href="ebisu__openssl_8h.html#ad349643c6602f01d97b4c594284544c1" title="The cipher suite the connection open negotiated.">ebisu_openssl_socket_get_cipher()</a>. Over the mbedTLS and PolarSSL ports, which go over another socket, tcp is that socket, the TCP port's. </p>
+<p>tls is the TLS port's socket, for its calls of its own, such as <a class="el" href="ebisu__openssl_8h.html#ad349643c6602f01d97b4c594284544c1" title="The cipher suite the connection open negotiated.">ebisu_openssl_socket_get_cipher()</a>. Over the mbedTLS and PolarSSL ports, which go over another socket, tcp is that socket, the TCP port's. Zephyr's TLS sockets are TLS and TCP in one. </p>
 
 </div>
 </div>
@@ -280,7 +281,8 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The TLS library the TLS port was compiled against, and its version, as the library's headers say it: OPENSSL_VERSION_TEXT, such as "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as "PolarSSL 1.3.8". Schannel's is "Schannel". </p>
+<p>The TLS library the TLS port was compiled against, and its version, as the library's headers say it: OPENSSL_VERSION_TEXT, such as "OpenSSL 1.0.2p  14 Aug 2018", MBEDTLS_VERSION_STRING_FULL, such as "Mbed TLS 3.6.7", or POLARSSL_VERSION_STRING_FULL, such as "PolarSSL 1.3.8". Schannel's is "Schannel"; Zephyr's TLS sockets', "Zephyr
+TLS sockets", and the mbedTLS under them, if any. </p>
 <dl class="section return"><dt>Returns</dt><dd>The library, a string that lasts. </dd></dl>
 
 </div>

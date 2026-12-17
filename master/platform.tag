@@ -1370,6 +1370,317 @@
       <arglist>(ebisu_winhttp_http_t *http, HINTERNET session)</arglist>
     </member>
   </compound>
+  <compound kind="file">
+    <name>ebisu_zephyr.h</name>
+    <path>zephyr/include/</path>
+    <filename>ebisu__zephyr_8h.html</filename>
+    <class kind="struct">ebisu_zephyr_system_t</class>
+    <class kind="struct">ebisu_zephyr_lock_t</class>
+    <class kind="struct">ebisu_zephyr_tcp_socket_t</class>
+    <class kind="struct">ebisu_zephyr_tls_t</class>
+    <class kind="struct">ebisu_zephyr_tls_socket_t</class>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_ZEPHYR_TLS_MAX_SEC_TAGS</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>aedc0e4786c76d64409f93d360340f38d</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_ZEPHYR_TLS_VERIFY_CALLBACK</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a70aa7eb9dc461fc1e1543f41afbf1617</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_zephyr_system_t</type>
+      <name>ebisu_zephyr_system_t</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a148cc7ad3feef152736291c2f9f24d87</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_zephyr_lock_t</type>
+      <name>ebisu_zephyr_lock_t</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>ae495e89d8bd1784dd61a31a5fcb35691</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_zephyr_tcp_socket_t</type>
+      <name>ebisu_zephyr_tcp_socket_t</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a4c91b0596e475a061a7ae40e38a80051</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_zephyr_tls_t</type>
+      <name>ebisu_zephyr_tls_t</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>aa2fbf7147f09b78ffcde260e96e70baa</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_zephyr_tls_socket_t</type>
+      <name>ebisu_zephyr_tls_socket_t</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a9fefc6a2a45c9b108306af55126e6593</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_system_init</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>ace6ad47d4518859fb9b966509b105afd</anchor>
+      <arglist>(ebisu_zephyr_system_t *system, size_t stack_size, int priority)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_system_set_clock</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>acdbf1c825cd760ff9997399298d41b20</anchor>
+      <arglist>(ebisu_zephyr_system_t *system, ebisu_clock_t *clock)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_zephyr_lock_init</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a12ec46152e960589aa8860f66bf52070</anchor>
+      <arglist>(ebisu_zephyr_lock_t *lock)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_lock_destroy</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>ae76ff200195b95385b282693669beb47</anchor>
+      <arglist>(ebisu_zephyr_lock_t *lock)</arglist>
+    </member>
+    <member kind="function">
+      <type>ebisu_logger_t *</type>
+      <name>ebisu_zephyr_logger</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>aff689cd674141cc6ed13b668e9da069b</anchor>
+      <arglist>(void)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tcp_socket_init</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>ae5dda79235f4c03a489078ef7ff67a93</anchor>
+      <arglist>(ebisu_zephyr_tcp_socket_t *sock, unsigned int to_recv, unsigned int to_send)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tcp_socket_set_connect_timeout</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a89997710bb17b56a7a1c9f4d65b4aac0</anchor>
+      <arglist>(ebisu_zephyr_tcp_socket_t *sock, unsigned int seconds)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tcp_socket_set_logger</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a11030d0659629169c62728c4ffb19113</anchor>
+      <arglist>(ebisu_zephyr_tcp_socket_t *sock, ebisu_logger_t *logger)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tcp_socket_set_keepalive</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>aac0c64930ecbfb09f038f7669a0747f8</anchor>
+      <arglist>(ebisu_zephyr_tcp_socket_t *sock, unsigned int idle_s, unsigned int interval_s, unsigned int count)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tcp_socket_set_nodelay</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a32429a06d09639e95949b676513992aa</anchor>
+      <arglist>(ebisu_zephyr_tcp_socket_t *sock, bool nodelay)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tcp_socket_set_setup</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>aadac3180ad37df0ade2e2b6343bd53bc</anchor>
+      <arglist>(ebisu_zephyr_tcp_socket_t *sock, ebisu_socket_setup_t setup, void *userdata)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_zephyr_tcp_socket_init_options</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>adc566abcb7df7aac89a465e94abf4038</anchor>
+      <arglist>(ebisu_zephyr_tcp_socket_t *sock, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_zephyr_tls_init</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a261407af378dbb9b007ceb4c18ddeebd</anchor>
+      <arglist>(ebisu_zephyr_tls_t *tls, const sec_tag_t *sec_tags, size_t count)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_zephyr_tls_set_verify</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>abf53642d0a71a8e68cb622fd7401eba3</anchor>
+      <arglist>(ebisu_zephyr_tls_t *tls, ebisu_tls_verify_t verify, const unsigned char *pin)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_zephyr_tls_set_clock</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>afdde95c385669408dbe166da652ad4d4</anchor>
+      <arglist>(ebisu_zephyr_tls_t *tls, ebisu_clock_t *clock)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tls_set_session_resume</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>afc83fb60cc30e55b98bb309a5b638505</anchor>
+      <arglist>(ebisu_zephyr_tls_t *tls, bool resume)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_zephyr_tls_init_options</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a9d2f3008d44e9fa7ee0962a34727912e</anchor>
+      <arglist>(ebisu_zephyr_tls_t *tls, const ebisu_tls_options_t *options, int *out_error)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tls_free</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>abc5ccea3a94bcca892ccb89e4a4fc405</anchor>
+      <arglist>(ebisu_zephyr_tls_t *tls)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tls_socket_init</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>ad82534fdb38767fd293352c9a7708c03</anchor>
+      <arglist>(ebisu_zephyr_tls_socket_t *sock, const ebisu_zephyr_tls_t *tls, unsigned int to_recv, unsigned int to_send)</arglist>
+    </member>
+    <member kind="function">
+      <type>bool</type>
+      <name>ebisu_zephyr_tls_socket_init_options</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>ace3d70b89f3aed9acdc7ad1af8821ca1</anchor>
+      <arglist>(ebisu_zephyr_tls_socket_t *sock, const ebisu_zephyr_tls_t *tls, const ebisu_socket_options_t *options)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_tls_socket_set_logger</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>ac639dd2b005e294fd0c79567c2d67a92</anchor>
+      <arglist>(ebisu_zephyr_tls_socket_t *sock, ebisu_logger_t *logger)</arglist>
+    </member>
+    <member kind="function">
+      <type>const char *</type>
+      <name>ebisu_zephyr_tls_socket_get_protocol</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>aae6fcd65c5a1606916c1720b6d7e8e35</anchor>
+      <arglist>(const ebisu_zephyr_tls_socket_t *sock)</arglist>
+    </member>
+    <member kind="function">
+      <type>const char *</type>
+      <name>ebisu_zephyr_tls_socket_get_cipher</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a84b21d302c94e2a11346805eefa21cf9</anchor>
+      <arglist>(const ebisu_zephyr_tls_socket_t *sock)</arglist>
+    </member>
+    <member kind="function">
+      <type>ebisu_dns_t *</type>
+      <name>ebisu_zephyr_dns</name>
+      <anchorfile>ebisu__zephyr_8h.html</anchorfile>
+      <anchor>a87cd9696e3dc52270bdd0884884eeeaf</anchor>
+      <arglist>(void)</arglist>
+    </member>
+  </compound>
+  <compound kind="file">
+    <name>ebisu_zephyr_http.h</name>
+    <path>zephyr/include/</path>
+    <filename>ebisu__zephyr__http_8h.html</filename>
+    <includes id="ebisu__zephyr_8h" name="ebisu_zephyr.h" local="no" import="no" module="no" objc="no">ebisu_zephyr.h</includes>
+    <class kind="struct">ebisu_zephyr_http_t</class>
+    <member kind="typedef">
+      <type>struct ebisu_zephyr_http_t</type>
+      <name>ebisu_zephyr_http_t</name>
+      <anchorfile>ebisu__zephyr__http_8h.html</anchorfile>
+      <anchor>a44c9d6065d104ab72fd83613376a683c</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_http_init</name>
+      <anchorfile>ebisu__zephyr__http_8h.html</anchorfile>
+      <anchor>ae31ef50ff531c5c218abf7128ef8122d</anchor>
+      <arglist>(ebisu_zephyr_http_t *http, const ebisu_zephyr_tls_t *tls, char *buffer, size_t buffer_size, char *header, size_t header_size)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_http_set_connect_timeout</name>
+      <anchorfile>ebisu__zephyr__http_8h.html</anchorfile>
+      <anchor>a805494d1c02684df7f99886ec2817573</anchor>
+      <arglist>(ebisu_zephyr_http_t *http, unsigned int seconds)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_http_set_logger</name>
+      <anchorfile>ebisu__zephyr__http_8h.html</anchorfile>
+      <anchor>a9d5c3ea0a32ef24e9917040d576e59b4</anchor>
+      <arglist>(ebisu_zephyr_http_t *http, ebisu_logger_t *logger)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_http_close</name>
+      <anchorfile>ebisu__zephyr__http_8h.html</anchorfile>
+      <anchor>a236237cd54e522b3b5664f45a5f13ddb</anchor>
+      <arglist>(ebisu_zephyr_http_t *http)</arglist>
+    </member>
+  </compound>
+  <compound kind="file">
+    <name>ebisu_zephyr_mqtt.h</name>
+    <path>zephyr/include/</path>
+    <filename>ebisu__zephyr__mqtt_8h.html</filename>
+    <includes id="ebisu__zephyr_8h" name="ebisu_zephyr.h" local="no" import="no" module="no" objc="no">ebisu_zephyr.h</includes>
+    <class kind="struct">ebisu_zephyr_mqtt_t</class>
+    <member kind="define">
+      <type>#define</type>
+      <name>EBISU_ZEPHYR_MQTT_MAX_SUBSCRIPTIONS</name>
+      <anchorfile>ebisu__zephyr__mqtt_8h.html</anchorfile>
+      <anchor>a76de58b68f7f14b7b70f4d486436e568</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="typedef">
+      <type>struct ebisu_zephyr_mqtt_t</type>
+      <name>ebisu_zephyr_mqtt_t</name>
+      <anchorfile>ebisu__zephyr__mqtt_8h.html</anchorfile>
+      <anchor>acad0a411ad96dd83d4fc4250f69519a2</anchor>
+      <arglist></arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_mqtt_init</name>
+      <anchorfile>ebisu__zephyr__mqtt_8h.html</anchorfile>
+      <anchor>a8c15b6059848734e54e3d39f18c92fdc</anchor>
+      <arglist>(ebisu_zephyr_mqtt_t *mqtt, const ebisu_zephyr_tls_t *tls, uint8_t *rx, size_t rx_size, uint8_t *tx, size_t tx_size, char *message, size_t message_size)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_mqtt_set_timeouts</name>
+      <anchorfile>ebisu__zephyr__mqtt_8h.html</anchorfile>
+      <anchor>ae0fedb8f2cf8eb4010209bacca8a9195</anchor>
+      <arglist>(ebisu_zephyr_mqtt_t *mqtt, unsigned int to_recv, unsigned int to_send, unsigned int to_connect)</arglist>
+    </member>
+    <member kind="function">
+      <type>void</type>
+      <name>ebisu_zephyr_mqtt_set_logger</name>
+      <anchorfile>ebisu__zephyr__mqtt_8h.html</anchorfile>
+      <anchor>acc67ced5b1df41dd12193676ec71278e</anchor>
+      <arglist>(ebisu_zephyr_mqtt_t *mqtt, ebisu_logger_t *logger)</arglist>
+    </member>
+  </compound>
   <compound kind="struct">
     <name>ebisu_curl_http_t</name>
     <filename>structebisu__curl__http__t.html</filename>
@@ -1635,12 +1946,83 @@
       <arglist></arglist>
     </member>
   </compound>
+  <compound kind="struct">
+    <name>ebisu_zephyr_http_t</name>
+    <filename>structebisu__zephyr__http__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_http_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__zephyr__http__t.html</anchorfile>
+      <anchor>a52ad6afdcd5fb54b1c1c9a8f67ab5e3d</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_zephyr_lock_t</name>
+    <filename>structebisu__zephyr__lock__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_lock_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__zephyr__lock__t.html</anchorfile>
+      <anchor>ac2a070f5e411c2bde42d65cb252f493d</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_zephyr_mqtt_t</name>
+    <filename>structebisu__zephyr__mqtt__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_mqtt_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__zephyr__mqtt__t.html</anchorfile>
+      <anchor>a819ea8cd58d14150eee8c34fa6727571</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_zephyr_system_t</name>
+    <filename>structebisu__zephyr__system__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_system_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__zephyr__system__t.html</anchorfile>
+      <anchor>a0d90f8d120a20344e42f8e01dc034727</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_zephyr_tcp_socket_t</name>
+    <filename>structebisu__zephyr__tcp__socket__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_socket_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__zephyr__tcp__socket__t.html</anchorfile>
+      <anchor>a075275afdf6d533ba77671be31870b20</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_zephyr_tls_socket_t</name>
+    <filename>structebisu__zephyr__tls__socket__t.html</filename>
+    <member kind="variable">
+      <type>ebisu_socket_t</type>
+      <name>base</name>
+      <anchorfile>structebisu__zephyr__tls__socket__t.html</anchorfile>
+      <anchor>a149ac60e44b4d88b05c01625072905fc</anchor>
+      <arglist></arglist>
+    </member>
+  </compound>
+  <compound kind="struct">
+    <name>ebisu_zephyr_tls_t</name>
+    <filename>structebisu__zephyr__tls__t.html</filename>
+  </compound>
   <compound kind="page">
     <name>index</name>
     <title>platform</title>
     <filename>index.html</filename>
     <docanchor file="index.html" title="platform">platform_readme</docanchor>
     <docanchor file="index.html">esp_idf</docanchor>
+    <docanchor file="index.html">zephyr</docanchor>
     <docanchor file="index.html">socket_on_its_own</docanchor>
     <docanchor file="index.html">platform_socket</docanchor>
   </compound>

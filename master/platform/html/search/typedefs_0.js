@@ -31,5 +31,12 @@ var searchData=
   ['ebisu_5fsyslog_5fudp_5flogger_5ft_28',['ebisu_syslog_udp_logger_t',['../ebisu__loggers_8h.html#a6a4e3d7e2e384662726b1bd3e1ec003a',1,'ebisu_loggers.h']]],
   ['ebisu_5fwin32_5flock_5ft_29',['ebisu_win32_lock_t',['../ebisu__win32_8h.html#a7c637645697f264f1b8c632579c1267b',1,'ebisu_win32.h']]],
   ['ebisu_5fwin32_5ftcp_5fsocket_5ft_30',['ebisu_win32_tcp_socket_t',['../ebisu__win32_8h.html#a45476d26cf5d65bd97298f9b64d660c6',1,'ebisu_win32.h']]],
-  ['ebisu_5fwinhttp_5fhttp_5ft_31',['ebisu_winhttp_http_t',['../ebisu__winhttp_8h.html#a9e0a47c638d1fe7d9ca74a0422fa6684',1,'ebisu_winhttp.h']]]
+  ['ebisu_5fwinhttp_5fhttp_5ft_31',['ebisu_winhttp_http_t',['../ebisu__winhttp_8h.html#a9e0a47c638d1fe7d9ca74a0422fa6684',1,'ebisu_winhttp.h']]],
+  ['ebisu_5fzephyr_5fhttp_5ft_32',['ebisu_zephyr_http_t',['../ebisu__zephyr__http_8h.html#a44c9d6065d104ab72fd83613376a683c',1,'ebisu_zephyr_http.h']]],
+  ['ebisu_5fzephyr_5flock_5ft_33',['ebisu_zephyr_lock_t',['../ebisu__zephyr_8h.html#ae495e89d8bd1784dd61a31a5fcb35691',1,'ebisu_zephyr.h']]],
+  ['ebisu_5fzephyr_5fmqtt_5ft_34',['ebisu_zephyr_mqtt_t',['../ebisu__zephyr__mqtt_8h.html#acad0a411ad96dd83d4fc4250f69519a2',1,'ebisu_zephyr_mqtt.h']]],
+  ['ebisu_5fzephyr_5fsystem_5ft_35',['ebisu_zephyr_system_t',['../ebisu__zephyr_8h.html#a148cc7ad3feef152736291c2f9f24d87',1,'ebisu_zephyr.h']]],
+  ['ebisu_5fzephyr_5ftcp_5fsocket_5ft_36',['ebisu_zephyr_tcp_socket_t',['../ebisu__zephyr_8h.html#a4c91b0596e475a061a7ae40e38a80051',1,'ebisu_zephyr.h']]],
+  ['ebisu_5fzephyr_5ftls_5fsocket_5ft_37',['ebisu_zephyr_tls_socket_t',['../ebisu__zephyr_8h.html#a9fefc6a2a45c9b108306af55126e6593',1,'ebisu_zephyr.h']]],
+  ['ebisu_5fzephyr_5ftls_5ft_38',['ebisu_zephyr_tls_t',['../ebisu__zephyr_8h.html#aa2fbf7147f09b78ffcde260e96e70baa',1,'ebisu_zephyr.h']]]
 ];

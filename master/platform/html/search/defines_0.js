@@ -16,5 +16,8 @@ var searchData=
   ['ebisu_5fpolarssl_5fsets_5frng_13',['EBISU_POLARSSL_SETS_RNG',['../ebisu__polarssl_8h.html#a21a3da78345972d22e0aadf2a967558d',1,'ebisu_polarssl.h']]],
   ['ebisu_5fpolarssl_5fsuites_5fmax_14',['EBISU_POLARSSL_SUITES_MAX',['../ebisu__polarssl_8h.html#a8453a19ec38c5692e59a16ac6d0c5d32',1,'ebisu_polarssl.h']]],
   ['ebisu_5fsyslog_5fapp_5fname_5fmax_15',['EBISU_SYSLOG_APP_NAME_MAX',['../ebisu__loggers_8h.html#a91c53e44c6758709fe6c764aaed8bdb4',1,'ebisu_loggers.h']]],
-  ['ebisu_5fsyslog_5fhostname_5fmax_16',['EBISU_SYSLOG_HOSTNAME_MAX',['../ebisu__loggers_8h.html#aaf092499f0d496dfd986426cab270645',1,'ebisu_loggers.h']]]
+  ['ebisu_5fsyslog_5fhostname_5fmax_16',['EBISU_SYSLOG_HOSTNAME_MAX',['../ebisu__loggers_8h.html#aaf092499f0d496dfd986426cab270645',1,'ebisu_loggers.h']]],
+  ['ebisu_5fzephyr_5fmqtt_5fmax_5fsubscriptions_17',['EBISU_ZEPHYR_MQTT_MAX_SUBSCRIPTIONS',['../ebisu__zephyr__mqtt_8h.html#a76de58b68f7f14b7b70f4d486436e568',1,'ebisu_zephyr_mqtt.h']]],
+  ['ebisu_5fzephyr_5ftls_5fmax_5fsec_5ftags_18',['EBISU_ZEPHYR_TLS_MAX_SEC_TAGS',['../ebisu__zephyr_8h.html#aedc0e4786c76d64409f93d360340f38d',1,'ebisu_zephyr.h']]],
+  ['ebisu_5fzephyr_5ftls_5fverify_5fcallback_19',['EBISU_ZEPHYR_TLS_VERIFY_CALLBACK',['../ebisu__zephyr_8h.html#a70aa7eb9dc461fc1e1543f41afbf1617',1,'ebisu_zephyr.h']]]
 ];

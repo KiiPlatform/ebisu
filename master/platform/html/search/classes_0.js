@@ -61,5 +61,12 @@ var searchData=
   ['ebisu_5ftls_5foptions_5ft_58',['ebisu_tls_options_t',['../../../core/html/structebisu__tls__options__t.html',1,'']]],
   ['ebisu_5fwin32_5flock_5ft_59',['ebisu_win32_lock_t',['../structebisu__win32__lock__t.html',1,'']]],
   ['ebisu_5fwin32_5ftcp_5fsocket_5ft_60',['ebisu_win32_tcp_socket_t',['../structebisu__win32__tcp__socket__t.html',1,'']]],
-  ['ebisu_5fwinhttp_5fhttp_5ft_61',['ebisu_winhttp_http_t',['../structebisu__winhttp__http__t.html',1,'']]]
+  ['ebisu_5fwinhttp_5fhttp_5ft_61',['ebisu_winhttp_http_t',['../structebisu__winhttp__http__t.html',1,'']]],
+  ['ebisu_5fzephyr_5fhttp_5ft_62',['ebisu_zephyr_http_t',['../structebisu__zephyr__http__t.html',1,'']]],
+  ['ebisu_5fzephyr_5flock_5ft_63',['ebisu_zephyr_lock_t',['../structebisu__zephyr__lock__t.html',1,'']]],
+  ['ebisu_5fzephyr_5fmqtt_5ft_64',['ebisu_zephyr_mqtt_t',['../structebisu__zephyr__mqtt__t.html',1,'']]],
+  ['ebisu_5fzephyr_5fsystem_5ft_65',['ebisu_zephyr_system_t',['../structebisu__zephyr__system__t.html',1,'']]],
+  ['ebisu_5fzephyr_5ftcp_5fsocket_5ft_66',['ebisu_zephyr_tcp_socket_t',['../structebisu__zephyr__tcp__socket__t.html',1,'']]],
+  ['ebisu_5fzephyr_5ftls_5fsocket_5ft_67',['ebisu_zephyr_tls_socket_t',['../structebisu__zephyr__tls__socket__t.html',1,'']]],
+  ['ebisu_5fzephyr_5ftls_5ft_68',['ebisu_zephyr_tls_t',['../structebisu__zephyr__tls__t.html',1,'']]]
 ];
