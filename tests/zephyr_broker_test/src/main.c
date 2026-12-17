@@ -47,9 +47,10 @@ static ebisu_server_clock_t test_clock;
 static ebisu_zephyr_mqtt_t mqtt;
 static uint8_t rx[512];
 static uint8_t tx[1024];
-/* Receiving, sending and connecting, which can take a while with Zephyr 4.2's
-   e1000 driver, which QEMU drops frames to while it waits for the receiver's
-   overrun. */
+/* Receiving, sending and connecting, which can take a while with Zephyr 3.7's
+   and 4.2's e1000 drivers, which QEMU drops frames to while they wait for the
+   receiver's overrun. A TLS connect's bound is prj.conf's
+   CONFIG_NET_SOCKETS_CONNECT_TIMEOUT, the same. */
 #define TIMEOUT_SEC 15
 /* Less than the large message's payload. */
 static char message[256];
