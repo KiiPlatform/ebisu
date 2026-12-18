@@ -109,7 +109,14 @@ the receiver's overrun, which later QEMUs, as Ubuntu's 8.2 or SDK 0.17's 10.0,
 don't signal; and up to 4.4, it doesn't have the controller accept broadcast
 frames, which QEMU 7.0 passes on anyway, and DHCP's replies are: either way it
 gets no address, and nor does Zephyr's own DHCP sample. Zephyr 4.5's driver
-works in either.
+works in either. Up to 4.2, that driver's one receive descriptor also loses
+frames that come in a burst, which QEMU writes to it whether or not the driver
+has taken the last; QEMU's network sends a lost frame again only seconds
+after, and a connection whose SYN-ACK it lost can time out. CI patches 3.7's
+and 4.2's driver with 4.3's queues,
+[.github/zephyr/e1000-rx-queue.patch](../../.github/zephyr/e1000-rx-queue.patch),
+from [zephyrproject-rtos/zephyr#93491](https://github.com/zephyrproject-rtos/zephyr/pull/93491):
+`git apply` it in Zephyr's tree for the same.
 
 [tests/samples/qemu_sample.py](../../tests/samples/qemu_sample.py) is how CI
 runs it, with Zephyr 3.7, 4.2, 4.3 and 4.5:

@@ -217,10 +217,13 @@ of the application's own, as the
   sockets as `EBISU_PLATFORM_TCP` `ZEPHYR` and `EBISU_PLATFORM_TLS` `ZEPHYR`.
   Needs Zephyr 3.7 or later, with `CONFIG_NET_SOCKETS`,
   `CONFIG_NET_CONTEXT_RCVTIMEO` and `CONFIG_NET_CONTEXT_SNDTIMEO`.
-  Known limitation on 3.7: a connection the peer refuses can now and then
-  fail as a timeout, after the connect timeout, rather than as refused at
-  once. Zephyr's TCP takes the RST, but `poll()` isn't woken for it. Seen in
-  QEMU, not on 4.2 or later.
+  On 3.7, Zephyr's TCP sends a SYN again `CONFIG_NET_TCP_RETRY_COUNT` times,
+  `CONFIG_NET_TCP_INIT_RETRANSMISSION_TIMEOUT` apart, without backing off:
+  about 2 seconds by default, after which a connection whose SYN-ACK was lost
+  times out, whatever the connect timeout. A larger
+  `CONFIG_NET_TCP_RETRY_COUNT` waits longer: up to 37 with the default 200
+  ms, past which the TCP's longest timeout overflows. From 4.2 on, the SYN
+  backs off.
 
 - **mbedTLS** (`ebisu_mbedtls.h`, library `ebisu_mbedtls`):
   `ebisu_mbedtls_socket_t`, TLS 1.2 or later, 1.3 where mbedTLS has it, with
