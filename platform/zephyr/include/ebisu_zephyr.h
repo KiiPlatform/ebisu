@@ -184,12 +184,14 @@ ebisu_logger_t* ebisu_zephyr_logger(void);
  * again for the next once closed. Over Zephyr's own stack or over offloaded
  * sockets, such as a modem's. Initialize with ebisu_zephyr_tcp_socket_init().
  *
- * Known limitation, Zephyr 3.7: a connection the peer refuses can fail as
- * EBISU_SOCK_ERROR_TIMEOUT after the connect timeout, rather than as
- * EBISU_SOCK_ERROR_CONNECT at once. Its TCP takes the refusal, the RST, but
- * the socket's poll() isn't woken for it, intermittently. The connection
- * fails either way; only how fast and as what differs. Seen in QEMU, not on
- * 4.2 or later.
+ * On Zephyr 3.7, a connection's SYN is sent again CONFIG_NET_TCP_RETRY_COUNT
+ * times, 9 by default, CONFIG_NET_TCP_INIT_RETRANSMISSION_TIMEOUT apart, 200
+ * ms, without backing off: a connection whose SYN-ACK is lost, and whose
+ * server doesn't send it again within those 2 seconds, fails as
+ * EBISU_SOCK_ERROR_TIMEOUT then, whatever the connect timeout. A larger
+ * CONFIG_NET_TCP_RETRY_COUNT waits longer: up to 37 with the 200 ms, past
+ * which the TCP's longest timeout, which grows 1.5 times a try, overflows.
+ * From 4.2 on, the SYN backs off, 1.5 times a try.
  */
 typedef struct ebisu_zephyr_tcp_socket_t {
     ebisu_socket_t base; /**< \brief What ebisu is given. */

@@ -193,6 +193,28 @@ static bool connect_wait(const ebisu_z_connect_t* c, int64_t* out_ms)
     return true;
 }
 
+/* How long one poll() of a connect's wait waits, at most. Zephyr's TCP, before
+   4.5, resets the connect's semaphore when the peer refuses the connection,
+   which wakes a poll() that waits on it but leaves it at 0: one that has
+   looked at the socket's error just before and waits on it just after sleeps
+   for its whole timeout. The next one sees the error. */
+#define CONNECT_POLL_MS 100
+
+/* Waits for a non-blocking connect, for timeout_ms or, -1, for ever, in polls
+   of CONNECT_POLL_MS. As ebisu_z_wait(). */
+static int wait_connected(int s, int64_t timeout_ms)
+{
+    int64_t end = k_uptime_get() + timeout_ms;
+    for (;;) {
+        int64_t left = timeout_ms < 0 ? CONNECT_POLL_MS : end - k_uptime_get();
+        int ready = ebisu_z_wait(s, true, left <= 0 ? 0 :
+                left < CONNECT_POLL_MS ? left : CONNECT_POLL_MS);
+        if (ready != 0 || (timeout_ms >= 0 && left <= CONNECT_POLL_MS)) {
+            return ready;
+        }
+    }
+}
+
 /* Connects to an address of host's. The socket, or -1 with why not. */
 static int connect_to(const ebisu_z_connect_t* c, const ebisu_z_sockaddr_t* address,
         size_t address_size, const char* host, uint16_t port, ebisu_sock_error_t* out_error,
@@ -268,7 +290,7 @@ static int connect_to(const ebisu_z_connect_t* c, const ebisu_z_sockaddr_t* addr
     if (zsock_connect(s, address, (ebisu_z_socklen_t)address_size) != 0) {
         err = errno;
         if (err == EINPROGRESS) {
-            int ready = ebisu_z_wait(s, true, wait_ms);
+            int ready = wait_connected(s, wait_ms);
             if (ready == 0) {
                 err = ETIMEDOUT;
             } else if (ready < 0) {

@@ -47,10 +47,10 @@ static ebisu_server_clock_t test_clock;
 static ebisu_zephyr_mqtt_t mqtt;
 static uint8_t rx[512];
 static uint8_t tx[1024];
-/* Receiving, sending and connecting, which can take a while with Zephyr 3.7's
-   and 4.2's e1000 drivers, which QEMU drops frames to while they wait for the
-   receiver's overrun. A TLS connect's bound is prj.conf's
-   CONFIG_NET_SOCKETS_CONNECT_TIMEOUT, the same. */
+/* Receiving, sending and connecting, which can take a while in QEMU, whose
+   network sends a frame it lost again only seconds after: see prj.conf. A TLS
+   connect's bound is prj.conf's CONFIG_NET_SOCKETS_CONNECT_TIMEOUT, the
+   same. */
 #define TIMEOUT_SEC 15
 /* Less than the large message's payload. */
 static char message[256];
@@ -398,11 +398,10 @@ int main(void)
             sizeof(message));
     ebisu_zephyr_mqtt_set_timeouts(&mqtt, TIMEOUT_SEC, TIMEOUT_SEC, TIMEOUT_SEC);
     ebisu_zephyr_mqtt_set_logger(&mqtt, ebisu_zephyr_logger());
-    /* The plain session after the refusals: run before them, Zephyr 3.7 in
-       QEMU has its closed-port connect time out, now and then, rather than
-       be refused, as ebisu_zephyr.h's known limitation says. Its TCP takes
-       the RST; poll() isn't woken for it. */
-    if (!test_dates() || !test_refused() || !test_plain() || !test_session()) {
+    /* The plain session first, the order in which Zephyr 3.7 in QEMU took the
+       closed port's RST most often just as the port's poll() of the connect
+       had looked at the socket's error: the port's next poll sees it. */
+    if (!test_plain() || !test_dates() || !test_refused() || !test_session()) {
         return 0;
     }
     LOG_INF("TESTS PASSED");
