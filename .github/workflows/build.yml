@@ -1176,8 +1176,11 @@ jobs:
   # be refused every connection. Up to 4.4, Zephyr runs in the QEMU of SDK 0.16, 7.0: its e1000
   # driver takes a frame received only for the receiver's overrun, up to 4.2,
   # and has broadcast frames refused, up to 4.4, and gets no address from DHCP
-  # in later QEMUs, Ubuntu's or SDK 0.17's. See tio/zephyr-sample/README.md,
-  # tests/zephyr_broker_test and tests/samples/qemu_sample.py.
+  # in later QEMUs, Ubuntu's or SDK 0.17's. Up to 4.2, that driver's one
+  # receive descriptor also loses frames that come in a burst: 3.7's and 4.2's
+  # are patched with 4.3's queues. See
+  # tio/zephyr-sample/README.md, tests/zephyr_broker_test and
+  # tests/samples/qemu_sample.py.
   zephyr:
     name: zephyr sample (Zephyr ${{ matrix.zephyr }}, QEMU)
     runs-on: ubuntu-latest
@@ -1296,6 +1299,19 @@ jobs:
             "./$installer" -y -d "$ZEPHYR_WS/hosttools"
             rm "$installer"
           fi
+      # Zephyr's e1000 driver, up to 4.2, gives the controller one receive
+      # descriptor, which QEMU writes a frame to whether or not the driver has
+      # taken the last: of frames that come in a burst, as a connection's
+      # SYN-ACK after the last one's closing frames, all but the last are
+      # lost, and QEMU's network sends a SYN-ACK again only seconds after,
+      # after Zephyr 3.7 has given up. Upstream's queues, from 4.3
+      # (zephyrproject-rtos/zephyr#93491), for the trees without them; once,
+      # as the tree is kept.
+      - name: Patch Zephyr's e1000 driver up to 4.2
+        run: |
+          cd "$ZEPHYR_WS/zephyr"
+          grep -q ETH_E1000_RX_QUEUE_SIZE drivers/ethernet/Kconfig.e1000 ||
+              git apply "$GITHUB_WORKSPACE/.github/zephyr/e1000-rx-queue.patch"
       - name: Run the SDK's QEMU
         if: matrix.qemu
         run: echo "$ZEPHYR_WS/hosttools/sysroots/x86_64-pokysdk-linux/usr/bin" >> "$GITHUB_PATH"
